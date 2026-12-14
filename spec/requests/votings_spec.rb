@@ -87,6 +87,20 @@ RSpec.describe "Votings" do
       voting
       expect { get "/gra-roku-2026" }.to raise_error(ActiveRecord::RecordNotFound)
     end
+
+    it "hides a top-level draft from members but lets admins preview it at /:slug" do
+      voting.update!(top_level_path: true, published: false)
+      expect { get "/gra-roku-2026" }.to raise_error(ActiveRecord::RecordNotFound)
+
+      sign_in user
+      expect { get "/gra-roku-2026" }.to raise_error(ActiveRecord::RecordNotFound)
+
+      sign_in create(:user, :super_admin)
+      get "/gra-roku-2026"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("voting-app")
+      expect(response.headers["X-Accel-Expires"]).to be_nil
+    end
   end
 
   describe "GET /vote/:slug/ballot" do

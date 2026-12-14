@@ -181,8 +181,9 @@ class StoriesController < ApplicationController
       else
         not_found
       end
-    elsif (voting = Voting.published.find_by(slug: params[:username].to_s.downcase, top_level_path: true))
-      # Fork-only: votings served at /<slug>. Not edge-cached (nominees/results change).
+    elsif (voting = top_level_voting(params[:username]))
+      # Fork-only: votings served at /<slug>. Not edge-cached (nominees/results change,
+      # and admins preview drafts here).
       unset_cache_control_headers
       render_voting_page(voting)
     elsif (@podcast = Podcast.available.find_by(slug: params[:username]))
