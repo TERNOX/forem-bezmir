@@ -49,7 +49,7 @@ pt:
         optional: Opcional
         hint_single: Escolha um.
         hint_multi: "Escolha até %{count}."
-        hint_ranked: "Toque nos jogos em ordem para preencher até %{count} posições. Pontos por posição: %{points}."
+        hint_ranked: "Toque nas opções em ordem para preencher até %{count} posições. Pontos por posição: %{points}."
         selected_count: "Selecionados: %{count} de %{max}"
         limit_reached: "Você pode escolher no máximo %{count} aqui. Desmarque um para escolher outro."
         place_label: "posição %{place}"

@@ -1,5 +1,11 @@
 import { h } from 'preact';
-import { render, screen, fireEvent, waitFor } from '@testing-library/preact';
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/preact';
 import '@testing-library/jest-dom';
 import { VotingApp } from '../VotingApp';
 import { request } from '@utilities/http';
@@ -283,5 +289,98 @@ describe('VotingApp thanks view', () => {
     expect(
       screen.getByRole('link', { name: 'share_download' }),
     ).toHaveAttribute('href', `${shareUrl}/image`);
+  });
+});
+
+describe('VotingApp nomination limit', () => {
+  const multi = {
+    ...category,
+    id: 3,
+    title: 'Best shooter',
+    maxChoices: 2,
+    nominees: [
+      { id: 30, title: 'Doom', imageUrl: null },
+      { id: 31, title: 'Quake', imageUrl: null },
+      { id: 32, title: 'Halo', imageUrl: null },
+    ],
+  };
+
+  function renderStep(categories) {
+    return render(
+      <VotingApp
+        voting={{ slug: 'limits', status: 'open', ballotUrl: '/vote/x/ballot' }}
+        categories={categories}
+        results={null}
+        strings={{
+          limit_reached: 'You can pick at most %{count} here.',
+          selected_count: 'Selected: %{count} of %{max}',
+        }}
+        signInUrl="/enter"
+      />,
+    );
+  }
+
+  const card = (name) => screen.getByRole('button', { name });
+  const stepNav = (container) => container.querySelector('.voting-step__nav');
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    request.mockResolvedValue({
+      json: () =>
+        Promise.resolve({ signedIn: false, eligible: false, ballot: null }),
+    });
+  });
+
+  it('keeps the other cards focusable but aria-disabled once the nomination is full', async () => {
+    renderStep([multi]);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    expect(card('Halo')).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(card('Doom'));
+    fireEvent.click(card('Quake'));
+
+    expect(card('Halo')).not.toBeDisabled();
+    expect(card('Halo')).toHaveAttribute('aria-disabled', 'true');
+    expect(card('Doom')).not.toHaveAttribute('aria-disabled');
+    expect(card('Quake')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('explains the limit in the step nav and keeps the selection when one more card is tapped', async () => {
+    const { container } = renderStep([multi]);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.click(card('Doom'));
+    fireEvent.click(card('Quake'));
+    const status = within(stepNav(container)).getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    fireEvent.click(card('Halo'));
+
+    expect(status).toHaveTextContent('You can pick at most 2 here.');
+    expect(card('Halo')).toHaveAttribute('aria-pressed', 'false');
+    expect(card('Doom')).toHaveAttribute('aria-pressed', 'true');
+    expect(card('Quake')).toHaveAttribute('aria-pressed', 'true');
+    expect(stepNav(container)).toHaveTextContent('Selected: 2 of 2');
+
+    // The next successful action clears the message.
+    fireEvent.click(card('Doom'));
+    expect(status).toBeEmptyDOMElement();
+    expect(card('Halo')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('shows the selected count in the step nav of a multi-pick nomination only', async () => {
+    const { container } = renderStep([multi, category]);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    expect(stepNav(container)).toHaveTextContent('Selected: 0 of 2');
+    fireEvent.click(card('Doom'));
+    expect(stepNav(container)).toHaveTextContent('Selected: 1 of 2');
+
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    fireEvent.click(
+      within(stepNav(container)).getByRole('button', { name: /next/ }),
+    );
+    expect(screen.getByRole('button', { name: 'Clair' })).toBeInTheDocument();
+    expect(stepNav(container)).not.toHaveTextContent('Selected:');
   });
 });

@@ -49,7 +49,7 @@ en:
         optional: Optional
         hint_single: Pick one.
         hint_multi: "Pick up to %{count}."
-        hint_ranked: "Tap games in order to fill up to %{count} places. Points per place: %{points}."
+        hint_ranked: "Tap options in order to fill up to %{count} places. Points per place: %{points}."
         selected_count: "Selected: %{count} of %{max}"
         limit_reached: "You can pick at most %{count} here. Unselect one to pick another."
         place_label: "place %{place}"
