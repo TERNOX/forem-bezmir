@@ -49,7 +49,7 @@ fr:
         optional: Facultative
         hint_single: Choisissez-en un.
         hint_multi: "Jusqu'à %{count} choix."
-        hint_ranked: "Touchez les jeux dans l'ordre pour remplir jusqu'à %{count} places. Points par place : %{points}."
+        hint_ranked: "Touchez les options dans l'ordre pour remplir jusqu'à %{count} places. Points par place : %{points}."
         selected_count: "Sélection : %{count} sur %{max}"
         limit_reached: "Vous pouvez choisir au maximum %{count} ici. Retirez un choix pour en ajouter un autre."
         place_label: "place %{place}"

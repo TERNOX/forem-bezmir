@@ -4,13 +4,15 @@ import PropTypes from 'prop-types';
 /**
  * Fork-only: one nominee tile. A real <button> with aria-pressed so it works
  * with the keyboard and screen readers; ranked picks show their place badge.
+ * `unavailable` (the nomination is full) only dims the tile: it stays
+ * focusable and tappable, so the app can explain why nothing happened.
  */
 export function NomineeCard({
   nominee,
   cardStyle,
   selected,
   place,
-  disabled,
+  unavailable,
   readOnly,
   onToggle,
   strings,
@@ -77,7 +79,7 @@ export function NomineeCard({
           className="voting-card__button"
           aria-pressed={selected ? 'true' : 'false'}
           aria-label={label}
-          disabled={disabled}
+          aria-disabled={unavailable ? 'true' : undefined}
           onClick={() => onToggle(nominee.id)}
         >
           {body}
@@ -108,7 +110,7 @@ NomineeCard.propTypes = {
   cardStyle: PropTypes.string.isRequired,
   selected: PropTypes.bool,
   place: PropTypes.number,
-  disabled: PropTypes.bool,
+  unavailable: PropTypes.bool,
   readOnly: PropTypes.bool,
   onToggle: PropTypes.func,
   strings: PropTypes.object.isRequired,

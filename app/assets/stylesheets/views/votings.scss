@@ -148,13 +148,16 @@
 // Step ----------------------------------------------------------------------------
 
 .voting-step {
+  --voting-step-pad-x: var(--su-4);
+  --voting-step-pad-y: var(--su-5);
   background: var(--card-bg);
   border-radius: var(--voting-radius);
   box-shadow: var(--shadow-0);
-  padding: var(--su-5) var(--su-4);
+  padding: var(--voting-step-pad-y) var(--voting-step-pad-x);
 
   @media (min-width: 640px) {
-    padding: var(--su-7) var(--su-8);
+    --voting-step-pad-x: var(--su-8);
+    --voting-step-pad-y: var(--su-7);
   }
 
   &__header {
@@ -212,17 +215,54 @@
     font-weight: var(--fw-medium);
   }
 
-  &__flash {
-    margin-bottom: var(--su-3);
-    font-size: var(--fs-s);
-    color: var(--accent-danger);
+  // Back / Next (or Submit) stick to the bottom of the screen while their
+  // step is in view: nominations can hold 20+ cards. Sticky keeps the bar's
+  // place in the flow, so it never covers the last row once scrolled to the
+  // end, and it leaves with the step when the nominations list comes up.
+  &__nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--su-3);
+    margin: var(--su-6) calc(-1 * var(--voting-step-pad-x)) 0;
+    padding: var(--su-3) var(--voting-step-pad-x)
+      calc(var(--su-3) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--base-10);
+    background: var(--card-bg);
+
+    // As the last thing in the step it is the card's bottom edge, with no
+    // empty band of card padding under it.
+    &:last-child {
+      margin-bottom: calc(-1 * var(--voting-step-pad-y));
+      border-radius: 0 0 var(--voting-radius) var(--voting-radius);
+    }
   }
 
-  &__nav {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--su-3);
-    margin-top: var(--su-6);
+  // The limit message, on its own line above the buttons. Always mounted (it
+  // is a status region), so it takes no room while empty.
+  &__flash {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: var(--fs-s);
+    color: var(--accent-danger);
+
+    &:not(:empty) {
+      margin-bottom: var(--su-2);
+    }
+  }
+
+  &__nav-count {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    color: var(--base-90);
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -266,8 +306,11 @@
     font: inherit;
     cursor: pointer;
     border-radius: var(--voting-radius);
+    // Keyboard focus scrolls the card clear of the sticky Back / Next bar.
+    scroll-margin-bottom: 96px;
 
-    &:disabled {
+    &:disabled,
+    &[aria-disabled='true'] {
       cursor: not-allowed;
     }
 
@@ -369,6 +412,16 @@
   &__link {
     margin-top: var(--su-1);
     font-size: var(--fs-xs);
+
+    // A 40px tap area on touch screens: the text stays where it was, the extra
+    // padding reaches down into the grid gap (at least 12px) below.
+    // Only as wide as its text, so a tap beside it doesn't open the link.
+    @media (pointer: coarse), (max-width: 639px) {
+      align-self: flex-start;
+      margin-top: 0;
+      margin-bottom: -10px;
+      padding: var(--su-1) var(--su-4) 18px 0;
+    }
   }
 
   &__bar {
@@ -387,7 +440,7 @@
   }
 
   @media (hover: hover) {
-    &__button:not(:disabled):hover &__image {
+    &__button:not(:disabled):not([aria-disabled='true']):hover &__image {
       transform: translateY(-3px);
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
     }
@@ -404,7 +457,10 @@
     font-weight: var(--fw-bold);
   }
 
-  &__button:disabled &__image {
+  // A full nomination dims the other cards; they stay tappable so the limit
+  // message can explain why nothing changed.
+  &__button:disabled &__image,
+  &__button[aria-disabled='true'] &__image {
     opacity: 0.45;
   }
 
@@ -452,13 +508,19 @@
     color: var(--base-90);
   }
 
+  // Equal rows: a tile whose title wraps to two lines sets the height of all.
   &__list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-auto-rows: 1fr;
     gap: var(--su-2);
     list-style: none;
     margin: 0;
     padding: 0;
+
+    > li {
+      display: flex;
+    }
   }
 
   &__item {
@@ -680,6 +742,15 @@
 
   &__networks {
     margin-top: var(--su-4);
+
+    // Small buttons are 32px tall (and "X" is 32px wide): too small for a
+    // thumb, so they grow on touch screens.
+    @media (pointer: coarse), (max-width: 639px) {
+      .crayons-btn {
+        min-width: 44px;
+        min-height: 40px;
+      }
+    }
   }
 
   &__networks-label {
@@ -692,6 +763,11 @@
     display: inline-block;
     margin-top: var(--su-3);
     font-size: var(--fs-s);
+
+    @media (pointer: coarse), (max-width: 639px) {
+      margin-top: var(--su-1);
+      padding: var(--su-2) var(--su-3);
+    }
   }
 }
 

@@ -139,6 +139,7 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       delete copy.base;
       return copy;
     });
+    setFlash(null);
     if (!readOnly) writeDraft(voting.slug, next);
   };
 
@@ -152,7 +153,6 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       setFlash(msg('limit_reached', { count: category.maxChoices }));
       return;
     }
-    setFlash(null);
     updateSelection(category, selection);
   };
 
@@ -440,7 +440,8 @@ function CategoryStep({
   onNext,
 }) {
   const count = pickCount(selection);
-  const full = !isSingleChoice(category) && count >= category.maxChoices;
+  const multi = !isSingleChoice(category);
+  const full = multi && count >= category.maxChoices;
   const answered = count > 0;
 
   return (
@@ -466,8 +467,8 @@ function CategoryStep({
         {!readOnly && (
           <p className="voting-step__hint">
             {hintFor(category, msg)}
-            {!isSingleChoice(category) && (
-              <span className="voting-step__count" aria-live="polite">
+            {multi && (
+              <span className="voting-step__count">
                 {' '}
                 {msg('selected_count', { count, max: category.maxChoices })}
               </span>
@@ -479,11 +480,6 @@ function CategoryStep({
       {errors && (
         <p className="crayons-notice crayons-notice--danger mb-4" role="alert">
           {errors.map((code) => msg(`error_${code}`)).join(' ')}
-        </p>
-      )}
-      {flash && (
-        <p className="voting-step__flash" role="status">
-          {flash}
         </p>
       )}
 
@@ -498,7 +494,7 @@ function CategoryStep({
               cardStyle={category.cardStyle}
               selected={selected}
               place={category.ranked && selected ? position + 1 : undefined}
-              disabled={!selected && full}
+              unavailable={!selected && full}
               readOnly={readOnly}
               strings={strings}
               onToggle={onToggle}
@@ -528,7 +524,12 @@ function CategoryStep({
         </div>
       )}
 
+      {/* Sticks to the bottom of the screen while this step is in view. The
+          status line stays mounted so screen readers announce new text. */}
       <footer className="voting-step__nav">
+        <p className="voting-step__flash" role="status">
+          {flash}
+        </p>
         {index > 0 ? (
           <button
             type="button"
@@ -539,6 +540,11 @@ function CategoryStep({
           </button>
         ) : (
           <span />
+        )}
+        {multi && !readOnly && (
+          <span className="voting-step__nav-count" aria-live="polite">
+            {msg('selected_count', { count, max: category.maxChoices })}
+          </span>
         )}
         <button
           type="button"
