@@ -4,7 +4,7 @@ module Admin
   class GamesController < Admin::ApplicationController
     layout "admin"
 
-    before_action :set_game, only: %i[edit update refresh]
+    before_action :set_game, only: %i[edit update destroy refresh]
 
     def index
       @games = Game.order(created_at: :desc)
@@ -12,13 +12,39 @@ module Admin
       @games = @games.page(params[:page]).per(60)
     end
 
+    def new
+      @game = Game.new
+    end
+
     def edit; end
+
+    # Hand-added games (igdb_id nil) for titles IGDB doesn't have. A title that
+    # is already in the catalog is refused here rather than by a model validation,
+    # since IGDB can legitimately hold different games with the same name.
+    def create
+      @game = Game.new(game_params)
+      @existing_game = Game.find_by_title_ci(@game.title) if @game.title.present? # rubocop:disable Rails/DynamicFindBy
+      if @existing_game.nil? && @game.save
+        redirect_to admin_games_path, notice: "Game added to the catalog."
+      else
+        render :new, status: :unprocessable_entity
+      end
+    end
 
     def update
       if @game.update(game_params)
         redirect_to admin_games_path, notice: "Game updated."
       else
         render :edit, status: :unprocessable_entity
+      end
+    end
+
+    # Refused (restrict_with_error) while the game is used as a nominee.
+    def destroy
+      if @game.destroy
+        redirect_to admin_games_path, notice: "Game deleted from the catalog."
+      else
+        redirect_to edit_admin_game_path(@game), alert: @game.errors.full_messages.to_sentence
       end
     end
 

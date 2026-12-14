@@ -193,7 +193,7 @@ namespace :admin do
         end
       end
     end
-    resources :games, only: %i[index edit update] do
+    resources :games, only: %i[index new create edit update destroy] do
       member { post :refresh }
       collection { get :search }
     end

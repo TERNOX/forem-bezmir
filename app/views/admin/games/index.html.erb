@@ -1,12 +1,15 @@
 <header class="admin__header mb-4 flex flex-wrap items-center justify-between gap-4">
   <div>
     <h1 class="fs-4xl fw-bold">Game catalog</h1>
-    <p class="color-base-60">Games used as voting nominees. Added from the voting page; covers come from IGDB.</p>
+    <p class="color-base-60">Games used as voting nominees. Most are imported from IGDB on the voting page; games IGDB doesn't have are added here by hand.</p>
   </div>
-  <%= form_with url: admin_games_path, method: :get, local: true, class: "flex gap-2" do %>
-    <input type="search" name="q" value="<%= params[:q] %>" class="crayons-textfield" placeholder="Filter by title">
-    <button type="submit" class="crayons-btn crayons-btn--secondary">Filter</button>
-  <% end %>
+  <div class="flex flex-wrap gap-2">
+    <%= form_with url: admin_games_path, method: :get, local: true, class: "flex gap-2" do %>
+      <input type="search" name="q" value="<%= params[:q] %>" class="crayons-textfield" placeholder="Filter by title">
+      <button type="submit" class="crayons-btn crayons-btn--secondary">Filter</button>
+    <% end %>
+    <%= link_to "Add a game", new_admin_game_path, class: "crayons-btn" %>
+  </div>
 </header>
 
 <div class="crayons-card p-4">
@@ -21,7 +24,7 @@
               <% end %>
             </div>
             <strong class="fs-s"><%= game.title %></strong>
-            <span class="fs-xs color-base-60"><%= game.release_year %><%= " · images pending" if game.images_pending? %></span>
+            <span class="fs-xs color-base-60"><%= game.release_year %><%= " · images pending" if game.images_pending? %><% if game.igdb_id.blank? %> <span class="c-indicator">manual</span><% end %></span>
           <% end %>
         </li>
       <% end %>
