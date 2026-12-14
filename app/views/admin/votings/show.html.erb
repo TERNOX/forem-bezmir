@@ -106,6 +106,7 @@
              placeholder="Start typing a title, e.g. Hades II"
              data-voting-nominee-picker-target="input"
              data-action="input->voting-nominee-picker#search keydown.esc->voting-nominee-picker#clear">
+      <p class="fs-xs color-base-60 mt-1">Not on IGDB? Add it to the <%= link_to "Game catalog", new_admin_game_path %> first.</p>
       <p class="fs-xs color-base-60 mt-1" data-voting-nominee-picker-target="status"></p>
       <ul class="voting-admin-picker__results" data-voting-nominee-picker-target="results"></ul>
     </div>
