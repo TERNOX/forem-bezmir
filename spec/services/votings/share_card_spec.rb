@@ -45,6 +45,19 @@ RSpec.describe Votings::ShareCard do
     [image.width, image.height]
   end
 
+  # Renders the picture and returns the texts it drew.
+  def drawn_texts(picks, layout: :card)
+    texts = []
+    allow(MiniMagick::Tool::Convert).to receive(:new).and_wrap_original do |original, *args, &block|
+      original.call(*args) do |convert|
+        block.call(convert)
+        texts.concat(convert.args.filter_map { |arg| arg[/\A(?:label|caption):(.*)\z/m, 1]&.delete_suffix("\n.") })
+      end
+    end
+    render(picks, layout: layout)
+    texts.uniq
+  end
+
   describe "the vote card" do
     it "is 1080px wide and grows with the number of answered nominations" do
       small = render(single_picks(2))
@@ -113,6 +126,105 @@ RSpec.describe Votings::ShareCard do
       render([ranked_pick] + single_picks(4), layout: :preview)
 
       expect(I18n).to have_received(:t).with("views.votings.share.image_total", count: 5)
+    end
+  end
+
+  describe "the featured nomination" do
+    before { voting.update!(title: "Гра Року 2026") }
+
+    def ranked(title, nominee)
+      category = nomination(ranked: true, max_choices: 3, title: title)
+      pick(category, nominees(category, 3, title: nominee))
+    end
+
+    it "is the ranked one the voting is named after, the longest match if several" do
+      picks = [ranked("Повернення року", "Remaster"), *single_picks(2),
+               ranked("Гра", "Short"), ranked("Гра року", "Winner")]
+
+      texts = drawn_texts(picks, layout: :preview)
+
+      expect(texts).to include("Гра року", "Winner 1", "Winner 3")
+      expect(texts).not_to include("Повернення року", "Remaster 1", "Гра", "Short 1")
+    end
+
+    it "is the first ranked one when none is named in the title (a blank one never matches)" do
+      picks = [ranked("Повернення року", "Remaster"), ranked("", "Blank"), ranked("Розчарування року", "Flop")]
+
+      texts = drawn_texts(picks, layout: :preview)
+
+      expect(texts).to include("Повернення року", "Remaster 1")
+      expect(texts).not_to include("Blank 1", "Flop 1")
+    end
+  end
+
+  describe "names" do
+    def named_pick(names, other: nil, ranked: false)
+      category = nomination(ranked: ranked, max_choices: [names.size, 1].max)
+      picked = names.map { |name| build(:voting_nominee, category: category, game: nil, title: name) }
+      pick(category, picked, other: other)
+    end
+
+    it "lists whole names only, then how many are left out" do
+      picks = [named_pick(["Resident Evil Requiem", "Control Resonant", "Gears of War: E-Day"], other: "Silksong")]
+
+      expect(drawn_texts(picks)).to include("Resident Evil Requiem, Control Resonant +2")
+    end
+
+    it "shortens a name that alone is too long at a word boundary, an 'other' answer inside its quotes" do
+      long = "The Legend of Zelda: Ocarina of Time Remastered Ultimate Edition"
+      other = "Дуже довга власна відповідь, яка не влазить у рядок"
+      picks = [named_pick([long, "Silksong"]), named_pick([], other: other)]
+
+      texts = drawn_texts(picks)
+
+      expect(texts).to include("The Legend of Zelda: Ocarina of Time... +1",
+                               "«Дуже довга власна відповідь, яка не влазить у...»")
+    end
+
+    it "gives a featured name 46 characters and cuts a longer one at a word boundary" do
+      whole = "The Legend of Zelda: Ocarina of Time (ремейк)"
+      picks = [named_pick([whole, "#{whole} Deluxe", "Hades II"], ranked: true)]
+
+      %i[card preview].each do |layout|
+        expect(drawn_texts(picks, layout: layout)).to include(whole, "The Legend of Zelda: Ocarina of Time...")
+      end
+    end
+  end
+
+  describe "wrapped text" do
+    let(:card) { described_class.new(ballot: ballot, picks: [], layout: :card, path: output.path) }
+
+    def draw(image)
+      MiniMagick::Tool::Convert.new do |convert|
+        image.each { |arg| convert << arg.to_s }
+        convert << "PNG32:#{output.path}"
+      end
+      MiniMagick::Image.open(output.path)
+    end
+
+    # [top, bottom] rows of the drawn glyphs.
+    def ink(image)
+      _width, height, _left, top = image["%@"].scan(/\d+/).map(&:to_i)
+      [top, top + height]
+    end
+
+    it "keeps the descenders of text that fits on one line" do
+      caption = draw(card.__send__(:caption, "Гра Року 2026", :bold, 54, "#ffffff", 440))
+      label = draw(card.__send__(:label, "Гра Року 2026", :bold, 54, "#ffffff"))
+
+      expect(caption.height).to eq(label.height)
+      expect(ink(caption)).to eq(ink(label))
+    end
+
+    it "keeps the descenders of the last line, with the lines as tight as before" do
+      caption = draw(card.__send__(:caption, "gyp gyp gyp", :bold, 54, "#ffffff", 160))
+      line = draw(card.__send__(:label, "gyp", :bold, 54, "#ffffff")).height
+      tighten = 10
+
+      expect(caption.height).to eq((3 * (line - tighten)) + tighten)
+      # The descenders reach below the tightened line and stop above the edge.
+      expect(ink(caption)[1]).to be > caption.height - tighten
+      expect(ink(caption)[1]).to be < caption.height
     end
   end
 

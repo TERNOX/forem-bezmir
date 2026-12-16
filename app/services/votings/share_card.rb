@@ -34,6 +34,7 @@ module Votings
     ROW_PITCH = 80
     THUMB = [48, 72].freeze
     FEATURED_COVER = [88, 132].freeze
+    TILE_TEXT_HEIGHT = 78 # three name lines, or a heading and two
     DOWNLOAD_TIMEOUT = 6
     DOWNLOAD_THREADS = 4
 
@@ -57,7 +58,7 @@ module Votings
     end
 
     def call
-      @featured = @picks.detect { |pick| pick.category.ranked? && pick.nominees.any? }
+      @featured = featured_pick
       @rest = @picks.reject { |pick| pick.equal?(@featured) }
       fetch_images
       args = @layout == :preview ? preview_args : card_args
@@ -71,6 +72,19 @@ module Votings
     end
 
     private
+
+    # The ranked nomination shown on top: the one the voting is named after
+    # ("Гра року" in "Гра Року 2026", the longest such title if several
+    # match), else the first ranked one.
+    def featured_pick
+      ranked = @picks.select { |pick| pick.category.ranked? && pick.nominees.any? }
+      title = @voting.title.to_s.squish.downcase
+      named = ranked.select do |pick|
+        name = pick.category.title.to_s.squish.downcase
+        name.present? && title.include?(name)
+      end
+      named.max_by { |pick| pick.category.title.to_s.squish.size } || ranked.first
+    end
 
     # --- vote card ---------------------------------------------------------
 
@@ -86,7 +100,7 @@ module Votings
       canvas(CARD_WIDTH, height) do
         args = header_bar(96, 52, 24)
         title = @voting.title.to_s.squish
-        args += place(label(title.truncate(34), :bold, title.size > 20 ? 48 : 60, TEXT_COLOR), PAD, 206,
+        args += place(label(shorten(title, 34), :bold, title.size > 20 ? 48 : 60, TEXT_COLOR), PAD, 206,
                       anchor: :bottom_left)
         args += place(byline(44, 28), PAD, 242, anchor: :middle_left)
         if @featured
@@ -116,13 +130,12 @@ module Votings
       slot = width / 3
       cover_width, cover_height = FEATURED_COVER
       group(width + 24, 48 + cover_height + 12) do
-        args = place(label(@featured.category.title.to_s.squish.truncate(48), :bold, 24, TEXT_COLOR), 12, 10)
+        args = place(label(shorten(@featured.category.title, 48), :bold, 24, TEXT_COLOR), 12, 10)
         @featured.nominees.first(3).each_with_index do |nominee, index|
           left = 12 + (index * slot)
           args += place(cover(nominee, cover_width, cover_height, 6), left, 48)
           args += place(badge(index + 1, 32), left - 10, 38) if @featured.category.ranked?
-          name = caption(nominee.display_title.to_s.squish.truncate(44), :bold, 22, TEXT_COLOR,
-                         slot - cover_width - 32)
+          name = caption(shorten(nominee.display_title, 46), :bold, 22, TEXT_COLOR, slot - cover_width - 32)
           args += place(name, left + cover_width + 16, 48 + (cover_height / 2), anchor: :middle_left)
         end
         args
@@ -144,9 +157,39 @@ module Votings
     def pick_text(pick, width)
       names = pick.nominees.map { |nominee| nominee.display_title.to_s.squish }
       names << "«#{pick.other.to_s.squish}»" if pick.other.present?
-      stack([label(pick.category.title.to_s.squish.truncate(40), :medium, 16, SECONDARY_COLOR),
-             caption(names.join(", ").truncate(52), :bold, 22, TEXT_COLOR, width)],
+      stack([label(shorten(pick.category.title, 40), :medium, 16, SECONDARY_COLOR),
+             caption(names_line(names, 52), :bold, 20, TEXT_COLOR, width)],
             crop: [width, ROW_PITCH])
+    end
+
+    # As many whole names as fit +limit+ characters, then "+N" for the rest.
+    # The first one is always there, shortened if it alone is too long.
+    def names_line(names, limit)
+      shown = names.first(1)
+      names.drop(1).each do |name|
+        break if listed(shown + [name], names.size).size > limit
+
+        shown << name
+      end
+      line = listed(shown, names.size)
+      return line if line.size <= limit
+
+      first = names.first
+      more = line.delete_prefix(first)
+      room = limit - more.size
+      # An "other" answer keeps its quotes.
+      first = if first.start_with?("«") && first.end_with?("»")
+                "«#{shorten(first[1...-1], room - 2)}»"
+              else
+                shorten(first, room)
+              end
+      first + more
+    end
+
+    # "A, B +2": the first names of +total+.
+    def listed(shown, total)
+      text = shown.join(", ")
+      shown.size < total ? "#{text} +#{total - shown.size}" : text
     end
 
     # --- link preview ------------------------------------------------------
@@ -155,7 +198,7 @@ module Votings
       width, height = PREVIEW_SIZE
       canvas(width, height) do
         args = header_bar(88, 44, 22)
-        title = caption(@voting.title.to_s.squish.truncate(40), :bold, 54, TEXT_COLOR, 440)
+        title = caption(shorten(@voting.title, 40), :bold, 54, TEXT_COLOR, 440)
         args += place(title, PAD, 312, anchor: :bottom_left)
         args += place(byline(44, 26), PAD, 354, anchor: :middle_left)
         args += place(footer(24), PAD, height - 44, anchor: :bottom_left)
@@ -177,7 +220,7 @@ module Votings
               end
       args = []
       if @featured
-        title = label(@featured.category.title.to_s.squish.truncate(36), :bold, 26, TEXT_COLOR)
+        title = label(shorten(@featured.category.title, 36), :bold, 26, TEXT_COLOR)
         args += place(title, origin_x, origin_y)
       end
       tiles.each_with_index do |(nominee, heading), index|
@@ -185,9 +228,10 @@ module Votings
         args += place(cover(nominee, 176, 264, 10), left, origin_y + 48)
         args += place(badge(index + 1, 40), left - 12, origin_y + 36) if @featured&.category&.ranked?
         lines = []
-        lines << label(heading.to_s.squish.truncate(20), :medium, 16, SECONDARY_COLOR) if heading
-        lines << caption(nominee.display_title.to_s.squish.truncate(34), :bold, 19, TEXT_COLOR, 176)
-        args += place(stack(lines, crop: [176, 74]), left, origin_y + 324)
+        lines << label(shorten(heading, 20), :medium, 16, SECONDARY_COLOR) if heading
+        # Under a heading the name gets two lines, alone it gets three.
+        lines << caption(shorten(nominee.display_title, heading ? 34 : 46), :bold, 19, TEXT_COLOR, 176)
+        args += place(stack(lines, crop: [176, TILE_TEXT_HEIGHT]), left, origin_y + 324)
       end
       args
     end
@@ -205,7 +249,7 @@ module Votings
       file = @files[logo_url]
       return ["(", "#{file}[0]", "-resize", "#{height * 8}x#{height}", ")"] if file
 
-      label(Settings::Community.community_name.to_s.squish.truncate(24), :bold, (height * 0.7).round, brand_color)
+      label(shorten(Settings::Community.community_name, 24), :bold, (height * 0.7).round, brand_color)
     end
 
     # Avatar and "Вибір @username" on one line.
@@ -281,8 +325,11 @@ module Votings
     end
 
     # Text wrapped at +width+ pixels, with tighter lines than the font's own.
-    # The tightening also eats into the last line, so that much is added back
-    # under it (or descenders get cut).
+    # The tightening also cuts the descenders off the last line, and adding
+    # rows afterwards does not bring them back. So the text is drawn again
+    # with a spare line (".") under it, which keeps the last line whole, and
+    # copied onto the first drawing grown by the tightening: the first one
+    # only sets the size, the spare line falls outside it.
     def caption(text, font, size, color, width)
       # Too short to wrap even in the widest glyphs: label: is much cheaper.
       return label(text, font, size, color) if text.to_s.size * size * 0.95 <= width
@@ -290,8 +337,14 @@ module Votings
       tighten = (size * 0.18).round
       ["(", "-background", "none", "-fill", color, "-font", font_path(font), "-pointsize", size,
        "-interline-spacing", -tighten, "-gravity", "NorthWest", "-size", "#{width}x",
-       "caption:#{escape(text)}", "+size", "-interline-spacing", "0",
-       "-gravity", "South", "-splice", "0x#{tighten}", "-gravity", "NorthWest", ")"]
+       "caption:#{escape(text)}", "-gravity", "South", "-splice", "0x#{tighten}", "-gravity", "NorthWest",
+       "caption:#{escape(text)}\n.", "+size", "-interline-spacing", "0",
+       "-compose", "Src", "-composite", "-compose", "Over", ")"]
+    end
+
+    # Cut at a word boundary, so no name ends mid-word.
+    def shorten(text, limit)
+      text.to_s.squish.truncate(limit, separator: " ")
     end
 
     def spacer(width, height)
