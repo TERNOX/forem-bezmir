@@ -44,6 +44,20 @@ function clearDraft(slug) {
   }
 }
 
+// Requests racing right after sign-in (or a sign-in in another tab) can leave
+// the session without the token in the page's csrf meta tag, and every PUT
+// then gets 422 until a reload. Ask the server for the current token and put
+// it in the meta tag so later requests on the page work too.
+async function refreshCsrfToken() {
+  const response = await request('/async_info/base_data', { method: 'GET' });
+  const { token } = await response.json();
+  if (!token) throw new Error('No CSRF token in base_data');
+  document
+    .querySelector("meta[name='csrf-token']")
+    ?.setAttribute('content', token);
+  return token;
+}
+
 /**
  * Fork-only: the community voting app ("Гра року"). One nomination per step,
  * a clickable list of all nominations underneath, a summary step, then submit.
@@ -170,11 +184,20 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
     setErrors({});
     const wasSubmitted = Boolean(submittedAt);
     try {
-      const response = await request(voting.ballotUrl, {
-        method: 'PUT',
-        body: { selections: toPayload(selections) },
-      });
-      const data = await response.json();
+      const save = (options) =>
+        request(voting.ballotUrl, {
+          method: 'PUT',
+          body: { selections: toPayload(selections) },
+          ...options,
+        });
+      let response = await save();
+      let data = await response.json();
+      // A 422 without `errors` is a rejected CSRF token, not a bad ballot:
+      // retry once with a fresh one.
+      if (response.status === 422 && !data.errors) {
+        response = await save({ csrfToken: await refreshCsrfToken() });
+        data = await response.json();
+      }
       if (!response.ok) {
         setErrors(data.errors || { base: ['generic'] });
         const firstBad = categories.findIndex((c) => data.errors?.[c.id]);
