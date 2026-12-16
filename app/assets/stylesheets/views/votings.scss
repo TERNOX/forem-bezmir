@@ -747,6 +747,9 @@
     // thumb, so they grow on touch screens.
     @media (pointer: coarse), (max-width: 639px) {
       .crayons-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         min-width: 44px;
         min-height: 40px;
       }
