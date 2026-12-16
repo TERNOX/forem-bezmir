@@ -384,3 +384,107 @@ describe('VotingApp nomination limit', () => {
     expect(stepNav(container)).not.toHaveTextContent('Selected:');
   });
 });
+
+describe('VotingApp stale CSRF token', () => {
+  const rejected = {
+    ok: false,
+    status: 422,
+    json: () => Promise.resolve({ error: 'Invalid authenticity token' }),
+  };
+  const invalid = {
+    ok: false,
+    status: 422,
+    json: () => Promise.resolve({ errors: { base: ['closed'] } }),
+  };
+  const saved = {
+    ok: true,
+    status: 200,
+    json: () =>
+      Promise.resolve({
+        ballot: {
+          submittedAt: '2026-11-22T12:00:00Z',
+          selections: { 1: { nominee_ids: [10], other: null } },
+        },
+        shareUrl: '/vote/goty/u/alice/abc123',
+      }),
+  };
+
+  function mockServer(putResponses) {
+    request.mockImplementation((url, options) => {
+      if (options.method === 'PUT') {
+        return Promise.resolve(putResponses.shift());
+      }
+      if (url === '/async_info/base_data') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ token: 'fresh-token' }),
+        });
+      }
+      return Promise.resolve({
+        json: () =>
+          Promise.resolve({ signedIn: true, eligible: true, ballot: null }),
+      });
+    });
+  }
+
+  const puts = () => request.mock.calls.filter(([, o]) => o.method === 'PUT');
+  const refreshes = () =>
+    request.mock.calls.filter(([url]) => url === '/async_info/base_data');
+
+  async function vote() {
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Clair' }));
+    fireEvent.click(screen.getByRole('button', { name: /to_summary/ }));
+    const submit = screen.getByRole('button', { name: 'submit' });
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+  }
+
+  let meta;
+
+  beforeEach(() => {
+    request.mockReset();
+    window.localStorage.clear();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'csrf-token');
+    meta.setAttribute('content', 'stale-token');
+    document.head.appendChild(meta);
+  });
+
+  afterEach(() => {
+    meta.remove();
+  });
+
+  it('refreshes the token once and retries the vote with it', async () => {
+    mockServer([rejected, saved]);
+    await vote();
+
+    expect(await screen.findByAltText('share_image_alt')).toBeInTheDocument();
+    expect(refreshes()).toHaveLength(1);
+    expect(puts()).toHaveLength(2);
+    expect(puts()[0][1].csrfToken).toBeUndefined();
+    expect(puts()[1][1].csrfToken).toBe('fresh-token');
+    expect(meta).toHaveAttribute('content', 'fresh-token');
+  });
+
+  it('does not retry a ballot the server found invalid', async () => {
+    mockServer([invalid, saved]);
+    await vote();
+
+    expect(await screen.findByText('error_closed')).toBeInTheDocument();
+    expect(puts()).toHaveLength(1);
+    expect(refreshes()).toHaveLength(0);
+  });
+
+  it('shows the error when the retry is rejected too', async () => {
+    mockServer([rejected, rejected, saved]);
+    await vote();
+
+    expect(await screen.findByText('error_generic')).toBeInTheDocument();
+    expect(puts()).toHaveLength(2);
+    expect(refreshes()).toHaveLength(1);
+    expect(screen.queryByAltText('share_image_alt')).not.toBeInTheDocument();
+  });
+});
