@@ -181,12 +181,13 @@ RSpec.describe Votings::ShareCard do
                                "«Дуже довга власна відповідь, яка не влазить у...»")
     end
 
-    it "cuts the featured names at a word boundary and gives a preview tile three lines" do
-      long = "The Legend of Zelda: Ocarina of Time (ремейк)"
-      picks = [named_pick([long, "Silksong", "Hades II"], ranked: true)]
+    it "gives a featured name 46 characters and cuts a longer one at a word boundary" do
+      whole = "The Legend of Zelda: Ocarina of Time (ремейк)"
+      picks = [named_pick([whole, "#{whole} Deluxe", "Hades II"], ranked: true)]
 
-      expect(drawn_texts(picks)).to include("The Legend of Zelda: Ocarina of Time...")
-      expect(drawn_texts(picks, layout: :preview)).to include(long)
+      %i[card preview].each do |layout|
+        expect(drawn_texts(picks, layout: layout)).to include(whole, "The Legend of Zelda: Ocarina of Time...")
+      end
     end
   end
 
