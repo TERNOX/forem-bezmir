@@ -488,3 +488,258 @@ describe('VotingApp stale CSRF token', () => {
     expect(screen.queryByAltText('share_image_alt')).not.toBeInTheDocument();
   });
 });
+
+describe('VotingApp return after signing up', () => {
+  const MARKER = 'return_after_signup';
+  const marker = () => JSON.parse(window.localStorage.getItem(MARKER));
+  const setMarker = (source = 'voting:goty') =>
+    window.localStorage.setItem(
+      MARKER,
+      JSON.stringify({
+        path: '/vote/goty',
+        source,
+        time: new Date().toISOString(),
+      }),
+    );
+  const setDraft = () =>
+    window.localStorage.setItem(
+      'voting-draft:goty',
+      JSON.stringify({ 1: { ids: [10], other: '' } }),
+    );
+  const savedBallot = {
+    submittedAt: '2026-11-22T12:00:00Z',
+    selections: { 1: { nominee_ids: [10], other: null } },
+  };
+  const onSummary = () =>
+    screen.queryByRole('heading', { name: 'summary_title' });
+  const onFirstNomination = () =>
+    screen.queryByRole('heading', { name: 'Game of the Year' });
+
+  function mockBallot(ballotResponse) {
+    request.mockImplementation((_url, options) =>
+      Promise.resolve(
+        options.method === 'PUT'
+          ? {
+              ok: true,
+              status: 200,
+              json: () =>
+                Promise.resolve({
+                  ballot: savedBallot,
+                  shareUrl: '/vote/goty/u/alice/abc123',
+                }),
+            }
+          : { json: () => Promise.resolve(ballotResponse) },
+      ),
+    );
+  }
+
+  const signedIn = (extra = {}) => {
+    document.body.dataset.userStatus = 'logged-in';
+    mockBallot({ signedIn: true, eligible: true, ballot: null, ...extra });
+  };
+
+  const guest = () => {
+    document.body.dataset.userStatus = 'logged-out';
+    mockBallot({ signedIn: false, eligible: false, ballot: null });
+  };
+
+  beforeEach(() => {
+    request.mockReset();
+    window.localStorage.clear();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.history.pushState({}, '', '/vote/goty');
+    window.showLoginModal = jest.fn();
+  });
+
+  afterEach(() => {
+    delete document.body.dataset.userStatus;
+    delete window.showLoginModal;
+    window.history.pushState({}, '', '/');
+  });
+
+  it('remembers the voting when a guest picks a game', async () => {
+    guest();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clair' }));
+
+    expect(marker()).toEqual({
+      path: '/vote/goty',
+      source: 'voting:goty',
+      time: expect.any(String),
+    });
+  });
+
+  it('remembers the voting when a guest with an earlier draft presses the vote button', async () => {
+    guest();
+    setDraft();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /to_summary/ }));
+    expect(marker()).toBeNull();
+    const signIn = screen.getByRole('button', { name: 'sign_in_to_vote' });
+    await waitFor(() => expect(signIn).not.toBeDisabled());
+    fireEvent.click(signIn);
+
+    expect(window.showLoginModal).toHaveBeenCalled();
+    expect(marker()).toMatchObject({
+      path: '/vote/goty',
+      source: 'voting:goty',
+    });
+  });
+
+  it.each(['upcoming', 'closed'])(
+    'does not remember a voting that takes no votes (%s)',
+    async (status) => {
+      guest();
+      setDraft();
+      renderApp(status, null);
+      await waitFor(() => expect(request).toHaveBeenCalled());
+
+      // Read-only cards are not buttons; clicking one changes nothing.
+      fireEvent.click(screen.getByLabelText('Clair'));
+      fireEvent.click(screen.getByRole('button', { name: /to_summary/ }));
+
+      expect(onSummary()).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'sign_in_to_vote' }),
+      ).not.toBeInTheDocument();
+      expect(marker()).toBeNull();
+    },
+  );
+
+  it('does not remember the voting for a signed-in member', async () => {
+    signedIn();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clair' }));
+
+    expect(marker()).toBeNull();
+  });
+
+  it('opens on the summary for a member back from signing up and forgets the marker', async () => {
+    signedIn();
+    setMarker();
+    setDraft();
+    renderApp('open', null);
+
+    expect(
+      await screen.findByRole('heading', { name: 'summary_title' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
+    expect(marker()).toBeNull();
+  });
+
+  it('opens on the first nomination without a marker', async () => {
+    signedIn();
+    setDraft();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Clair' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+
+    expect(onFirstNomination()).toBeInTheDocument();
+    expect(onSummary()).not.toBeInTheDocument();
+  });
+
+  it('opens on the first nomination with a marker but no draft, and forgets the marker', async () => {
+    signedIn();
+    setMarker();
+    renderApp('open', null);
+    await waitFor(() => expect(marker()).toBeNull());
+
+    expect(onFirstNomination()).toBeInTheDocument();
+  });
+
+  it('ignores a marker left by another voting', async () => {
+    signedIn();
+    setMarker('voting:other');
+    setDraft();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Clair' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+
+    expect(onFirstNomination()).toBeInTheDocument();
+    expect(marker()).toMatchObject({ source: 'voting:other' });
+  });
+
+  it('does not jump for a member whose ballot is already submitted', async () => {
+    signedIn({ ballot: savedBallot, shareUrl: '/vote/goty/u/alice/abc123' });
+    setMarker();
+    setDraft();
+    renderApp('open', null);
+    await waitFor(() => expect(marker()).toBeNull());
+
+    expect(onFirstNomination()).toBeInTheDocument();
+    expect(onSummary()).not.toBeInTheDocument();
+  });
+
+  it('does not jump once the visitor has moved before the ballot arrived', async () => {
+    document.body.dataset.userStatus = 'logged-in';
+    let answer;
+    request.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    setMarker();
+    setDraft();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Game of the Year/ }));
+    answer({
+      json: () =>
+        Promise.resolve({ signedIn: true, eligible: true, ballot: null }),
+    });
+    await waitFor(() => expect(marker()).toBeNull());
+
+    expect(onFirstNomination()).toBeInTheDocument();
+    expect(onSummary()).not.toBeInTheDocument();
+  });
+
+  it('shows why an unconfirmed member cannot vote yet on the summary', async () => {
+    signedIn({ eligible: false, reason: 'unconfirmed' });
+    setMarker();
+    setDraft();
+    renderApp('open', null);
+
+    expect(
+      await screen.findByRole('heading', { name: 'summary_title' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('reason_unconfirmed')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'submit' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('forgets the marker once the vote is sent', async () => {
+    signedIn();
+    renderApp('open', null);
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    // Written in another tab, after this page asked for the ballot.
+    setMarker();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clair' }));
+    fireEvent.click(screen.getByRole('button', { name: /to_summary/ }));
+    const submit = screen.getByRole('button', { name: 'submit' });
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+
+    expect(await screen.findByAltText('share_image_alt')).toBeInTheDocument();
+    expect(marker()).toBeNull();
+  });
+});

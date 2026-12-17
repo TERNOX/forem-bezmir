@@ -16,8 +16,14 @@ import {
   toPayload,
 } from './selection';
 import { request } from '@utilities/http';
+import {
+  clearReturnAfterSignup,
+  readReturnAfterSignup,
+  rememberReturnAfterSignup,
+} from '@utilities/returnAfterSignup';
 
 const draftKey = (slug) => `voting-draft:${slug}`;
+const returnSource = (slug) => `voting:${slug}`;
 
 function readDraft(slug) {
   try {
@@ -84,6 +90,9 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
     pruneSelections(!readOnly && readDraft(voting.slug), categories),
   );
   const touchedRef = useRef(false);
+  // Set once the visitor moves between steps, so the ballot response doesn't
+  // move them again.
+  const movedRef = useRef(false);
   const [savedSelections, setSavedSelections] = useState({});
   const [submittedAt, setSubmittedAt] = useState(null);
   const [shareUrl, setShareUrl] = useState(null);
@@ -112,10 +121,27 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
         setSavedSelections(server);
         setSubmittedAt(data.ballot?.submittedAt || null);
         setShareUrl(data.shareUrl || null);
+        const prunedDraft =
+          draft && !readOnly && pruneSelections(draft, categories);
         if (!touchedRef.current) {
-          setSelections(
-            draft && !readOnly ? pruneSelections(draft, categories) : server,
-          );
+          setSelections(prunedDraft || server);
+        }
+        if (data.signedIn) {
+          // Back from signing up (or in) mid-ballot: open on the summary, where
+          // the send button is, instead of the first nomination.
+          const marker = readReturnAfterSignup();
+          const returning = marker?.source === returnSource(voting.slug);
+          if (returning) clearReturnAfterSignup();
+          if (
+            returning &&
+            !readOnly &&
+            !data.ballot?.submittedAt &&
+            !touchedRef.current &&
+            !movedRef.current &&
+            categories.some((c) => isAnswered(prunedDraft?.[c.id]))
+          ) {
+            setStep(categories.length);
+          }
         }
       })
       .catch(() => {})
@@ -133,11 +159,20 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
     (c) => c.required && !isAnswered(selections[c.id]),
   );
 
+  // A guest who signs up from here comes back after onboarding (see
+  // Onboarding#nextSlide), even via the site header's sign-up button.
+  const rememberReturn = () =>
+    rememberReturnAfterSignup(
+      window.location.pathname,
+      returnSource(voting.slug),
+    );
+
   const scrollToApp = () => {
     rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const goTo = (index) => {
+    movedRef.current = true;
     setStep(Math.max(0, Math.min(summaryStep, index)));
     setFlash(null);
     scrollToApp();
@@ -154,7 +189,10 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       return copy;
     });
     setFlash(null);
-    if (!readOnly) writeDraft(voting.slug, next);
+    if (!readOnly) {
+      writeDraft(voting.slug, next);
+      if (!account.signedIn) rememberReturn();
+    }
   };
 
   const onToggle = (category, nomineeId) => {
@@ -173,6 +211,7 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
   const submit = async () => {
     if (!account.signedIn) {
       writeDraft(voting.slug, selections);
+      if (!readOnly) rememberReturn();
       if (typeof window.showLoginModal === 'function') {
         window.showLoginModal({ referring_source: 'voting', trigger: 'vote' });
       } else {
@@ -210,6 +249,7 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       setSubmittedAt(data.ballot.submittedAt);
       setShareUrl(data.shareUrl);
       clearDraft(voting.slug);
+      clearReturnAfterSignup();
       setUpdatedVote(wasSubmitted);
       setView('thanks');
       scrollToApp();
