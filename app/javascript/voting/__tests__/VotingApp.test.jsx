@@ -1,5 +1,6 @@
 import { h } from 'preact';
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -514,6 +515,9 @@ describe('VotingApp return after signing up', () => {
     screen.queryByRole('heading', { name: 'summary_title' });
   const onFirstNomination = () =>
     screen.queryByRole('heading', { name: 'Game of the Year' });
+  // Lets the ballot response (a resolved promise chain) finish rendering.
+  const settle = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   function mockBallot(ballotResponse) {
     request.mockImplementation((_url, options) =>
@@ -620,17 +624,27 @@ describe('VotingApp return after signing up', () => {
     expect(marker()).toBeNull();
   });
 
-  it('opens on the summary for a member back from signing up and forgets the marker', async () => {
+  it('opens on the summary for a member back from signing up and keeps the marker until the vote is sent', async () => {
     signedIn();
     setMarker();
     setDraft();
-    renderApp('open', null);
+    const { unmount } = renderApp('open', null);
 
     expect(
       await screen.findByRole('heading', { name: 'summary_title' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'submit' })).toBeInTheDocument();
-    expect(marker()).toBeNull();
+    // Onboarding may still come first (a reload before it sends the member
+    // to /onboarding), and it needs the marker to bring them back.
+    expect(marker()).toMatchObject({ source: 'voting:goty' });
+
+    unmount();
+    renderApp('open', null);
+
+    expect(
+      await screen.findByRole('heading', { name: 'summary_title' }),
+    ).toBeInTheDocument();
+    expect(marker()).toMatchObject({ source: 'voting:goty' });
   });
 
   it('opens on the first nomination without a marker', async () => {
@@ -649,13 +663,16 @@ describe('VotingApp return after signing up', () => {
     expect(onSummary()).not.toBeInTheDocument();
   });
 
-  it('opens on the first nomination with a marker but no draft, and forgets the marker', async () => {
+  it('opens on the first nomination with a marker but no draft', async () => {
     signedIn();
     setMarker();
     renderApp('open', null);
-    await waitFor(() => expect(marker()).toBeNull());
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    await settle();
 
     expect(onFirstNomination()).toBeInTheDocument();
+    expect(onSummary()).not.toBeInTheDocument();
+    expect(marker()).toMatchObject({ source: 'voting:goty' });
   });
 
   it('ignores a marker left by another voting', async () => {
@@ -675,7 +692,7 @@ describe('VotingApp return after signing up', () => {
     expect(marker()).toMatchObject({ source: 'voting:other' });
   });
 
-  it('does not jump for a member whose ballot is already submitted', async () => {
+  it('does not jump for a member whose ballot is already submitted, and forgets the marker', async () => {
     signedIn({ ballot: savedBallot, shareUrl: '/vote/goty/u/alice/abc123' });
     setMarker();
     setDraft();
@@ -705,10 +722,11 @@ describe('VotingApp return after signing up', () => {
       json: () =>
         Promise.resolve({ signedIn: true, eligible: true, ballot: null }),
     });
-    await waitFor(() => expect(marker()).toBeNull());
+    await settle();
 
     expect(onFirstNomination()).toBeInTheDocument();
     expect(onSummary()).not.toBeInTheDocument();
+    expect(marker()).toMatchObject({ source: 'voting:goty' });
   });
 
   it('shows why an unconfirmed member cannot vote yet on the summary', async () => {

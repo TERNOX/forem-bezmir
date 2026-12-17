@@ -128,10 +128,13 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
         }
         if (data.signedIn) {
           // Back from signing up (or in) mid-ballot: open on the summary, where
-          // the send button is, instead of the first nomination.
+          // the send button is, instead of the first nomination. The marker
+          // stays until the vote is sent (or it expires): a member who reloads
+          // here before onboarding is sent on to /onboarding, which needs it
+          // to bring them back.
           const marker = readReturnAfterSignup();
           const returning = marker?.source === returnSource(voting.slug);
-          if (returning) clearReturnAfterSignup();
+          if (returning && data.ballot?.submittedAt) clearReturnAfterSignup();
           if (
             returning &&
             !readOnly &&

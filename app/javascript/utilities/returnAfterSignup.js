@@ -1,7 +1,8 @@
 // Fork-only: remembers a page a guest should come back to after signing up.
 // The voting app writes it while a guest fills a ballot; onboarding sends the
 // new member back there instead of to the home page, and the voting app then
-// opens on the summary so the ballot can be sent.
+// opens on the summary so the ballot can be sent. The voting app clears it
+// once the ballot is sent; otherwise it expires after a day.
 
 export const RETURN_AFTER_SIGNUP_KEY = 'return_after_signup';
 // Email confirmation can take a while, so the marker stays valid for a day.
