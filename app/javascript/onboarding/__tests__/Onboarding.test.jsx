@@ -1,5 +1,5 @@
 import { h } from 'preact';
-import { render, waitFor } from '@testing-library/preact';
+import { act, render, waitFor } from '@testing-library/preact';
 import { axe } from 'jest-axe';
 import fetch from 'jest-fetch-mock';
 import '@testing-library/jest-dom';
@@ -35,6 +35,10 @@ describe('<Onboarding />', () => {
     document.head.innerHTML =
       '<meta name="csrf-token" content="some-csrf-token" />';
     document.body.setAttribute('data-user', getUserData());
+    // Onboarding reads its slide options from the mount point.
+    const container = document.createElement('div');
+    container.id = 'onboarding-container';
+    document.body.appendChild(container);
     const csrfToken = 'this-is-a-csrf-token';
     global.getCsrfToken = async () => csrfToken;
 
@@ -240,5 +244,110 @@ describe('<Onboarding />', () => {
     // Cleanup
     window.localStorage.clear();
     fetch.resetMocks();
+  });
+
+  describe('after signing up mid-ballot', () => {
+    const ago = (ms) => new Date(Date.now() - ms).toISOString();
+    const hour = 3600 * 1000;
+
+    // Finishes onboarding without clicking through each slide's form: those
+    // are covered by the slide components' own tests.
+    const finishOnboarding = () => {
+      let onboarding;
+      render(
+        <Onboarding
+          ref={(instance) => {
+            onboarding = instance;
+          }}
+          communityConfig={{
+            communityName: 'Community Name',
+            communityLogo: '/x.png',
+            communityBackgroundColor: '#e6d800',
+            communityBackgroundColor2: '#999000',
+            communityDescription: 'Some community description',
+          }}
+        />,
+      );
+      act(() => {
+        onboarding.setState({ currentSlide: onboarding.slidesCount - 1 });
+      });
+      onboarding.nextSlide();
+    };
+
+    const setReturn = (value) =>
+      window.localStorage.setItem(
+        'return_after_signup',
+        typeof value === 'string' ? value : JSON.stringify(value),
+      );
+    const setBillboard = (path) =>
+      window.localStorage.setItem(
+        'last_interacted_billboard',
+        JSON.stringify({ path, time: new Date() }),
+      );
+
+    beforeEach(() => {
+      window.localStorage.clear();
+      fetch.resetMocks();
+      fetch.mockResponse(JSON.stringify({}));
+      delete window.location;
+      window.location = { href: '' };
+    });
+
+    afterEach(() => {
+      window.localStorage.clear();
+      fetch.resetMocks();
+    });
+
+    it('goes back to the voting', () => {
+      setReturn({ path: '/game2026', source: 'voting:game2026', time: ago(0) });
+      setBillboard('/billboard-path');
+
+      finishOnboarding();
+
+      expect(window.location.href).toBe('/game2026');
+    });
+
+    it('still goes back after a slow email confirmation', () => {
+      setReturn({ path: '/vote/goty', time: ago(20 * hour) });
+
+      finishOnboarding();
+
+      expect(window.location.href).toBe('/vote/goty');
+    });
+
+    it.each([
+      ['a stale marker', { path: '/game2026', time: ago(25 * hour) }],
+      ['a marker from the future', { path: '/game2026', time: ago(-hour) }],
+      ['a marker without a time', { path: '/game2026' }],
+      ['an absolute URL', { path: 'https://evil.example/x', time: ago(0) }],
+      ['a protocol-relative URL', { path: '//evil.example/x', time: ago(0) }],
+      ['a backslash host', { path: '/\\evil.example/x', time: ago(0) }],
+      ['garbage', 'not json {'],
+    ])('falls back to the billboard path for %s', (_name, value) => {
+      setReturn(value);
+      setBillboard('/billboard-path');
+
+      finishOnboarding();
+
+      expect(window.location.href).toBe('/billboard-path');
+    });
+
+    it.each([
+      ['a stale marker', { path: '/game2026', time: ago(25 * hour) }],
+      ['a protocol-relative URL', { path: '//evil.example/x', time: ago(0) }],
+      ['garbage', 'not json {'],
+    ])('falls back to the home page for %s', (_name, value) => {
+      setReturn(value);
+
+      finishOnboarding();
+
+      expect(window.location.href).toBe('/');
+    });
+
+    it('goes to the home page without a marker', () => {
+      finishOnboarding();
+
+      expect(window.location.href).toBe('/');
+    });
   });
 });

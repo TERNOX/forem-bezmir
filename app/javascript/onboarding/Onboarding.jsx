@@ -8,6 +8,7 @@ import { FollowTags } from './components/FollowTags';
 import { FollowUsers } from './components/FollowUsers';
 import { FollowSubforems } from './components/FollowSubforems';
 import { ProfileForm } from './components/ProfileForm';
+import { readReturnAfterSignup } from '@utilities/returnAfterSignup';
 
 export class Onboarding extends Component {
   constructor(props) {
@@ -17,8 +18,13 @@ export class Onboarding extends Component {
 
     const isRoot = document.body.dataset.isRootSubforem === 'true';
 
-    const slides = isRoot ? [ProfileForm, FollowSubforems, EmailPreferencesForm] : [ProfileForm, FollowTags, FollowUsers, EmailPreferencesForm];
-    if (document.getElementById('onboarding-container').dataset.includeCustomCtaSlide === 'true') {
+    const slides = isRoot
+      ? [ProfileForm, FollowSubforems, EmailPreferencesForm]
+      : [ProfileForm, FollowTags, FollowUsers, EmailPreferencesForm];
+    if (
+      document.getElementById('onboarding-container').dataset
+        .includeCustomCtaSlide === 'true'
+    ) {
       slides.splice(3, 0, CustomCta);
     }
 
@@ -49,6 +55,12 @@ export class Onboarding extends Component {
       this.setState({
         currentSlide: nextSlide,
       });
+      return;
+    }
+    // Fork-only: a guest who signed up mid-ballot goes back to send it.
+    const returnAfterSignup = readReturnAfterSignup();
+    if (returnAfterSignup) {
+      window.location.href = returnAfterSignup.path;
     } else if (
       localStorage &&
       localStorage.getItem('last_interacted_billboard')
