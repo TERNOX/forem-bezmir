@@ -16,6 +16,8 @@
     <%= link_to "Back to voting", admin_voting_path(@voting), class: "crayons-btn crayons-btn--ghost" %>
     <%= link_to "Ballots", admin_voting_voting_ballots_path(@voting), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Download CSV", results_admin_voting_path(@voting, format: :csv), class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to "Slideshow", slides_admin_voting_path(@voting), class: "crayons-btn crayons-btn--secondary", target: "_blank", rel: "noopener",
+                                                                title: "Full-window slides of the current count, e.g. for a stream" %>
     <% if @voting.results_published? %>
       <%= button_to "Hide results", unpublish_results_admin_voting_path(@voting), method: :patch, class: "crayons-btn crayons-btn--secondary" %>
     <% else %>

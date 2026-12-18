@@ -170,6 +170,7 @@ namespace :admin do
     resources :votings do
       member do
         get :results
+        get :slides
         patch :publish_results
         patch :republish_results
         patch :unpublish_results
