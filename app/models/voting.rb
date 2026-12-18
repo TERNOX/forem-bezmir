@@ -26,6 +26,9 @@ class Voting < ApplicationRecord
   before_save :render_description
 
   scope :published, -> { where(published: true) }
+  # Votings whose voters' picks may show on their profiles right now
+  # (Votings::ProfileBlocks).
+  scope :with_active_profile_block, ->(now = Time.current) { published.where("profile_block_until > ?", now) }
 
   def self.find_published_by_slug(slug)
     published.find_by(slug: slug.to_s.downcase)
@@ -45,6 +48,12 @@ class Voting < ApplicationRecord
 
   def open?(now = Time.current)
     published? && !upcoming?(now) && !closed?(now)
+  end
+
+  # Voters who chose to (VotingBallot#show_on_profile) get a block with their
+  # picks on their profile until profile_block_until; blank means off.
+  def profile_block_active?(now = Time.current)
+    published? && profile_block_until.present? && profile_block_until > now
   end
 
   def results_published?

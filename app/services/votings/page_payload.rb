@@ -39,7 +39,19 @@ module Votings
         opensAtText: format_time(@voting.opens_at),
         closesAtText: format_time(@voting.closes_at),
         resultsPublished: @voting.results_published?,
-        ballotUrl: voting_ballot_path(@voting.slug)
+        ballotUrl: voting_ballot_path(@voting.slug),
+        ballotVisibilityUrl: voting_ballot_visibility_path(@voting.slug)
+      }.merge(profile_block_json)
+    end
+
+    # While voters' picks may show on their profiles (Votings::ProfileBlocks),
+    # the app offers the choice; otherwise it says nothing about it.
+    def profile_block_json
+      return {} unless @voting.profile_block_active?(@now)
+
+      {
+        profileBlockUntil: @voting.profile_block_until.iso8601,
+        profileBlockUntilText: format_time(@voting.profile_block_until)
       }
     end
 

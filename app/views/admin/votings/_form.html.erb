@@ -57,6 +57,14 @@
   </div>
   <p class="crayons-field__description -mt-4">Times are in the server time zone (<%= Time.zone.name %>). Empty means no limit.</p>
 
+  <div class="crayons-field">
+    <%= f.label :profile_block_until, "Show voters' picks on their profiles until", class: "crayons-field__label" %>
+    <div class="grid s:grid-cols-2 gap-4">
+      <%= f.datetime_local_field :profile_block_until, class: "crayons-textfield" %>
+    </div>
+    <p class="crayons-field__description">A card with each voter's top pick in the main nomination, under "Projects" in their profile sidebar, for voters who chose to show it. Can run past the closing date. Empty means off.</p>
+  </div>
+
   <fieldset class="crayons-card crayons-card--secondary p-4 flex flex-col gap-4">
     <legend class="crayons-subtitle-2">Who can vote</legend>
     <p class="crayons-field__description">

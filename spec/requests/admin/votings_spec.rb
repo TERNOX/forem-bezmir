@@ -230,6 +230,17 @@ RSpec.describe "Admin::Votings" do
     expect(response.body).to include("accounts created after the voting opened")
   end
 
+  it "sets and clears the end of the profile block" do
+    get edit_admin_voting_path(voting)
+    expect(response.body).to include("voting[profile_block_until]")
+
+    patch admin_voting_path(voting), params: { voting: { profile_block_until: "2027-01-30T23:59" } }
+    expect(voting.reload.profile_block_until).to eq(Time.zone.local(2027, 1, 30, 23, 59))
+
+    patch admin_voting_path(voting), params: { voting: { profile_block_until: "" } }
+    expect(voting.reload.profile_block_until).to be_nil
+  end
+
   it "requires an opening time for the account age rule" do
     patch admin_voting_path(voting), params: { voting: { require_account_before_start: "1", opens_at: "" } }
     expect(response).to have_http_status(:unprocessable_entity)
@@ -248,6 +259,14 @@ RSpec.describe "Admin::Votings" do
     expect(copy).to have_attributes(results_published_at: nil, results_snapshot: nil)
     expect(copy.categories.first).to have_attributes(ranked: true, max_choices: 3, rank_points: [5, 3, 1])
     expect(copy.categories.first.nominees.count).to eq(1)
+  end
+
+  it "copies the end of the profile block like the voting's dates" do
+    voting.update!(profile_block_until: Time.zone.local(2027, 1, 30, 23, 59))
+
+    post clone_admin_voting_path(voting)
+    expect(Voting.order(:id).last).to have_attributes(profile_block_until: voting.profile_block_until,
+                                                      opens_at: voting.opens_at, published: false)
   end
 
   it "clones a legacy voting that has the account-age rule on without an opening date" do

@@ -73,17 +73,9 @@ module Votings
 
     private
 
-    # The ranked nomination shown on top: the one the voting is named after
-    # ("Гра року" in "Гра Року 2026", the longest such title if several
-    # match), else the first ranked one.
+    # The ranked nomination shown on top (see Votings::BallotPicks.featured).
     def featured_pick
-      ranked = @picks.select { |pick| pick.category.ranked? && pick.nominees.any? }
-      title = @voting.title.to_s.squish.downcase
-      named = ranked.select do |pick|
-        name = pick.category.title.to_s.squish.downcase
-        name.present? && title.include?(name)
-      end
-      named.max_by { |pick| pick.category.title.to_s.squish.size } || ranked.first
+      Votings::BallotPicks.featured(@picks, @voting.title)
     end
 
     # --- vote card ---------------------------------------------------------

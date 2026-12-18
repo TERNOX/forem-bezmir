@@ -19,5 +19,22 @@ module Votings
         Pick.new(category: category, nominees: nominees, other: other)
       end
     end
+
+    # The ranked nomination a ballot is summed up by (the vote card's top
+    # panel, the profile block): the one the voting is named after ("Гра року"
+    # in "Гра Року 2026", the longest such title if several match), else the
+    # first ranked one. nil when no ranked nomination has a pick.
+    #
+    # @param picks [Array<Pick>] from .call
+    # @return [Pick, nil]
+    def self.featured(picks, voting_title)
+      ranked = picks.select { |pick| pick.category.ranked? && pick.nominees.any? }
+      title = voting_title.to_s.squish.downcase
+      named = ranked.select do |pick|
+        name = pick.category.title.to_s.squish.downcase
+        name.present? && title.include?(name)
+      end
+      named.max_by { |pick| pick.category.title.to_s.squish.size } || ranked.first
+    end
   end
 end

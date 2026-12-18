@@ -100,7 +100,8 @@ module Admin
     def voting_params
       params.require(:voting).permit(
         :title, :slug, :description_markdown, :banner_image, :remove_banner_image,
-        :opens_at, :closes_at, :published, :top_level_path, :require_account_before_start, :min_user_score
+        :opens_at, :closes_at, :profile_block_until, :published, :top_level_path, :require_account_before_start,
+        :min_user_score
       )
     end
 

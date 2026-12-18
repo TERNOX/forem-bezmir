@@ -195,6 +195,7 @@ Rails.application.routes.draw do
     get "vote/:slug", to: "votings#show", as: :voting
     get "vote/:slug/ballot", to: "voting_ballots#show", as: :voting_ballot
     put "vote/:slug/ballot", to: "voting_ballots#update"
+    patch "vote/:slug/ballot/visibility", to: "voting_ballots#visibility", as: :voting_ballot_visibility
     get "vote/:slug/u/:username/:token", to: "voting_ballots#share", as: :voting_share
     get "vote/:slug/u/:username/:token/image", to: "voting_ballots#image", as: :voting_share_image
     get "vote/:slug/u/:username/:token/preview", to: "voting_ballots#preview", as: :voting_share_preview

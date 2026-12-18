@@ -42,6 +42,8 @@ fr:
         image_byline: "Les choix de @%{username}"
         image_total: "Catégories votées : %{count}"
         image_footer: "Votez sur %{url}"
+      profile_block:
+        all_picks: Voir tous les choix
       app:
         progress: "%{done} sur %{total} répondues"
         step: "Catégorie %{current} sur %{total}"
@@ -124,3 +126,5 @@ fr:
         votes: "Votes : %{count}"
         first_places: "Premières places : %{count}"
         ranked_tie_hint: À points égaux, le nommé qui a le plus de premières places est classé devant.
+        show_on_profile: "Afficher mes choix sur mon profil jusqu’au %{date}"
+        show_on_profile_error: Impossible de modifier ce réglage. Réessayez.

@@ -7,8 +7,9 @@
 module Votings
   class BallotSubmitter
     # changed: false when an already submitted ballot was re-sent unchanged
-    # (no share image regeneration needed).
-    Result = Struct.new(:ballot, :errors, :changed, keyword_init: true) do
+    # (no share image regeneration needed), even if only show_on_profile
+    # changed. visibility_changed: show_on_profile was switched.
+    Result = Struct.new(:ballot, :errors, :changed, :visibility_changed, keyword_init: true) do
       def success?
         errors.empty?
       end
@@ -19,10 +20,13 @@ module Votings
       new(...).call
     end
 
-    def initialize(voting:, user:, selections:)
+    # @param show_on_profile [Boolean, nil] the voter's choice to show their
+    #   picks on their profile (Votings::ProfileBlocks); nil keeps it as is.
+    def initialize(voting:, user:, selections:, show_on_profile: nil)
       @voting = voting
       @user = user
       @selections = normalize(selections)
+      @show_on_profile = show_on_profile
       @errors = {}
     end
 
@@ -35,8 +39,8 @@ module Votings
       @errors[:base] = [:empty] if choices.empty? && @errors.empty?
       return Result.new(ballot: nil, errors: @errors) if @errors.any?
 
-      ballot, changed = persist(choices)
-      Result.new(ballot: ballot, errors: {}, changed: changed)
+      ballot, changed, visibility_changed = persist(choices)
+      Result.new(ballot: ballot, errors: {}, changed: changed, visibility_changed: visibility_changed)
     end
 
     private
@@ -102,7 +106,13 @@ module Votings
         VotingBallot.transaction do
           ballot = VotingBallot.find_or_create_by!(voting: voting, user: user)
           ballot.lock!
-          next [ballot, false] if ballot.submitted? && same_choices?(ballot, choices)
+          visibility_changed = !@show_on_profile.nil? && ballot.show_on_profile != @show_on_profile
+          if ballot.submitted? && same_choices?(ballot, choices)
+            # Only the flag: updated_at is the share pictures' revision, so it
+            # must not move (nothing to redraw).
+            ballot.update_columns(show_on_profile: @show_on_profile) if visibility_changed
+            next [ballot, false, visibility_changed]
+          end
 
           ballot.choices.delete_all
           now = Time.current
@@ -113,9 +123,10 @@ module Votings
           # the update! below.
           ballot.remove_share_image! if ballot.share_image.present?
           ballot.remove_share_preview_image! if ballot.share_preview_image.present?
+          ballot.show_on_profile = @show_on_profile unless @show_on_profile.nil?
           ballot.update!(submitted_at: now)
           ballot.choices.reset # delete_all left an empty cached target
-          [ballot, true]
+          [ballot, true, visibility_changed]
         end
       rescue ActiveRecord::RecordNotUnique
         attempts += 1

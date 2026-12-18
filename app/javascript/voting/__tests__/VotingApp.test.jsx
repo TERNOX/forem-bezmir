@@ -761,3 +761,183 @@ describe('VotingApp return after signing up', () => {
     expect(marker()).toBeNull();
   });
 });
+
+describe('VotingApp picks on the profile', () => {
+  const ballotUrl = '/vote/goty/ballot';
+  const visibilityUrl = '/vote/goty/ballot/visibility';
+  const sentBallot = (showOnProfile) => ({
+    submittedAt: '2026-11-22T12:00:00Z',
+    selections: { 1: { nominee_ids: [10], other: null } },
+    showOnProfile,
+  });
+
+  // server.ballot: the stored ballot; server.patch: the PATCH response
+  function mockServer({ ballot = null, patch = { showOnProfile: true } } = {}) {
+    request.mockImplementation((url, options) => {
+      if (options.method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              ballot: sentBallot(options.body.show_on_profile ?? false),
+              shareUrl: '/vote/goty/u/alice/abc123',
+            }),
+        });
+      }
+      if (options.method === 'PATCH') {
+        return Promise.resolve(
+          patch
+            ? { ok: true, status: 200, json: () => Promise.resolve(patch) }
+            : {
+                ok: false,
+                status: 404,
+                json: () =>
+                  Promise.resolve({ errors: { base: ['no_ballot'] } }),
+              },
+        );
+      }
+      return Promise.resolve({
+        json: () => Promise.resolve({ signedIn: true, eligible: true, ballot }),
+      });
+    });
+  }
+
+  function renderWithBlock(status, { block = true, publishedResults } = {}) {
+    return render(
+      <VotingApp
+        voting={{
+          slug: 'goty',
+          status,
+          ballotUrl,
+          ballotVisibilityUrl: visibilityUrl,
+          ...(block ? { profileBlockUntilText: '30 січня 2027, 23:59' } : {}),
+        }}
+        categories={[category]}
+        results={publishedResults}
+        strings={{ show_on_profile: 'Show on my profile until %{date}' }}
+        signInUrl="/enter"
+      />,
+    );
+  }
+
+  const checkbox = () =>
+    screen.queryByRole('checkbox', {
+      name: 'Show on my profile until 30 січня 2027, 23:59',
+    });
+  const calls = (method) =>
+    request.mock.calls.filter(([, o]) => o.method === method);
+
+  async function toSummary() {
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Clair' }));
+    fireEvent.click(screen.getByRole('button', { name: /to_summary/ }));
+  }
+
+  async function send() {
+    const submit = screen.getByRole('button', { name: 'submit' });
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+    await screen.findByAltText('share_image_alt');
+  }
+
+  beforeEach(() => {
+    request.mockReset();
+    window.localStorage.clear();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+  });
+
+  it('is checked on the summary of a ballot that was never sent and goes with the vote', async () => {
+    mockServer();
+    renderWithBlock('open');
+    await toSummary();
+
+    expect(checkbox()).toBeChecked();
+    await send();
+
+    expect(calls('PUT')[0][1].body.show_on_profile).toBe(true);
+    expect(calls('PATCH')).toHaveLength(0);
+  });
+
+  it('sends false when the voter unchecks it before voting', async () => {
+    mockServer();
+    renderWithBlock('open');
+    await toSummary();
+
+    fireEvent.click(checkbox());
+    expect(checkbox()).not.toBeChecked();
+    await send();
+
+    expect(calls('PUT')[0][1].body.show_on_profile).toBe(false);
+    expect(calls('PATCH')).toHaveLength(0);
+  });
+
+  it('says nothing about it and sends nothing while the voting has no block', async () => {
+    mockServer();
+    renderWithBlock('open', { block: false });
+    await toSummary();
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await send();
+
+    expect(calls('PUT')[0][1].body).not.toHaveProperty('show_on_profile');
+  });
+
+  it('can be switched later from the thanks view', async () => {
+    mockServer({ patch: { showOnProfile: false } });
+    renderWithBlock('open');
+    await toSummary();
+    await send();
+
+    expect(checkbox()).toBeChecked();
+    fireEvent.click(checkbox());
+
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(calls('PATCH')[0][0]).toBe(visibilityUrl);
+    expect(calls('PATCH')[0][1].body).toEqual({ show_on_profile: false });
+    await waitFor(() => expect(checkbox()).not.toBeChecked());
+  });
+
+  it('shows the stored choice of a closed voting and saves a change straight away', async () => {
+    mockServer({ ballot: sentBallot(false), patch: { showOnProfile: true } });
+    renderWithBlock('closed');
+
+    await waitFor(() => expect(checkbox()).toBeInTheDocument());
+    expect(checkbox()).not.toBeChecked();
+    fireEvent.click(checkbox());
+
+    await waitFor(() => expect(checkbox()).toBeChecked());
+    expect(calls('PATCH')[0][1].body).toEqual({ show_on_profile: true });
+    expect(calls('PUT')).toHaveLength(0);
+  });
+
+  it('offers it above published results to a member who voted', async () => {
+    mockServer({ ballot: sentBallot(true) });
+    renderWithBlock('closed', { publishedResults: results });
+
+    await waitFor(() => expect(checkbox()).toBeChecked());
+    expect(screen.getByText('results_title')).toBeInTheDocument();
+  });
+
+  it('is not offered on a closed voting to a member who did not vote', async () => {
+    mockServer();
+    renderWithBlock('closed');
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('puts the box back and says so when the change is not saved', async () => {
+    mockServer({ ballot: sentBallot(true), patch: null });
+    renderWithBlock('closed');
+
+    await waitFor(() => expect(checkbox()).toBeChecked());
+    fireEvent.click(checkbox());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'show_on_profile_error',
+    );
+    expect(checkbox()).toBeChecked();
+  });
+});

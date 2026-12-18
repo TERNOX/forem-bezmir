@@ -124,6 +124,15 @@ RSpec.describe "Votings" do
       expect(body["shareUrl"]).to end_with("/vote/gra-roku-2026/u/#{user.username}/#{token}")
     end
 
+    it "tells the member whether their picks show on their profile" do
+      Votings::BallotSubmitter.call(voting: voting, user: user, show_on_profile: true,
+                                    selections: { category.id.to_s => { "nominee_ids" => [nominees[0].id] } })
+      sign_in user
+      get "/vote/gra-roku-2026/ballot"
+
+      expect(response.parsed_body.dig("ballot", "showOnProfile")).to be(true)
+    end
+
     it "gives a suspended member no share link" do
       Votings::BallotSubmitter.call(voting: voting, user: user,
                                     selections: { category.id.to_s => { "nominee_ids" => [nominees[0].id] } })
@@ -189,6 +198,132 @@ RSpec.describe "Votings" do
       put "/vote/gra-roku-2026/ballot",
           params: { selections: { category.id => { nominee_ids: [nominees[0].id] } } }, as: :json
       expect(response.parsed_body["errors"]).to eq("base" => ["low_score"])
+    end
+  end
+
+  describe "showing the picks on the member's profile" do
+    let(:selections) { { category.id => { nominee_ids: [nominees[2].id] } } }
+    let(:ballot) { VotingBallot.find_by(voting: voting, user: user) }
+
+    before do
+      voting.update!(profile_block_until: 1.month.from_now)
+      sign_in user
+    end
+
+    def vote(**extra)
+      put "/vote/gra-roku-2026/ballot", params: { selections: selections, **extra }, as: :json
+    end
+
+    it "stores the choice sent with the ballot and refreshes the profile" do
+      sidekiq_assert_enqueued_with(job: Users::BustCacheWorker, args: [user.id]) do
+        vote(show_on_profile: true)
+      end
+      expect(response.parsed_body.dig("ballot", "showOnProfile")).to be(true)
+      expect(ballot.show_on_profile).to be(true)
+    end
+
+    it "keeps it off when the voter turned it off" do
+      vote(show_on_profile: false)
+      expect(ballot.show_on_profile).to be(false)
+    end
+
+    it "keeps the stored choice when the ballot comes without it" do
+      vote(show_on_profile: true)
+      put "/vote/gra-roku-2026/ballot",
+          params: { selections: { category.id => { nominee_ids: [nominees[1].id] } } }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(ballot.reload.show_on_profile).to be(true)
+    end
+
+    it "never turns it on for a ballot sent without it" do
+      vote
+      expect(ballot.show_on_profile).to be(false)
+    end
+
+    it "switches only the flag for the same picks: no new pictures, updated_at stays" do
+      vote(show_on_profile: true)
+      ballot.update_columns(updated_at: 1.hour.ago)
+      updated_at = ballot.reload.updated_at
+
+      sidekiq_assert_no_enqueued_jobs(only: Votings::GenerateShareImageWorker) do
+        vote(show_on_profile: false)
+      end
+      expect(response).to have_http_status(:ok)
+      expect(ballot.reload.show_on_profile).to be(false)
+      expect(ballot.updated_at).to eq(updated_at)
+    end
+
+    it "does not refresh the profile while the voting has no block" do
+      voting.update!(profile_block_until: nil)
+
+      sidekiq_assert_no_enqueued_jobs(only: Users::BustCacheWorker) do
+        vote(show_on_profile: true)
+      end
+      expect(ballot.show_on_profile).to be(true)
+    end
+  end
+
+  describe "PATCH /vote/:slug/ballot/visibility" do
+    let(:path) { "/vote/gra-roku-2026/ballot/visibility" }
+
+    def submit_ballot(show_on_profile: true)
+      Votings::BallotSubmitter.call(voting: voting, user: user, show_on_profile: show_on_profile,
+                                    selections: { category.id.to_s => { "nominee_ids" => [nominees[0].id] } }).ballot
+    end
+
+    it "requires signing in" do
+      patch path, params: { show_on_profile: true }, as: :json
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "404s without a ballot" do
+      sign_in user
+      patch path, params: { show_on_profile: true }, as: :json
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "404s for a ballot that was never sent" do
+      create(:voting_ballot, voting: voting, user: user, submitted_at: nil)
+      sign_in user
+      patch path, params: { show_on_profile: true }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(VotingBallot.find_by(user: user).show_on_profile).to be(false)
+    end
+
+    it "refuses a request without a yes or no" do
+      submit_ballot
+      sign_in user
+      patch path, params: { show_on_profile: "maybe" }, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "switches the flag while the voting is open, without touching the ballot" do
+      ballot = submit_ballot(show_on_profile: true)
+      ballot.update_columns(updated_at: 1.hour.ago)
+      updated_at = ballot.reload.updated_at
+      sign_in user
+
+      sidekiq_assert_no_enqueued_jobs(only: Votings::GenerateShareImageWorker) do
+        patch path, params: { show_on_profile: false }, as: :json
+      end
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq("showOnProfile" => false)
+      expect(ballot.reload.show_on_profile).to be(false)
+      expect(ballot.updated_at).to eq(updated_at)
+    end
+
+    it "works after the voting has closed and refreshes the profile while the block shows" do
+      ballot = submit_ballot(show_on_profile: false)
+      voting.update!(closes_at: 1.minute.ago, profile_block_until: 1.month.from_now)
+      sign_in user
+
+      sidekiq_assert_enqueued_with(job: Users::BustCacheWorker, args: [user.id]) do
+        patch path, params: { show_on_profile: true }, as: :json
+      end
+      expect(response).to have_http_status(:ok)
+      expect(ballot.reload.show_on_profile).to be(true)
     end
   end
 

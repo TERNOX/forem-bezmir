@@ -26,6 +26,25 @@ RSpec.describe Votings::PagePayload do
     )
   end
 
+  describe "profile block" do
+    it "tells the app until when voters' picks can show on their profiles" do
+      voting.update!(profile_block_until: Time.zone.local(2027, 1, 30, 23, 59))
+
+      payload = I18n.with_locale(:uk) { described_class.call(voting, now: Time.zone.local(2027, 1, 5))[:voting] }
+
+      expect(payload[:profileBlockUntil]).to eq(voting.profile_block_until.iso8601)
+      expect(payload[:profileBlockUntilText]).to eq("30 січня 2027, 23:59")
+      expect(payload[:ballotVisibilityUrl]).to eq("/vote/#{voting.slug}/ballot/visibility")
+    end
+
+    it "says nothing about it when the block is off or over" do
+      expect(described_class.call(voting)[:voting]).not_to include(:profileBlockUntil, :profileBlockUntilText)
+
+      voting.update!(profile_block_until: 1.minute.ago)
+      expect(described_class.call(voting)[:voting]).not_to include(:profileBlockUntil, :profileBlockUntilText)
+    end
+  end
+
   it "has no results until they are published" do
     voting.update!(results_published_at: nil)
     expect(described_class.call(voting)[:results]).to be_nil

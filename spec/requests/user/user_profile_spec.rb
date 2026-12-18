@@ -28,6 +28,55 @@ RSpec.describe "UserProfiles" do
       expect(response.body).not_to include("spec-novelnya-profile")
     end
 
+    describe "voting picks block" do
+      let(:voting) do
+        create(:voting, title: "Гра року 2026", opens_at: 2.days.ago, closes_at: 1.day.ago,
+                        profile_block_until: 1.week.from_now)
+      end
+      let(:category) { create(:voting_category, voting: voting, title: "Гра року", ranked: true, max_choices: 3) }
+      let(:nominees) do
+        [create(:voting_nominee, category: category, game: nil, title: "Clair Obscur"),
+         create(:voting_nominee, category: category, game: nil, title: "Hades II")]
+      end
+      let!(:ballot) do
+        create(:voting_ballot, voting: voting, user: user, show_on_profile: true).tap do |ballot|
+          nominees.each_with_index do |nominee, index|
+            ballot.choices.create!(category: category, nominee: nominee, rank: index + 1)
+          end
+        end
+      end
+
+      def block
+        Nokogiri::HTML(response.body).at_css(".spec-voting-profile-block")
+      end
+
+      it "shows the member's first place and a link to all their picks" do
+        get "/#{user.username}"
+
+        expect(block).to be_present
+        expect(block.text).to include("Гра року 2026", "Clair Obscur", "2. Hades II")
+        share_path = "/vote/#{voting.slug}/u/#{user.username}/#{ballot.share_token}"
+        expect(block.css("a").pluck("href")).to include(share_path)
+      end
+
+      it "is not shown once the block's time is over" do
+        voting.update!(profile_block_until: 1.minute.ago)
+        get "/#{user.username}"
+        expect(block).to be_nil
+      end
+
+      it "is not shown when the member chose not to show it" do
+        ballot.update!(show_on_profile: false)
+        get "/#{user.username}"
+        expect(block).to be_nil
+      end
+
+      it "is not shown on other members' profiles" do
+        get "/#{current_user.username}"
+        expect(block).to be_nil
+      end
+    end
+
     it "renders pins if any" do
       create(:article, user_id: user.id)
       create(:article, user_id: user.id)

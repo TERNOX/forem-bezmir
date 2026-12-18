@@ -42,6 +42,8 @@ en:
         image_byline: "@%{username}'s picks"
         image_total: "Nominations answered: %{count}"
         image_footer: "Vote at %{url}"
+      profile_block:
+        all_picks: See all picks
       app:
         progress: "%{done} of %{total} answered"
         step: "Nomination %{current} of %{total}"
@@ -124,3 +126,5 @@ en:
         votes: "Votes: %{count}"
         first_places: "1st places: %{count}"
         ranked_tie_hint: On equal points, the nominee with more first places ranks higher.
+        show_on_profile: "Show my picks on my profile until %{date}"
+        show_on_profile_error: Couldn't change this setting. Please try again.
