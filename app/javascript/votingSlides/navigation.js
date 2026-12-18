@@ -81,11 +81,18 @@ const KEY_ACTIONS = {
   T: 'theme',
 };
 
+// Letter shortcuts by physical key too, so they work on any layout (on a
+// Ukrainian one T types "е" and F types "а").
+const CODE_ACTIONS = {
+  KeyF: 'fullscreen',
+  KeyT: 'theme',
+};
+
 // The action for a keydown, or null. Keys with Ctrl, Alt or Cmd stay the
 // browser's (Ctrl+T, Cmd+F...).
-export function actionForKey({ key, ctrlKey, altKey, metaKey }) {
+export function actionForKey({ key, code, ctrlKey, altKey, metaKey }) {
   if (ctrlKey || altKey || metaKey) return null;
-  return KEY_ACTIONS[key] || null;
+  return KEY_ACTIONS[key] || CODE_ACTIONS[code] || null;
 }
 
 export function move(action, position, steps) {

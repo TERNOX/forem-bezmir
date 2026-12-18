@@ -131,6 +131,14 @@ describe('voting slides navigation', () => {
     expect(actionForKey({ key: 'Enter' })).toBeNull();
   });
 
+  it('matches the letter shortcuts by physical key on other layouts', () => {
+    expect(actionForKey({ key: 'е', code: 'KeyT' })).toBe('theme');
+    expect(actionForKey({ key: 'а', code: 'KeyF' })).toBe('fullscreen');
+    expect(actionForKey({ key: 'е', code: 'KeyT', ctrlKey: true })).toBeNull();
+    expect(actionForKey({ key: 'а', code: 'KeyF', ctrlKey: true })).toBeNull();
+    expect(actionForKey({ key: 'х', code: 'KeyX' })).toBeNull();
+  });
+
   it('toggles between the dark and light themes', () => {
     expect(toggledTheme('dark')).toBe('light');
     expect(toggledTheme(undefined)).toBe('light');
