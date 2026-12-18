@@ -51,7 +51,8 @@ module Votings
 
       {
         profileBlockUntil: @voting.profile_block_until.iso8601,
-        profileBlockUntilText: format_time(@voting.profile_block_until)
+        # A date only: the label reads "until 30 January 2027".
+        profileBlockUntilText: format_time(@voting.profile_block_until, format_key: "date_format")
       }
     end
 
@@ -80,14 +81,14 @@ module Votings
       }
     end
 
-    def format_time(time)
+    def format_time(time, format_key: "time_format")
       return unless time
 
       # uk only ships genitive month names ("грудня") as month_names_with_day;
       # %B would fall back to English there.
       month = Array(I18n.t("date.month_names_with_day", default: nil))[time.month] ||
         Array(I18n.t("date.month_names", default: nil))[time.month]
-      format = I18n.t("views.votings.show.time_format")
+      format = I18n.t("views.votings.show.#{format_key}")
       format = format.gsub("%B", month) if month.present?
       I18n.l(time, format: format)
     end

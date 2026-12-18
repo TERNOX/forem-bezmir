@@ -30,6 +30,7 @@ pt:
     votings:
       show:
         time_format: "%d/%m/%Y, %H:%M"
+        date_format: "%d/%m/%Y"
         meta_description: "Votação da comunidade: %{title}"
         draft: Rascunho — visível apenas para admins
         noscript: Ative o JavaScript para votar.

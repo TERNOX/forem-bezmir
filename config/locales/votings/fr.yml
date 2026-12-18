@@ -30,6 +30,7 @@ fr:
     votings:
       show:
         time_format: "%d/%m/%Y à %H:%M"
+        date_format: "%d/%m/%Y"
         meta_description: "Vote de la communauté : %{title}"
         draft: Brouillon — visible uniquement par les admins
         noscript: Activez JavaScript pour voter.

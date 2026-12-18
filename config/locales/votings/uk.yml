@@ -32,6 +32,7 @@ uk:
     votings:
       show:
         time_format: "%-d %B %Y, %H:%M"
+        date_format: "%-d %B %Y"
         meta_description: "Голосування спільноти: %{title}"
         draft: Чернетка — бачать лише адміністратори
         noscript: Щоб проголосувати, увімкніть JavaScript.

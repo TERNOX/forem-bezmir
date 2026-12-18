@@ -310,7 +310,9 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       id={id}
       voting={voting}
       checked={showOnProfile}
-      saving={visibilitySaving}
+      // Also while the ballot is being sent: its response sets the box, so a
+      // change made meanwhile would be lost.
+      saving={visibilitySaving || saving}
       error={visibilityError}
       msg={msg}
       onChange={changeShowOnProfile}

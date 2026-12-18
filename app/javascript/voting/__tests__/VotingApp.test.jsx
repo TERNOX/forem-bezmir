@@ -811,7 +811,7 @@ describe('VotingApp picks on the profile', () => {
           status,
           ballotUrl,
           ballotVisibilityUrl: visibilityUrl,
-          ...(block ? { profileBlockUntilText: '30 січня 2027, 23:59' } : {}),
+          ...(block ? { profileBlockUntilText: '30 січня 2027' } : {}),
         }}
         categories={[category]}
         results={publishedResults}
@@ -823,7 +823,7 @@ describe('VotingApp picks on the profile', () => {
 
   const checkbox = () =>
     screen.queryByRole('checkbox', {
-      name: 'Show on my profile until 30 січня 2027, 23:59',
+      name: 'Show on my profile until 30 січня 2027',
     });
   const calls = (method) =>
     request.mock.calls.filter(([, o]) => o.method === method);
@@ -869,6 +869,45 @@ describe('VotingApp picks on the profile', () => {
     await send();
 
     expect(calls('PUT')[0][1].body.show_on_profile).toBe(false);
+    expect(calls('PATCH')).toHaveLength(0);
+  });
+
+  it('cannot be changed while the vote is being sent, then shows what was saved', async () => {
+    let finishPut;
+    request.mockImplementation((_url, options) => {
+      if (options.method === 'PUT') {
+        return new Promise((resolve) => {
+          finishPut = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: () =>
+                Promise.resolve({
+                  ballot: sentBallot(false),
+                  shareUrl: '/vote/goty/u/alice/abc123',
+                }),
+            });
+        });
+      }
+      return Promise.resolve({
+        json: () =>
+          Promise.resolve({ signedIn: true, eligible: true, ballot: null }),
+      });
+    });
+    renderWithBlock('open');
+    await toSummary();
+
+    const submit = screen.getByRole('button', { name: 'submit' });
+    await waitFor(() => expect(submit).not.toBeDisabled());
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(checkbox()).toBeDisabled());
+    expect(checkbox()).toBeChecked();
+
+    await act(async () => finishPut());
+    await screen.findByAltText('share_image_alt');
+    expect(checkbox()).not.toBeDisabled();
+    expect(checkbox()).not.toBeChecked();
     expect(calls('PATCH')).toHaveLength(0);
   });
 

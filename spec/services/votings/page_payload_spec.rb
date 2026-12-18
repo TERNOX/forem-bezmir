@@ -33,7 +33,7 @@ RSpec.describe Votings::PagePayload do
       payload = I18n.with_locale(:uk) { described_class.call(voting, now: Time.zone.local(2027, 1, 5))[:voting] }
 
       expect(payload[:profileBlockUntil]).to eq(voting.profile_block_until.iso8601)
-      expect(payload[:profileBlockUntilText]).to eq("30 січня 2027, 23:59")
+      expect(payload[:profileBlockUntilText]).to eq("30 січня 2027")
       expect(payload[:ballotVisibilityUrl]).to eq("/vote/#{voting.slug}/ballot/visibility")
     end
 

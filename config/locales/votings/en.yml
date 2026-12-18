@@ -30,6 +30,7 @@ en:
     votings:
       show:
         time_format: "%B %-d, %Y, %H:%M"
+        date_format: "%B %-d, %Y"
         meta_description: "Community voting: %{title}"
         draft: Draft — only admins can see this
         noscript: Please enable JavaScript to vote.
