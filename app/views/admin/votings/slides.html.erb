@@ -1,0 +1,107 @@
+<%# Fork-only: results slideshow of the live count (Votings::Slides), shown to viewers of a stream, so every
+    string comes from the votings locale files. Navigation and the reveal: app/javascript/packs/votingSlides.js. %>
+<% content_for :title, t("views.votings.slides.page_title", title: @slides[:title]) %>
+<% decimal_separator = t("views.votings.slides.decimal_separator") %>
+<% brand = capture do %>
+  <div class="slide__brand">
+    <% if @slides[:logo_url] %>
+      <img class="slide__logo" src="<%= @slides[:logo_url] %>" alt="<%= @slides[:community_name] %>">
+    <% else %>
+      <span class="slide__community"><%= @slides[:community_name] %></span>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="slides" data-slides>
+  <div class="slides__frame">
+    <section class="slide slide--title is-active" data-slide data-steps="1" data-step="1">
+      <div class="slide__bar"><%= brand %></div>
+      <div class="slide__cover-page">
+        <p class="slide__eyebrow"><%= t("views.votings.app.results_title") %></p>
+        <h1 class="slide__headline"><%= @slides[:title] %></h1>
+        <p class="slide__meta">
+          <%= t("views.votings.app.ballots_count", count: @slides[:ballots_count]) %>
+          <span aria-hidden="true">·</span>
+          <%= t("liquid_tags.voting_tag.nominations", count: @slides[:categories].size) %>
+        </p>
+      </div>
+    </section>
+
+    <% @slides[:categories].each do |category| %>
+      <section class="slide slide--nomination" data-slide data-steps="2" data-step="1" data-category-id="<%= category[:id] %>">
+        <div class="slide__bar">
+          <%= brand %>
+          <span class="slide__voting"><%= @slides[:title] %></span>
+        </div>
+        <header class="slide__header">
+          <p class="slide__eyebrow"><%= t("views.votings.app.step", current: category[:number], total: category[:total]) %></p>
+          <h2 class="slide__title"><%= category[:title] %></h2>
+          <% if category[:description] %>
+            <p class="slide__description slide__only-step-1"><%= category[:description] %></p>
+          <% end %>
+          <p class="slide__meta slide__only-step-2"><%= t("views.votings.app.voters_count", count: category[:voters]) %></p>
+        </header>
+
+        <div class="slide__body">
+          <ul class="slide-covers slide-covers--<%= category[:card_style] %> slide__layer slide__layer--step-1"
+              style="--card-w: <%= category[:grid][:card_width] %>; --grid-w: <%= category[:grid][:width] %>;">
+            <% category[:nominees].each do |nominee| %>
+              <li class="slide-cover">
+                <span class="slide-cover__image">
+                  <% if nominee[:image_url] %>
+                    <img src="<%= nominee[:image_url] %>" alt="" decoding="async">
+                  <% else %>
+                    <span class="slide-cover__letter" aria-hidden="true"><%= nominee[:title][/[[:alnum:]]/].to_s.upcase %></span>
+                  <% end %>
+                </span>
+                <span class="slide-cover__title"><%= nominee[:title] %></span>
+              </li>
+            <% end %>
+          </ul>
+
+          <div class="slide-chart slide__layer slide__layer--step-2">
+            <% if category[:empty] %>
+              <p class="slide-chart__empty"><%= t("views.votings.slides.empty") %></p>
+            <% else %>
+              <ol class="slide-chart__rows slide-chart__rows--<%= category[:card_style] %>" style="--rows: <%= category[:rows].size %>;">
+                <% category[:rows].each do |row| %>
+                  <li class="slide-row<%= " slide-row--winner" if row[:winner] %>" data-place="<%= row[:place] %>"
+                      style="--order: <%= row[:order] %>; --bar: <%= row[:bar] %>;">
+                    <span class="slide-row__place"><%= row[:place] || "—" %></span>
+                    <span class="slide-row__thumb">
+                      <% if row[:image_url] %>
+                        <img src="<%= row[:image_url] %>" alt="" decoding="async">
+                      <% else %>
+                        <span class="slide-cover__letter" aria-hidden="true"><%= row[:title][/[[:alnum:]]/].to_s.upcase %></span>
+                      <% end %>
+                    </span>
+                    <span class="slide-row__title"><%= row[:title] %></span>
+                    <span class="slide-row__bar"><span class="slide-row__fill"></span></span>
+                    <span class="slide-row__figures">
+                      <% if category[:ranked] %>
+                        <strong class="slide-row__figure"><%= t("views.votings.slides.points", count: row[:points]) %></strong>
+                        <span class="slide-row__detail">
+                          <%= t("views.votings.app.votes", count: row[:votes]) %> · <%= t("views.votings.app.first_places", count: row[:firsts]) %>
+                        </span>
+                      <% else %>
+                        <strong class="slide-row__figure"><%= t("views.votings.slides.votes", count: row[:votes]) %></strong>
+                        <% percent = number_with_precision(row[:percent], precision: 1, strip_insignificant_zeros: true, separator: decimal_separator) %>
+                        <span class="slide-row__detail"><%= t("views.votings.slides.percent", value: percent) %></span>
+                      <% end %>
+                    </span>
+                  </li>
+                <% end %>
+              </ol>
+              <% if category[:hidden_count].positive? %>
+                <p class="slide-chart__more"><%= t("views.votings.slides.more", count: category[:hidden_count]) %></p>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+      </section>
+    <% end %>
+  </div>
+
+  <p class="slides__counter" data-slides-counter aria-hidden="true">1 / <%= @slides[:categories].size + 1 %></p>
+  <p class="slides__hint" aria-hidden="true"><%= t("views.votings.slides.hint") %></p>
+</div>

@@ -129,3 +129,18 @@ fr:
         ranked_tie_hint: À points égaux, le nommé qui a le plus de premières places est classé devant.
         show_on_profile: "Afficher mes choix sur mon profil jusqu’au %{date}"
         show_on_profile_error: Impossible de modifier ce réglage. Réessayez.
+      slides:
+        page_title: "Résultats : %{title}"
+        points:
+          one: "%{count} point"
+          other: "%{count} points"
+        votes:
+          one: "%{count} vote"
+          other: "%{count} votes"
+        percent: "%{value} %"
+        decimal_separator: ","
+        more:
+          one: "+%{count} autre nommé"
+          other: "+%{count} autres nommés"
+        empty: Aucun vote dans cette catégorie pour l’instant.
+        hint: "→ ou Espace : suivant · ← : retour · F : plein écran · T : thème"

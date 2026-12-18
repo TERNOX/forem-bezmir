@@ -131,3 +131,24 @@ uk:
         ranked_tie_hint: Якщо балів порівну, вище стоїть номінант, який має більше перших місць.
         show_on_profile: "Показувати мій вибір у моєму профілі до %{date}"
         show_on_profile_error: Не вдалося змінити це налаштування. Спробуйте ще раз.
+      slides:
+        page_title: "Результати: %{title}"
+        points:
+          one: "%{count} бал"
+          few: "%{count} бали"
+          many: "%{count} балів"
+          other: "%{count} бала"
+        votes:
+          one: "%{count} голос"
+          few: "%{count} голоси"
+          many: "%{count} голосів"
+          other: "%{count} голосу"
+        percent: "%{value} %"
+        decimal_separator: ","
+        more:
+          one: "Ще %{count} номінант"
+          few: "Ще %{count} номінанти"
+          many: "Ще %{count} номінантів"
+          other: "Ще %{count} номінанта"
+        empty: У цій номінації ще немає голосів.
+        hint: "→ або пробіл — далі · ← — назад · F — на весь екран · T — тема"

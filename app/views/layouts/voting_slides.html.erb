@@ -1,0 +1,19 @@
+<%# Fork-only: bare full-window layout for the admin results slideshow (Admin::VotingsController#slides),
+    meant to be captured by OBS or shown full screen: no site or admin chrome. %>
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>" data-theme="dark" style="--slides-brand: <%= @slides[:brand_color] %>;">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= yield(:title) %></title>
+  <%= favicon_link_tag Images::Optimizer.call(Settings::General.favicon_url, width: 32) %>
+  <%# Applies the remembered theme before the first paint; votingSlides.js toggles it with T. %>
+  <script>try { if (localStorage.getItem("votingSlidesTheme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}</script>
+  <%= stylesheet_link_tag "voting_slides", media: "all" %>
+  <%= javascript_include_tag "votingSlides", defer: true %>
+</head>
+<body class="slides-page">
+  <%= yield %>
+</body>
+</html>

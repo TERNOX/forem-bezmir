@@ -129,3 +129,18 @@ en:
         ranked_tie_hint: On equal points, the nominee with more first places ranks higher.
         show_on_profile: "Show my picks on my profile until %{date}"
         show_on_profile_error: Couldn't change this setting. Please try again.
+      slides:
+        page_title: "Results: %{title}"
+        points:
+          one: "%{count} point"
+          other: "%{count} points"
+        votes:
+          one: "%{count} vote"
+          other: "%{count} votes"
+        percent: "%{value}%"
+        decimal_separator: "."
+        more:
+          one: "+%{count} more nominee"
+          other: "+%{count} more nominees"
+        empty: No votes in this nomination yet.
+        hint: "→ or Space next · ← back · F full screen · T theme"

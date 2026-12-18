@@ -64,6 +64,15 @@ module Admin
       end
     end
 
+    # A full-window slideshow of the live count (one slide per nomination), for
+    # showing the results on a stream before they are published.
+    def slides
+      @slides = Votings::Slides.call(@voting)
+      set_no_cache_header
+      response.headers["X-Robots-Tag"] = "noindex, nofollow"
+      render layout: "voting_slides"
+    end
+
     def publish_results
       @voting.publish_results!
       redirect_to results_admin_voting_path(@voting), notice: "Results are now public."

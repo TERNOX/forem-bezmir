@@ -129,3 +129,18 @@ pt:
         ranked_tie_hint: Com pontos iguais, fica à frente o indicado com mais primeiros lugares.
         show_on_profile: "Mostrar minhas escolhas no meu perfil até %{date}"
         show_on_profile_error: Não foi possível alterar essa configuração. Tente novamente.
+      slides:
+        page_title: "Resultados: %{title}"
+        points:
+          one: "%{count} ponto"
+          other: "%{count} pontos"
+        votes:
+          one: "%{count} voto"
+          other: "%{count} votos"
+        percent: "%{value}%"
+        decimal_separator: ","
+        more:
+          one: "+%{count} outro indicado"
+          other: "+%{count} outros indicados"
+        empty: Ainda não há votos nesta categoria.
+        hint: "→ ou Espaço: avançar · ←: voltar · F: tela cheia · T: tema"

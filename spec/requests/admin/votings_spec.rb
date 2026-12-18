@@ -629,4 +629,143 @@ RSpec.describe "Admin::Votings" do
     expect(body["local"].pluck("title")).to eq(["Hades II"])
     expect(body["igdb_configured"]).to be(false)
   end
+
+  describe "results slideshow" do
+    let(:ranked) { create(:voting_category, voting: voting, title: "Game of the year", max_choices: 3, ranked: true) }
+    let(:plain) { create(:voting_category, voting: voting, title: "Best indie") }
+    let(:crowded) { create(:voting_category, voting: voting, title: "Most anticipated", max_choices: 13) }
+    let(:quiet) { create(:voting_category, voting: voting, title: "Best remake") }
+    let!(:ranked_nominees) { create_list(:voting_nominee, 2, category: ranked) }
+    let!(:plain_nominees) { create_list(:voting_nominee, 2, category: plain) }
+    # Votes per nominee: places 1..9, a three-way tie for 10th (rows 10-12) and one more row.
+    let(:crowded_votes) { [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 3, 3, 1] }
+    let!(:crowded_nominees) do
+      crowded_votes.each_index.map { |index| create(:voting_nominee, category: crowded, title: "Crowded #{index + 1}") }
+    end
+    let!(:quiet_nominee) { create(:voting_nominee, category: quiet, title: "Unvoted remake") }
+
+    def slide_for(category)
+      Nokogiri::HTML(response.body).at_css(%(section[data-category-id="#{category.id}"]))
+    end
+
+    def row_texts(category, selector)
+      slide_for(category).css(".slide-row #{selector}").map { |node| node.text.squish }
+    end
+
+    # 12 ballots. Ranked (5-3-1): nominee 2 gets 5 + 5, nominee 1 gets 3. Best indie: 3 votes to 1 among 4 voters.
+    def cast_ballots
+      voting.update!(published: true)
+      12.times do |ballot|
+        crowded_ids = crowded_nominees.select.with_index { |_, index| crowded_votes[index] > ballot }.map(&:id)
+        selections = { crowded.id.to_s => { "nominee_ids" => crowded_ids } }
+        selections[ranked.id.to_s] = { "nominee_ids" => [ranked_nominees[1].id, ranked_nominees[0].id] } if ballot.zero?
+        selections[ranked.id.to_s] = { "nominee_ids" => [ranked_nominees[1].id] } if ballot == 1
+        selections[plain.id.to_s] = { "nominee_ids" => [plain_nominees[ballot < 3 ? 0 : 1].id] } if ballot < 4
+        result = Votings::BallotSubmitter.call(voting: voting, user: create(:user), selections: selections)
+        raise result.errors.inspect unless result.success?
+      end
+    end
+
+    it "is linked from the results page" do
+      get results_admin_voting_path(voting)
+      expect(response.body).to include(%(href="#{slides_admin_voting_path(voting)}"))
+    end
+
+    it "is a standalone page that is neither cached nor indexed" do
+      get slides_admin_voting_path(voting)
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(response.headers["X-Robots-Tag"]).to include("noindex")
+
+      page = Nokogiri::HTML(response.body)
+      expect([page.at_css("html")["lang"], page.at_css("title").text]).to eq(["en", "Results: #{voting.title}"])
+      expect(page.at_css('meta[name="robots"]')["content"]).to include("noindex")
+      # No site or admin chrome; its own stylesheet and script.
+      expect(page.at_css(".crayons-header, .admin__left-sidebar, footer")).to be_nil
+      expect(page.css("link[rel=stylesheet]").pluck("href")).to include(a_string_matching(/voting_slides/))
+      expect(page.css("script[src]").pluck("src")).to include(a_string_matching(/votingSlides/))
+    end
+
+    it "shows the live count of an open voting with unpublished results, one slide per nomination" do
+      cast_ballots
+      expect(voting.reload).to have_attributes(results_published_at: nil)
+      expect(voting).to be_open
+
+      get slides_admin_voting_path(voting)
+      page = Nokogiri::HTML(response.body)
+      title_slide = page.at_css("section.slide--title")
+      expect(title_slide.text.squish).to include(voting.title).and include("Ballots: 12").and include("4 nominations")
+      expect(page.css("section[data-category-id]").map { |section| section["data-category-id"].to_i })
+        .to eq([ranked, plain, crowded, quiet].map(&:id))
+    end
+
+    it "charts points for a ranked nomination and votes with their share for the others" do
+      cast_ballots
+      get slides_admin_voting_path(voting)
+
+      expect(row_texts(ranked, ".slide-row__title")).to eq(ranked_nominees.reverse.map(&:display_title))
+      expect(row_texts(ranked, ".slide-row__figures")).to eq(
+        ["10 points Votes: 2 · 1st places: 2", "3 points Votes: 1 · 1st places: 0"],
+      )
+      winners = slide_for(ranked).css(".slide-row--winner .slide-row__title").map(&:text)
+      expect(winners).to eq([ranked_nominees[1].display_title])
+
+      expect(row_texts(plain, ".slide-row__figures")).to eq(["3 votes 75%", "1 vote 25%"])
+      expect(slide_for(plain).at_css(".slide-row--winner .slide-row__place").text).to eq("1")
+      # The nominees in nomination order for the first step.
+      expect(slide_for(plain).css(".slide-cover__title").map(&:text)).to eq(plain_nominees.map(&:display_title))
+
+      # Viewers see the site's language.
+      get slides_admin_voting_path(voting, locale: "uk")
+      expect(row_texts(plain, ".slide-row__figures")).to eq(["3 голоси 75 %", "1 голос 25 %"])
+    end
+
+    it "shows the top ten of a crowded nomination, keeping a tie at the tenth place whole" do
+      cast_ballots
+      get slides_admin_voting_path(voting)
+
+      expect(row_texts(crowded, ".slide-row__title")).to eq((1..12).map { |n| "Crowded #{n}" })
+      expect(row_texts(crowded, ".slide-row__place")).to eq(%w[1 2 3 4 5 6 7 8 9 10 10 10])
+      expect(slide_for(crowded).at_css(".slide-chart__more").text.squish).to eq("+1 more nominee")
+      expect(slide_for(crowded).css(".slide-cover").size).to eq(13)
+    end
+
+    it "keeps a nomination nobody voted in with an empty-state line" do
+      cast_ballots
+      get slides_admin_voting_path(voting)
+
+      expect(slide_for(quiet).at_css(".slide-chart__empty").text.squish).to eq("No votes in this nomination yet.")
+      expect(slide_for(quiet).css(".slide-row")).to be_empty
+      expect(slide_for(quiet).css(".slide-cover__title").map(&:text)).to eq([quiet_nominee.display_title])
+    end
+
+    it "follows the live count after the results are published, and works for a closed voting" do
+      cast_ballots
+      voting.publish_results!
+      Votings::BallotSubmitter.call(voting: voting, user: create(:user),
+                                    selections: { plain.id.to_s => { "nominee_ids" => [plain_nominees[1].id] } })
+      voting.update!(closes_at: 1.minute.ago)
+
+      get slides_admin_voting_path(voting)
+      expect(response).to have_http_status(:ok)
+      expect(row_texts(plain, ".slide-row__figures")).to eq(["3 votes 60%", "2 votes 40%"])
+    end
+
+    it "works for a voting without nominations" do
+      empty = create(:voting, published: false)
+      get slides_admin_voting_path(empty)
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).css("section.slide").size).to eq(1)
+    end
+
+    it "is refused to guests and members like the results page" do
+      sign_out admin
+      expect { get results_admin_voting_path(voting) }.to raise_error(Pundit::NotAuthorizedError)
+      expect { get slides_admin_voting_path(voting) }.to raise_error(Pundit::NotAuthorizedError)
+
+      sign_in create(:user)
+      expect { get results_admin_voting_path(voting) }.to raise_error(Pundit::NotAuthorizedError)
+      expect { get slides_admin_voting_path(voting) }.to raise_error(Pundit::NotAuthorizedError)
+    end
+  end
 end

@@ -1,0 +1,495 @@
+// Fork-only: the admin results slideshow (app/views/admin/votings/slides.html.erb,
+// layouts/voting_slides). A standalone page with no Crayons stylesheet, so the
+// few tokens it needs are copied here from the site's themes:
+// config/_variables.scss + config/_colors.css (light) and themes/dark.css (dark),
+// the same values Votings::ShareCard draws its cards with.
+//
+// Everything is sized in slide units: 1u is 1/100 of the height of the largest
+// 16:9 box that fits the window, so the slides scale the same from 1280x720 to
+// 1920x1080 and letterbox (on the page colour) in other window shapes.
+
+@function u($n) {
+  @return calc(var(--u) * #{$n});
+}
+
+:root {
+  --u: Min(1vh, 0.5625vw);
+  --slides-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --slides-stagger: 140ms;
+  --slides-brand: #3b49df; // replaced inline by the community's brand colour
+  --slides-on-brand: #fff;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+}
+
+// Dark theme (default): --body-bg, --card-bg, --card-border, --body-color,
+// --card-color-secondary / -tertiary, grey-700 picture placeholders, --base-30 bars.
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --slides-bg: #000;
+  --slides-panel: #141311;
+  --slides-border: rgba(255, 255, 255, 0.15);
+  --slides-text: #f9f9f8;
+  --slides-text-2: #e3e3e0;
+  --slides-text-3: #bebbb4;
+  --slides-thumb: #262421;
+  --slides-bar: #575757;
+}
+
+// Light theme (T): the same roles with the light tokens.
+:root[data-theme='light'] {
+  color-scheme: light;
+  --slides-bg: #f7f7f5;
+  --slides-panel: #fff;
+  --slides-border: rgba(55, 53, 47, 0.12);
+  --slides-text: #37352f;
+  --slides-text-2: #5a5852;
+  --slides-text-3: #78766f;
+  --slides-thumb: #efefef;
+  --slides-bar: #a3a3a3;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--slides-bg);
+  color: var(--slides-text);
+}
+
+.slides {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+
+  &.is-idle {
+    cursor: none;
+  }
+}
+
+.slides__frame {
+  position: relative;
+  width: u(177.78);
+  height: u(100);
+}
+
+// Slides ---------------------------------------------------------------------
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: u(5) u(7) u(6);
+
+  &.is-active {
+    display: flex;
+  }
+
+  p,
+  h1,
+  h2,
+  ol,
+  ul {
+    margin: 0;
+  }
+}
+
+.slide__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: u(4);
+  height: u(5);
+  flex: none;
+}
+
+.slide__brand {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.slide__logo {
+  display: block;
+  max-height: 100%;
+  max-width: u(32);
+  object-fit: contain;
+}
+
+.slide__community {
+  font-size: u(2.6);
+  font-weight: 800;
+  color: var(--slides-brand);
+}
+
+.slide__voting {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: u(2.2);
+  font-weight: 500;
+  color: var(--slides-text-3);
+}
+
+.slide__eyebrow {
+  font-size: u(2.4);
+  font-weight: 500;
+  color: var(--slides-text-3);
+}
+
+.slide__meta {
+  font-size: u(2.6);
+  font-weight: 500;
+  color: var(--slides-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+// The title slide: centred on the left edge, like the site's page headers.
+.slide__cover-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: u(2.5);
+  max-width: u(140);
+}
+
+.slide__headline {
+  font-size: u(9);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.slide__header {
+  display: flex;
+  flex-direction: column;
+  gap: u(1);
+  margin-top: u(4);
+  flex: none;
+}
+
+.slide__title {
+  font-size: u(5);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.slide__description {
+  max-width: u(130);
+  font-size: u(2.4);
+  line-height: 1.35;
+  color: var(--slides-text-2);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+// Both steps' layers share one cell; the hidden one keeps its layout so the
+// chart's rows are already there when the reveal starts their transitions.
+.slide__body {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  margin-top: u(3);
+}
+
+.slide__layer {
+  grid-area: 1 / 1;
+  align-self: center;
+  min-height: 0;
+}
+
+.slide[data-step='1'] .slide__only-step-2,
+.slide[data-step='2'] .slide__only-step-1 {
+  display: none;
+}
+
+.slide[data-step='1'] .slide__layer--step-2,
+.slide[data-step='2'] .slide__layer--step-1 {
+  visibility: hidden;
+}
+
+// Step 1: the nominees ---------------------------------------------------------
+
+.slide-covers {
+  --gap: #{u(2.5)};
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: var(--gap);
+  justify-self: center;
+  width: calc(var(--u) * var(--grid-w));
+  max-width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+.slide-cover {
+  display: flex;
+  flex-direction: column;
+  gap: u(1);
+  width: calc(var(--u) * var(--card-w));
+  // Under a small cover the title shrinks with it.
+  font-size: clamp(#{u(1.5)}, calc(var(--u) * var(--card-w) * 0.11), #{u(2.6)});
+}
+
+.slide-cover__image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: u(1);
+  background: var(--slides-thumb);
+  box-shadow: 0 0 0 1px var(--slides-border);
+  aspect-ratio: 3 / 4;
+
+  .slide-covers--artwork & {
+    aspect-ratio: 16 / 9;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.slide-cover__letter {
+  font-size: 2.5em;
+  font-weight: 800;
+  color: var(--slides-text-3);
+}
+
+.slide-cover__title {
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+// Step 2: the chart --------------------------------------------------------------
+
+.slide-chart {
+  display: flex;
+  flex-direction: column;
+  gap: u(1.5);
+}
+
+.slide-chart__rows {
+  // Up to 9u per row; more rows share the height.
+  --row-h: Min(#{u(9)}, calc(var(--u) * 56 / var(--rows)));
+  --thumb-h: calc(var(--row-h) * 0.84);
+  --thumb-w: calc(var(--thumb-h) * 0.75);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+  font-size: Min(#{u(3)}, calc(var(--row-h) * 0.42));
+
+  &--artwork {
+    --thumb-w: calc(var(--thumb-h) * 16 / 9);
+  }
+}
+
+.slide-row {
+  display: grid;
+  grid-template-columns: u(6) var(--thumb-w) u(46) minmax(0, 1fr) u(30);
+  align-items: center;
+  column-gap: u(2);
+  height: var(--row-h);
+  padding: 0 u(1.5);
+  box-sizing: border-box;
+  border-radius: u(1);
+  font-variant-numeric: tabular-nums;
+  // Revealed one after another, the last row first and the winner last.
+  opacity: 0;
+  transform: translateY(#{u(1.2)});
+  transition:
+    opacity 0.45s var(--slides-ease),
+    transform 0.45s var(--slides-ease);
+  transition-delay: calc(var(--order) * var(--slides-stagger));
+
+  &--winner {
+    background: var(--slides-panel);
+    box-shadow: inset 0 0 0 2px var(--slides-brand);
+  }
+}
+
+.slide-row__place {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  min-width: 1.9em;
+  height: 1.9em;
+  border-radius: 999px;
+  font-weight: 800;
+  color: var(--slides-text-3);
+
+  .slide-row--winner & {
+    background: var(--slides-brand);
+    color: var(--slides-on-brand);
+  }
+}
+
+.slide-row__thumb {
+  display: grid;
+  place-items: center;
+  width: var(--thumb-w);
+  height: var(--thumb-h);
+  overflow: hidden;
+  border-radius: u(0.6);
+  background: var(--slides-thumb);
+  box-shadow: 0 0 0 1px var(--slides-border);
+  font-size: calc(var(--thumb-h) * 0.22);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.slide-row__title {
+  font-weight: 700;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.slide-row__bar {
+  height: calc(var(--row-h) * 0.4);
+}
+
+.slide-row__fill {
+  display: block;
+  width: calc(var(--bar) * 1%);
+  min-width: u(0.6);
+  height: 100%;
+  border-radius: u(0.6);
+  background: var(--slides-bar);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.7s var(--slides-ease);
+  transition-delay: calc(var(--order) * var(--slides-stagger) + 80ms);
+
+  .slide-row--winner & {
+    background: var(--slides-brand);
+  }
+
+  .slide-row:not([data-place]) &,
+  .slide-row[data-place=''] & {
+    visibility: hidden;
+  }
+}
+
+.slide-row__figures {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.slide-row__figure {
+  font-weight: 800;
+}
+
+.slide-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.66em;
+  font-weight: 500;
+  color: var(--slides-text-3);
+}
+
+.slide-chart__more {
+  padding-inline-start: u(1.5);
+  font-size: u(2.2);
+  font-weight: 500;
+  color: var(--slides-text-3);
+}
+
+.slide-chart__empty {
+  font-size: u(3.2);
+  font-weight: 500;
+  color: var(--slides-text-2);
+}
+
+.slide[data-step='2'] {
+  .slide-row {
+    opacity: 1;
+    transform: none;
+  }
+
+  .slide-row__fill {
+    transform: scaleX(1);
+  }
+}
+
+// Stepping back, or landing on a revealed chart, shows it at once.
+.slide.is-instant,
+.slide.is-instant * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-row,
+  .slide-row__fill {
+    transition: none !important;
+  }
+}
+
+// Presenter chrome: fades out when the mouse rests, so a capture stays clean.
+
+.slides__counter,
+.slides__hint {
+  position: fixed;
+  bottom: u(1.6);
+  margin: 0;
+  font-size: u(1.6);
+  font-weight: 500;
+  color: var(--slides-text-3);
+  opacity: 0.85;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+
+  .slides.is-idle & {
+    opacity: 0;
+  }
+}
+
+.slides__counter {
+  right: u(2.4);
+  font-variant-numeric: tabular-nums;
+}
+
+.slides__hint {
+  left: u(2.4);
+}
