@@ -64,6 +64,21 @@ async function refreshCsrfToken() {
   return token;
 }
 
+// Sends a JSON request; a 422 without `errors` is a rejected CSRF token, not
+// a bad request: retried once with a fresh one.
+async function sendWithFreshToken(url, options) {
+  let response = await request(url, options);
+  let data = await response.json();
+  if (response.status === 422 && !data.errors) {
+    response = await request(url, {
+      ...options,
+      csrfToken: await refreshCsrfToken(),
+    });
+    data = await response.json();
+  }
+  return { response, data };
+}
+
 /**
  * Fork-only: the community voting app ("Гра року"). One nomination per step,
  * a clickable list of all nominations underneath, a summary step, then submit.
@@ -104,6 +119,12 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
   const [errors, setErrors] = useState({});
   const [flash, setFlash] = useState(null);
   const [updatedVote, setUpdatedVote] = useState(false);
+  // Whether the member's picks show on their profile (only while the voting
+  // has that block on). A ballot that was never sent starts with it on.
+  const profileBlock = Boolean(voting.profileBlockUntilText);
+  const [showOnProfile, setShowOnProfile] = useState(true);
+  const [visibilitySaving, setVisibilitySaving] = useState(false);
+  const [visibilityError, setVisibilityError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +141,9 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
         });
         setSavedSelections(server);
         setSubmittedAt(data.ballot?.submittedAt || null);
+        if (data.ballot?.submittedAt) {
+          setShowOnProfile(Boolean(data.ballot.showOnProfile));
+        }
         setShareUrl(data.shareUrl || null);
         const prunedDraft =
           draft && !readOnly && pruneSelections(draft, categories);
@@ -226,20 +250,12 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
     setErrors({});
     const wasSubmitted = Boolean(submittedAt);
     try {
-      const save = (options) =>
-        request(voting.ballotUrl, {
-          method: 'PUT',
-          body: { selections: toPayload(selections) },
-          ...options,
-        });
-      let response = await save();
-      let data = await response.json();
-      // A 422 without `errors` is a rejected CSRF token, not a bad ballot:
-      // retry once with a fresh one.
-      if (response.status === 422 && !data.errors) {
-        response = await save({ csrfToken: await refreshCsrfToken() });
-        data = await response.json();
-      }
+      const body = { selections: toPayload(selections) };
+      if (profileBlock) body.show_on_profile = showOnProfile;
+      const { response, data } = await sendWithFreshToken(voting.ballotUrl, {
+        method: 'PUT',
+        body,
+      });
       if (!response.ok) {
         setErrors(data.errors || { base: ['generic'] });
         const firstBad = categories.findIndex((c) => data.errors?.[c.id]);
@@ -250,6 +266,9 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
       setSavedSelections(saved);
       setSelections(saved);
       setSubmittedAt(data.ballot.submittedAt);
+      if (typeof data.ballot.showOnProfile === 'boolean') {
+        setShowOnProfile(data.ballot.showOnProfile);
+      }
       setShareUrl(data.shareUrl);
       clearDraft(voting.slug);
       clearReturnAfterSignup();
@@ -263,9 +282,47 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
     }
   };
 
+  // For a ballot already sent the choice is saved straight away (it can be
+  // changed after the voting has closed too); otherwise it goes with the vote.
+  const changeShowOnProfile = async (next) => {
+    setVisibilityError(false);
+    setShowOnProfile(next);
+    if (!submittedAt) return;
+
+    setVisibilitySaving(true);
+    try {
+      const { response, data } = await sendWithFreshToken(
+        voting.ballotVisibilityUrl,
+        { method: 'PATCH', body: { show_on_profile: next } },
+      );
+      if (!response.ok) throw new Error('visibility not saved');
+      setShowOnProfile(Boolean(data.showOnProfile));
+    } catch (_) {
+      setShowOnProfile(!next);
+      setVisibilityError(true);
+    } finally {
+      setVisibilitySaving(false);
+    }
+  };
+
+  const profileVisibility = (id) => (
+    <ProfileVisibility
+      id={id}
+      voting={voting}
+      checked={showOnProfile}
+      // Also while the ballot is being sent: its response sets the box, so a
+      // change made meanwhile would be lost.
+      saving={visibilitySaving || saving}
+      error={visibilityError}
+      msg={msg}
+      onChange={changeShowOnProfile}
+    />
+  );
+
   if (view === 'results' && results) {
     return (
       <div ref={rootRef}>
+        {profileBlock && submittedAt && profileVisibility('results')}
         <ResultsView
           categories={categories}
           results={results}
@@ -286,6 +343,9 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
           shareUrl={shareUrl}
           updated={updatedVote}
           msg={msg}
+          profileVisibility={
+            profileBlock && submittedAt && profileVisibility('thanks')
+          }
           onEdit={() => {
             setView('vote');
             goTo(summaryStep);
@@ -307,6 +367,7 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
         hasResults={Boolean(results)}
         onShowResults={() => setView('results')}
       />
+      {readOnly && profileBlock && submittedAt && profileVisibility('closed')}
 
       <div
         className="voting-progress"
@@ -363,6 +424,13 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
           dirty={dirty}
           submitted={Boolean(submittedAt)}
           shareUrl={shareUrl}
+          profileVisibility={
+            profileBlock &&
+            !readOnly &&
+            account.signedIn &&
+            (loading || account.eligible || Boolean(submittedAt)) &&
+            profileVisibility('summary')
+          }
           msg={msg}
           onJump={goTo}
           onSubmit={submit}
@@ -641,6 +709,7 @@ function SummaryStep({
   dirty,
   submitted,
   shareUrl,
+  profileVisibility,
   msg,
   onJump,
   onSubmit,
@@ -734,6 +803,7 @@ function SummaryStep({
           })}
         </p>
       )}
+      {profileVisibility}
 
       <footer className="voting-step__nav">
         <button
@@ -773,7 +843,14 @@ function SummaryStep({
   );
 }
 
-function ThanksView({ voting, shareUrl, updated, msg, onEdit }) {
+function ThanksView({
+  voting,
+  shareUrl,
+  updated,
+  msg,
+  profileVisibility,
+  onEdit,
+}) {
   const [copied, setCopied] = useState(false);
   const [imageReady, setImageReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -892,6 +969,7 @@ function ThanksView({ voting, shareUrl, updated, msg, onEdit }) {
           </a>
         </div>
       )}
+      {profileVisibility}
 
       <button
         type="button"
@@ -901,6 +979,42 @@ function ThanksView({ voting, shareUrl, updated, msg, onEdit }) {
         {msg('edit_answers')}
       </button>
     </section>
+  );
+}
+
+// The member's choice to show their picks on their profile, until the date
+// the voting's admin set.
+function ProfileVisibility({
+  id,
+  voting,
+  checked,
+  saving,
+  error,
+  msg,
+  onChange,
+}) {
+  const inputId = `voting-show-on-profile-${id}`;
+  return (
+    <div className="voting-profile-visibility">
+      <div className="crayons-field crayons-field--checkbox">
+        <input
+          type="checkbox"
+          id={inputId}
+          className="crayons-checkbox"
+          checked={checked}
+          disabled={saving}
+          onChange={(event) => onChange(event.currentTarget.checked)}
+        />
+        <label htmlFor={inputId} className="crayons-field__label">
+          {msg('show_on_profile', { date: voting.profileBlockUntilText })}
+        </label>
+      </div>
+      {error && (
+        <p className="crayons-notice crayons-notice--danger mt-2" role="alert">
+          {msg('show_on_profile_error')}
+        </p>
+      )}
+    </div>
   );
 }
 

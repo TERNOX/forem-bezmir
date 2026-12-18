@@ -1,0 +1,31 @@
+<%# Fork-only: the member's picks in a voting, while the voting's admin keeps the block on and the member chose to show it (Votings::ProfileBlocks). Not fragment-cached: the block ends at a set time. %>
+<% Votings::ProfileBlocks.for(user).each do |block| %>
+  <% pick = block.featured %>
+  <% first = pick.nominees.first %>
+  <% cover_url = first&.image_url_for("cover") %>
+  <div class="crayons-card crayons-card--secondary spec-voting-profile-block">
+    <header class="crayons-card__header">
+      <h3 class="crayons-subtitle-3">
+        <a href="<%= block.voting.path %>" class="crayons-link"><%= block.voting.title %></a>
+      </h3>
+    </header>
+
+    <div>
+      <a href="<%= block.share_path %>" class="flex items-center crayons-link crayons-link--contentful">
+        <% if cover_url.present? %>
+          <img src="<%= cover_url %>" alt="" width="48" height="72" class="radius-default mr-3 shrink-0" style="object-fit: cover;" loading="lazy" />
+        <% end %>
+        <span class="min-w-0">
+          <span class="block fs-xs color-base-60"><%= pick.category.title %></span>
+          <span class="block fw-medium"><%= first ? first.display_title : "«#{pick.other}»" %></span>
+          <% if pick.category.ranked? %>
+            <% pick.nominees.drop(1).first(2).each_with_index do |nominee, index| %>
+              <span class="block fs-s color-base-60"><%= index + 2 %>. <%= nominee.display_title %></span>
+            <% end %>
+          <% end %>
+        </span>
+      </a>
+      <a href="<%= block.share_path %>" class="block crayons-link crayons-link--contentful fs-s fw-medium color-accent-brand"><%= t("views.votings.profile_block.all_picks") %></a>
+    </div>
+  </div>
+<% end %>

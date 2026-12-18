@@ -105,6 +105,11 @@
   }
 }
 
+// "Show my picks on my profile until …" (summary, thanks, closed and results views).
+.voting-profile-visibility {
+  margin-block: var(--su-4);
+}
+
 .voting-progress {
   position: sticky;
   top: var(--header-height, 56px);

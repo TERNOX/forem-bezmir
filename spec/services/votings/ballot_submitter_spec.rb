@@ -77,6 +77,53 @@ RSpec.describe Votings::BallotSubmitter do
     end
   end
 
+  describe "show on profile" do
+    let(:picks) { { single.id.to_s => { "nominee_ids" => [single_nominees[0].id] } } }
+
+    def submit_with(show_on_profile, selections = picks)
+      described_class.call(voting: voting, user: user, selections: selections, show_on_profile: show_on_profile)
+    end
+
+    it "is off unless the voter turns it on" do
+      expect(submit(picks).ballot.show_on_profile).to be(false)
+    end
+
+    it "stores the voter's choice with the first vote" do
+      result = submit_with(true)
+
+      expect(result.ballot.reload.show_on_profile).to be(true)
+      expect(result).to have_attributes(changed: true, visibility_changed: true)
+    end
+
+    it "keeps the stored choice when none is sent" do
+      submit_with(true)
+      result = submit({ single.id.to_s => { "nominee_ids" => [single_nominees[1].id] } })
+
+      expect(result.changed).to be(true)
+      expect(result.visibility_changed).to be(false)
+      expect(result.ballot.reload.show_on_profile).to be(true)
+    end
+
+    it "switches only the flag for the same picks: no new pictures, updated_at stays" do
+      ballot = submit_with(true).ballot
+      ballot.update_columns(updated_at: 1.hour.ago)
+      updated_at = ballot.reload.updated_at
+
+      result = submit_with(false)
+
+      expect(result).to have_attributes(changed: false, visibility_changed: true)
+      ballot.reload
+      expect(ballot.show_on_profile).to be(false)
+      expect(ballot.updated_at).to eq(updated_at)
+    end
+
+    it "reports no change when the same picks and the same choice are sent" do
+      submit_with(true)
+
+      expect(submit_with(true)).to have_attributes(changed: false, visibility_changed: false)
+    end
+  end
+
   it "rejects more picks than allowed, counting the other answer" do
     result = submit({ multi.id.to_s => { "nominee_ids" => multi_nominees.first(2).map(&:id), "other" => "x" } })
     expect(result).not_to be_success

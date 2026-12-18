@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_22_150000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_18_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -2250,6 +2250,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_22_150000) do
     t.datetime "disqualified_at"
     t.string "share_image"
     t.string "share_preview_image"
+    t.boolean "show_on_profile", default: false, null: false
     t.datetime "submitted_at"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
@@ -2309,6 +2310,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_22_150000) do
     t.text "description_markdown"
     t.integer "min_user_score", default: 0, null: false
     t.datetime "opens_at"
+    t.datetime "profile_block_until"
     t.boolean "published", default: false, null: false
     t.boolean "require_account_before_start", default: false, null: false
     t.datetime "results_published_at"

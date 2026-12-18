@@ -32,6 +32,7 @@ uk:
     votings:
       show:
         time_format: "%-d %B %Y, %H:%M"
+        date_format: "%-d %B %Y"
         meta_description: "Голосування спільноти: %{title}"
         draft: Чернетка — бачать лише адміністратори
         noscript: Щоб проголосувати, увімкніть JavaScript.
@@ -44,6 +45,8 @@ uk:
         image_byline: "Вибір @%{username}"
         image_total: "Номінацій у бюлетені: %{count}"
         image_footer: "Голосуйте на %{url}"
+      profile_block:
+        all_picks: Увесь вибір
       app:
         progress: "Заповнено %{done} з %{total}"
         step: "Номінація %{current} з %{total}"
@@ -126,3 +129,5 @@ uk:
         votes: "Голоси: %{count}"
         first_places: "Перші місця: %{count}"
         ranked_tie_hint: Якщо балів порівну, вище стоїть номінант, який має більше перших місць.
+        show_on_profile: "Показувати мій вибір у моєму профілі до %{date}"
+        show_on_profile_error: Не вдалося змінити це налаштування. Спробуйте ще раз.

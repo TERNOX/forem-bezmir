@@ -2,8 +2,8 @@
 # "my picks" share page and its pictures (vote card and link preview).
 class VotingBallotsController < ApplicationController
   before_action :set_voting
-  before_action :authenticate_user!, only: :update
-  rate_limit to: 10, within: 1.minute, only: :update,
+  before_action :authenticate_user!, only: %i[update visibility]
+  rate_limit to: 10, within: 1.minute, only: %i[update visibility],
              by: -> { current_user&.id || request.remote_ip },
              with: -> { render json: { errors: { base: ["rate_limited"] } }, status: :too_many_requests }
 
@@ -22,16 +22,41 @@ class VotingBallotsController < ApplicationController
     }
   end
 
-  # PUT /vote/:slug/ballot  { selections: { "<category_id>": { nominee_ids: [], other: "" } } }
+  # PUT /vote/:slug/ballot  { selections: { "<category_id>": { nominee_ids: [], other: "" } },
+  #                          show_on_profile: true|false (optional, kept as is when absent) }
   def update
     result = Votings::BallotSubmitter.call(voting: @voting, user: current_user,
-                                           selections: params[:selections] || {})
+                                           selections: params[:selections] || {},
+                                           show_on_profile: show_on_profile_param)
     if result.success?
       Votings::GenerateShareImageWorker.perform_async(result.ballot.id) if result.changed
+      if result.visibility_changed || (result.changed && result.ballot.show_on_profile?)
+        refresh_profile(result.ballot)
+      end
       render json: { ballot: ballot_json(result.ballot.reload), shareUrl: share_url_for(result.ballot) }
     else
       render json: { errors: result.errors }, status: :unprocessable_entity
     end
+  end
+
+  # PATCH /vote/:slug/ballot/visibility  { show_on_profile: true|false }
+  # Shows or hides the member's picks on their profile (Votings::ProfileBlocks),
+  # also after the voting has closed, when the ballot itself can't be re-sent.
+  # Only the flag changes: no new share pictures, updated_at stays.
+  def visibility
+    show_on_profile = show_on_profile_param
+    if show_on_profile.nil?
+      return render json: { errors: { base: ["invalid"] } }, status: :unprocessable_entity
+    end
+
+    ballot = @voting.submitted_ballots.find_by(user: current_user)
+    return render json: { errors: { base: ["no_ballot"] } }, status: :not_found unless ballot
+
+    if ballot.show_on_profile != show_on_profile
+      ballot.update_columns(show_on_profile: show_on_profile)
+      refresh_profile(ballot)
+    end
+    render json: { showOnProfile: ballot.show_on_profile }
   end
 
   # GET /vote/:slug/u/:username/:token — public page with someone's picks (for sharing).
@@ -102,7 +127,24 @@ class VotingBallotsController < ApplicationController
         other: choices.find { |c| c.voting_nominee_id.nil? }&.other_text
       }
     end
-    { submittedAt: ballot.submitted_at&.iso8601, selections: selections }
+    { submittedAt: ballot.submitted_at&.iso8601, selections: selections, showOnProfile: ballot.show_on_profile }
+  end
+
+  # true/false when the client sent a boolean, nil (keep the stored value)
+  # when it sent nothing or something else.
+  def show_on_profile_param
+    case params[:show_on_profile]
+    when true, "true", "1" then true
+    when false, "false", "0" then false
+    end
+  end
+
+  # The block on the member's (edge-cached) profile page changed: purge the
+  # page, the same way profile edits do.
+  def refresh_profile(ballot)
+    return unless @voting.profile_block_active?
+
+    Users::BustCacheWorker.perform_async(ballot.user_id)
   end
 
   def share_url_for(ballot)
