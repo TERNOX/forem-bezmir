@@ -28,6 +28,9 @@ export const REVEAL_MOVE_MIN_MS = 450;
 export const REVEAL_MOVE_MAX_MS = 1100;
 // How often the spinning numbers change.
 export const SPIN_INTERVAL_MS = 90;
+// "Next" this soon after the reveal starts is taken for a double press or
+// double click and ignored; later it finishes the reveal at once.
+export const REVEAL_NEXT_GUARD_MS = 700;
 
 // The weight of the wait before reveal `index` (0 = the last place, revealed
 // first) of `count`. The first reveal comes after the fixed lead-in instead.
@@ -67,6 +70,12 @@ export function revealSchedule(count) {
   );
   const end = n > 0 ? times[n - 1] + moveDelay + moveMs : 0;
   return { step: Math.round(step), times, moveDelay, moveMs, end };
+}
+
+// Whether "next" `elapsed` ms into a running reveal finishes it (true) or is
+// ignored as part of the press that started it (false).
+export function finishesReveal(elapsed) {
+  return elapsed >= REVEAL_NEXT_GUARD_MS;
 }
 
 // The list top to bottom (row indices) once `revealed` rows have been

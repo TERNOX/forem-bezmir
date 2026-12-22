@@ -359,9 +359,11 @@ body {
     background-color 0.4s ease,
     box-shadow 0.4s ease;
 
+  // Half as wide: the bar keeps a readable length, the figures take what the
+  // longest detail line needs at a smaller size.
   .slide-chart__rows--columns-2 & {
-    grid-template-columns: u(4.5) var(--thumb-w) minmax(0, 1fr) u(8) u(27);
-    column-gap: u(1.5);
+    grid-template-columns: u(4.5) var(--thumb-w) minmax(0, 1fr) u(16) u(21);
+    column-gap: u(1.2);
     padding: 0 u(1);
   }
 
@@ -496,6 +498,11 @@ body {
   font-size: 0.66em;
   font-weight: 500;
   color: var(--slides-text-3);
+
+  // At most 1.4u, so «Votes : 15 · Premières places : 11» fits 21u.
+  .slide-chart__rows--columns-2 & {
+    font-size: Min(0.66em, #{u(1.4)});
+  }
 }
 
 // Until its reveal a row shows a random number in place of its figures.

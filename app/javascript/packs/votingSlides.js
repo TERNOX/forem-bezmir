@@ -23,6 +23,7 @@ import {
 import {
   SPIN_INTERVAL_MS,
   cell,
+  finishesReveal,
   listOrder,
   revealSchedule,
   slotsOf,
@@ -51,6 +52,7 @@ class Chart {
     this.timers = [];
     this.spinner = null;
     this.running = false;
+    this.startedAt = 0;
   }
 
   later(ms, callback) {
@@ -87,6 +89,7 @@ class Chart {
     this.stop();
     const { times, moveDelay, moveMs } = revealSchedule(this.rows.length);
     this.running = true;
+    this.startedAt = performance.now();
     this.list.style.setProperty('--move-ms', `${moveMs}ms`);
     this.rows.forEach((row) => row.classList.add('is-pending'));
     this.layout(0);
@@ -198,7 +201,8 @@ function initVotingSlides() {
     }
   }
 
-  // Next during a reveal finishes it at once; the next one moves on.
+  // Next during a reveal finishes it at once (unless it comes right after the
+  // press that started it); the next one moves on.
   function finishReveal() {
     const slide = slides[position.slide];
     slide.classList.add('is-instant');
@@ -208,7 +212,9 @@ function initVotingSlides() {
 
   function go(action) {
     if (action === 'next' && revealing && revealing.running) {
-      finishReveal();
+      if (finishesReveal(performance.now() - revealing.startedAt)) {
+        finishReveal();
+      }
       return;
     }
     const target = move(action, position, steps);

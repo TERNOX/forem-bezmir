@@ -1,10 +1,12 @@
 import {
   REVEAL_LEAD_IN_MS,
   REVEAL_MAX_MS,
+  REVEAL_NEXT_GUARD_MS,
   REVEAL_PODIUM_WEIGHT,
   REVEAL_STEP_MS,
   REVEAL_WINNER_WEIGHT,
   cell,
+  finishesReveal,
   listOrder,
   revealSchedule,
   revealWeight,
@@ -65,6 +67,21 @@ describe('voting slides reveal', () => {
       expect(revealWeight(0, 1)).toBe(0);
       expect(revealSchedule(1).times).toEqual([REVEAL_LEAD_IN_MS]);
       expect(revealSchedule(0)).toMatchObject({ times: [], end: 0 });
+    });
+  });
+
+  describe('finishesReveal', () => {
+    it('ignores a next that comes right after the one that started the reveal', () => {
+      expect(REVEAL_NEXT_GUARD_MS).toBe(700);
+      expect(finishesReveal(0)).toBe(false);
+      expect(finishesReveal(150)).toBe(false);
+      expect(finishesReveal(699)).toBe(false);
+    });
+
+    it('lets a later next finish the reveal', () => {
+      expect(finishesReveal(700)).toBe(true);
+      expect(finishesReveal(1150)).toBe(true);
+      expect(finishesReveal(25000)).toBe(true);
     });
   });
 
