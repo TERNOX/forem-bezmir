@@ -123,6 +123,8 @@ uk:
         share_on: "Поділитися в:"
         results_title: Результати
         ballots_count: "Проголосувало: %{count}"
+        results_nav: Номінації
+        back_to_nav: До списку номінацій
         voters_count: "Відповіли: %{count}"
         your_pick: Ваш вибір
         points: "Бали: %{count}"

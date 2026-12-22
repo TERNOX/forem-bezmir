@@ -235,6 +235,134 @@ describe('VotingApp results places', () => {
   });
 });
 
+describe('VotingApp results list of nominations', () => {
+  const categories = [
+    { ...category, id: 7, title: 'Best story' },
+    { ...category, id: 3, title: 'Game of the Year' },
+    { ...category, id: 12, title: 'Best indie' },
+  ];
+  const navResults = {
+    ballotsCount: 1,
+    categories: {
+      7: { voters: 1, rows: [{ nomineeId: 10, place: 1, votes: 1 }] },
+      3: { voters: 1, rows: [{ nomineeId: 10, place: 1, votes: 1 }] },
+      12: { voters: 1, rows: [{ nomineeId: 10, place: 1, votes: 1 }] },
+    },
+  };
+
+  function renderResults(status = 'closed') {
+    return render(
+      <VotingApp
+        voting={{ slug: 'goty', status, ballotUrl: '/vote/goty/ballot' }}
+        categories={categories}
+        results={navResults}
+        strings={{
+          results_nav: 'Nominations',
+          back_to_nav: 'Back to all nominations',
+        }}
+        signInUrl="/enter"
+      />,
+    );
+  }
+
+  let scrollIntoView;
+
+  beforeEach(() => {
+    request.mockResolvedValue({
+      json: () =>
+        Promise.resolve({ signedIn: false, eligible: false, ballot: null }),
+    });
+    scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('links to every nomination in page order', async () => {
+    const { container } = renderResults();
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    const nav = screen.getByRole('navigation', { name: 'Nominations' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      '1Best story',
+      '2Game of the Year',
+      '3Best indie',
+    ]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#voting-results-7',
+      '#voting-results-3',
+      '#voting-results-12',
+    ]);
+
+    const sections = [
+      ...container.querySelectorAll('.voting-results__category'),
+    ];
+    expect(sections.map((section) => section.id)).toEqual([
+      'voting-results-7',
+      'voting-results-3',
+      'voting-results-12',
+    ]);
+    sections.forEach((section, index) => {
+      expect(container.querySelector(links[index].getAttribute('href'))).toBe(
+        section,
+      );
+    });
+  });
+
+  it('ends every nomination with a link back to the list', async () => {
+    const { container } = renderResults();
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    const nav = screen.getByRole('navigation', { name: 'Nominations' });
+    container
+      .querySelectorAll('.voting-results__category')
+      .forEach((section) => {
+        const back = within(section).getByRole('link', {
+          name: 'Back to all nominations',
+        });
+        expect(back.getAttribute('href')).toBe(`#${nav.id}`);
+      });
+  });
+
+  it('lands on the nomination a shared link points to', async () => {
+    window.history.replaceState(null, '', '/vote/goty#voting-results-3');
+    renderResults();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+
+    expect(scrollIntoView.mock.instances[0].id).toBe('voting-results-3');
+  });
+
+  it('ignores the hash while the vote, not the results, is shown', async () => {
+    window.history.replaceState(null, '', '/vote/goty#voting-results-3');
+    renderResults('open');
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Nominations' }),
+    ).not.toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalledWith({ block: 'start' });
+  });
+
+  it('follows the hash only the first time the results show', async () => {
+    window.history.replaceState(null, '', '/vote/goty#voting-results-3');
+    renderResults();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'back_to_voting' }));
+    scrollIntoView.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'show_results' }));
+
+    expect(
+      screen.getByRole('navigation', { name: 'Nominations' }),
+    ).toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalledWith({ block: 'start' });
+  });
+});
+
 describe('VotingApp thanks view', () => {
   const shareUrl = '/vote/goty/u/alice/abc123';
 
