@@ -49,7 +49,7 @@ RSpec.describe Votings::Slides do
 
     ranked_data = category(slides, ranked)
     expect(ranked_data).to include(number: 1, total: 2, ranked: true, card_style: "cover", voters: 4, empty: false,
-                                   hidden_count: 0)
+                                   hidden_count: 0, columns: 1, per_column: 3, spin_max: 10)
     expect(ranked_data[:nominees].pluck(:title)).to eq([hades, silksong, clair].map(&:display_title))
     expect(ranked_data[:rows].map { |row| row.slice(:title, :place, :points, :votes, :firsts, :winner) }).to eq(
       [
@@ -59,8 +59,9 @@ RSpec.describe Votings::Slides do
       ],
     )
     expect(ranked_data[:rows].pluck(:bar)).to eq([100.0, 80.0, 80.0])
-    # The last row is revealed first, the winner last.
-    expect(ranked_data[:rows].pluck(:order)).to eq([2, 1, 0])
+    expect(ranked_data[:rows].map { |row| row.slice(:column, :line) }).to eq(
+      [{ column: 0, line: 0 }, { column: 0, line: 1 }, { column: 0, line: 2 }],
+    )
 
     plain_rows = category(slides, plain)[:rows].map { |row| row.slice(:title, :place, :votes, :percent, :bar, :winner) }
     expect(plain_rows).to eq(
@@ -69,6 +70,19 @@ RSpec.describe Votings::Slides do
         { title: balatro.display_title, place: 2, votes: 1, percent: 33, bar: 50.0, winner: false },
         { title: unvoted.display_title, place: nil, votes: 0, percent: 0, bar: 0.0, winner: false },
       ],
+    )
+    # Spinning numbers of a single-choice nomination go up to its top number of votes.
+    expect(category(slides, plain)[:spin_max]).to eq(2)
+  end
+
+  it "gives each row its place in nomination order, where the reveal starts" do
+    vote([clair.id])
+    vote([clair.id])
+    vote([hades.id])
+
+    rows = category(described_class.call(voting), ranked)[:rows]
+    expect(rows.map { |row| [row[:title], row[:neutral]] }).to eq(
+      [[clair.display_title, 2], [hades.display_title, 0], [silksong.display_title, 1]],
     )
   end
 
@@ -122,32 +136,55 @@ RSpec.describe Votings::Slides do
       places.map { |place| Votings::Results::Row.new(place: place) }
     end
 
-    it "keeps up to ten rows" do
-      rows = rows_with_places(*1..10)
+    it "keeps every row up to 24, unvoted ones included" do
+      rows = rows_with_places(*1..20, nil, nil, nil, nil)
       expect(described_class.visible_rows(rows)).to eq(rows)
     end
 
-    it "cuts after the tenth row" do
-      rows = rows_with_places(*1..15)
-      expect(described_class.visible_rows(rows).map(&:place)).to eq((1..10).to_a)
+    it "cuts after the 24th row" do
+      rows = rows_with_places(*1..23, 24, 24, nil)
+      expect(described_class.visible_rows(rows).map(&:place)).to eq([*1..23, 24])
+    end
+  end
+
+  describe "the chart layout" do
+    # A single-choice nomination with +count+ nominees, the last in nomination
+    # order on top.
+    def chart_for(count)
+      (count - 3).times { create(:voting_nominee, category: plain) } if count > 3
+      nominees = plain.nominees.reload.to_a
+      rows = nominees.reverse.each_with_index.map do |nominee, index|
+        Votings::Results::Row.new(nominee: nominee, points: count - index, votes: count - index, firsts: 0,
+                                  place: index + 1)
+      end
+      result = Votings::Results::CategoryResult.new(category: plain, rows: rows, other_answers: [], voters: count)
+      [described_class.call(voting, results: { ballots_count: count, submitted_count: count, categories: [result] })
+        .dig(:categories, 0), nominees]
     end
 
-    it "keeps a tie at the tenth place whole up to twelve rows" do
-      rows = rows_with_places(*1..9, 10, 10, 10, 13)
-      expect(described_class.visible_rows(rows).map(&:place)).to eq([*1..9, 10, 10, 10])
+    it "keeps up to twelve rows in one column" do
+      data, = chart_for(12)
+      expect(data).to include(columns: 1, per_column: 12, hidden_count: 0, spin_max: 12)
+      expect(data[:rows].last.slice(:column, :line)).to eq(column: 0, line: 11)
     end
 
-    it "cuts a tie at the tenth place that would make more than twelve rows" do
-      rows = rows_with_places(*1..9, 10, 10, 10, 10, 14)
-      expect(described_class.visible_rows(rows).map(&:place)).to eq([*1..9, 10])
+    it "splits more rows over two columns, down the first one, then the second" do
+      data, = chart_for(13)
+      expect(data).to include(columns: 2, per_column: 7, hidden_count: 0)
+      expect(data[:rows].map { |row| [row[:place], row[:column], row[:line]] }.values_at(0, 6, 7, 12)).to eq(
+        [[1, 0, 0], [7, 0, 6], [8, 1, 0], [13, 1, 5]],
+      )
     end
 
-    it "treats unvoted rows (no place) as tied with each other" do
-      rows = rows_with_places(*1..8, nil, nil, nil, nil)
-      expect(described_class.visible_rows(rows).map(&:place)).to eq([*1..8, nil, nil, nil, nil])
-
-      rows = rows_with_places(*1..8, nil, nil, nil, nil, nil)
-      expect(described_class.visible_rows(rows).size).to eq(10)
+    it "charts the first 24 rows and counts the rest" do
+      data, nominees = chart_for(26)
+      expect(data).to include(columns: 2, per_column: 12, hidden_count: 2, empty: false)
+      expect(data[:rows].size).to eq(24)
+      expect(data[:nominees].size).to eq(26)
+      # The charted rows numbered in nomination order: the last nominee (on
+      # top) is the 24th of them, the first two nominees are not charted.
+      expect(data[:rows].first).to include(title: nominees.last.display_title, neutral: 23)
+      expect(data[:rows].last).to include(title: nominees[2].display_title, neutral: 0, column: 1, line: 11)
     end
   end
 

@@ -139,6 +139,26 @@ describe('voting slides navigation', () => {
     expect(actionForKey({ key: 'х', code: 'KeyX' })).toBeNull();
   });
 
+  it('ignores the auto-repeat of a held navigation key', () => {
+    [
+      'ArrowRight',
+      ' ',
+      'PageDown',
+      'ArrowLeft',
+      'PageUp',
+      'Home',
+      'End',
+    ].forEach((key) => {
+      expect(actionForKey({ key, repeat: true })).toBeNull();
+      expect(actionForKey({ key, repeat: false })).not.toBeNull();
+    });
+    // Not the letter shortcuts, whose repeat is harmless.
+    expect(actionForKey({ key: 't', code: 'KeyT', repeat: true })).toBe(
+      'theme',
+    );
+    expect(actionForKey({ key: 'f', repeat: true })).toBe('fullscreen');
+  });
+
   it('toggles between the dark and light themes', () => {
     expect(toggledTheme('dark')).toBe('light');
     expect(toggledTheme(undefined)).toBe('light');

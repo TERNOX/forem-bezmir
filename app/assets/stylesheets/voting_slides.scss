@@ -15,7 +15,7 @@
 :root {
   --u: Min(1vh, 0.5625vw);
   --slides-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --slides-stagger: 140ms;
+  --slides-move-ease: cubic-bezier(0.65, 0, 0.35, 1);
   --slides-brand: #3b49df; // replaced inline by the community's brand colour
   --slides-on-brand: #fff;
   font-family:
@@ -35,6 +35,7 @@
   --slides-text-3: #bebbb4;
   --slides-thumb: #262421;
   --slides-bar: #575757;
+  --slides-lift: 0 #{u(0.8)} #{u(2.4)} rgba(0, 0, 0, 0.7);
 }
 
 // Light theme (T): the same roles with the light tokens.
@@ -48,6 +49,7 @@
   --slides-text-3: #78766f;
   --slides-thumb: #efefef;
   --slides-bar: #a3a3a3;
+  --slides-lift: 0 #{u(0.6)} #{u(2)} rgba(0, 0, 0, 0.16);
 }
 
 html,
@@ -203,7 +205,8 @@ body {
 }
 
 // Both steps' layers share one cell; the hidden one keeps its layout so the
-// chart's rows are already there when the reveal starts their transitions.
+// chart's rows are already in place when the reveal starts. The step 2 chart
+// fades in over the covers.
 .slide__body {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -216,6 +219,9 @@ body {
   grid-area: 1 / 1;
   align-self: center;
   min-height: 0;
+  transition:
+    opacity 0.5s ease,
+    visibility 0s linear 0s;
 }
 
 .slide[data-step='1'] .slide__only-step-2,
@@ -226,6 +232,10 @@ body {
 .slide[data-step='1'] .slide__layer--step-2,
 .slide[data-step='2'] .slide__layer--step-1 {
   visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.5s ease,
+    visibility 0s linear 0.5s;
 }
 
 // Step 1: the nominees ---------------------------------------------------------
@@ -300,12 +310,17 @@ body {
 }
 
 .slide-chart__rows {
-  // Up to 9u per row; more rows share the height.
-  --row-h: Min(#{u(9)}, calc(var(--u) * 56 / var(--rows)));
+  // --rows rows per column, up to 9u each; more rows share --chart-h (less
+  // when a «more» line follows). Rows are placed by transforms from their
+  // --col / --line cell, so the reveal can move them and a resize keeps them in
+  // place.
+  --chart-h: 56;
+  --row-h: Min(#{u(9)}, calc(var(--u) * var(--chart-h) / var(--rows)));
   --thumb-h: calc(var(--row-h) * 0.84);
   --thumb-w: calc(var(--thumb-h) * 0.75);
-  display: flex;
-  flex-direction: column;
+  --col-gap: #{u(3)};
+  position: relative;
+  height: calc(var(--row-h) * var(--rows));
   padding: 0;
   list-style: none;
   font-size: Min(#{u(3)}, calc(var(--row-h) * 0.42));
@@ -313,29 +328,77 @@ body {
   &--artwork {
     --thumb-w: calc(var(--thumb-h) * 16 / 9);
   }
+
+  // Half as wide: a smaller type so the figures still fit.
+  &--columns-2 {
+    font-size: Min(#{u(2.6)}, calc(var(--row-h) * 0.42));
+  }
 }
 
 .slide-row {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   grid-template-columns: u(6) var(--thumb-w) u(46) minmax(0, 1fr) u(30);
   align-items: center;
   column-gap: u(2);
+  width: calc((100% - (var(--cols) - 1) * var(--col-gap)) / var(--cols));
   height: var(--row-h);
   padding: 0 u(1.5);
   box-sizing: border-box;
   border-radius: u(1);
   font-variant-numeric: tabular-nums;
-  // Revealed one after another, the last row first and the winner last.
-  opacity: 0;
-  transform: translateY(#{u(1.2)});
+  transform: translate(
+    calc(var(--col) * (100% + var(--col-gap))),
+    calc(var(--line) * 100%)
+  );
   transition:
-    opacity 0.45s var(--slides-ease),
-    transform 0.45s var(--slides-ease);
-  transition-delay: calc(var(--order) * var(--slides-stagger));
+    transform var(--move-ms, 0.9s) var(--slides-move-ease),
+    opacity 0.16s ease,
+    background-color 0.4s ease,
+    box-shadow 0.4s ease;
 
-  &--winner {
+  // Half as wide: the bar keeps a readable length, the figures take what the
+  // longest detail line needs at a smaller size.
+  .slide-chart__rows--columns-2 & {
+    grid-template-columns: u(4.5) var(--thumb-w) minmax(0, 1fr) u(16) u(21);
+    column-gap: u(1.2);
+    padding: 0 u(1);
+  }
+
+  // The winner is marked when revealed; a tie for 1st marks each row in turn.
+  &--winner:not(.is-pending) {
     background: var(--slides-panel);
     box-shadow: inset 0 0 0 2px var(--slides-brand);
+  }
+
+  // The row just revealed, on its way to the top: lifted over the others.
+  &.is-moving {
+    z-index: 2;
+    background: var(--slides-panel);
+    box-shadow: var(--slides-lift);
+    // Lifted at once, so a short move is opaque all the way.
+    transition:
+      transform var(--move-ms, 0.9s) var(--slides-move-ease),
+      opacity 0.16s ease,
+      background-color 0.1s ease,
+      box-shadow 0.1s ease;
+  }
+
+  &--winner.is-moving:not(.is-pending) {
+    box-shadow:
+      inset 0 0 0 2px var(--slides-brand),
+      var(--slides-lift);
+  }
+
+  // A row pushed into the next column fades out and back in there.
+  &.is-fading {
+    opacity: 0;
+  }
+
+  &.is-jumping {
+    transition: opacity 0.16s ease;
   }
 }
 
@@ -349,9 +412,13 @@ body {
   font-weight: 800;
   color: var(--slides-text-3);
 
-  .slide-row--winner & {
+  .slide-row--winner:not(.is-pending) & {
     background: var(--slides-brand);
     color: var(--slides-on-brand);
+  }
+
+  .slide-row.is-pending & {
+    visibility: hidden;
   }
 }
 
@@ -394,13 +461,17 @@ body {
   height: 100%;
   border-radius: u(0.6);
   background: var(--slides-bar);
-  transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 0.7s var(--slides-ease);
-  transition-delay: calc(var(--order) * var(--slides-stagger) + 80ms);
+  transition:
+    transform var(--move-ms, 0.7s) var(--slides-ease),
+    background-color 0.4s ease;
 
-  .slide-row--winner & {
+  .slide-row--winner:not(.is-pending) & {
     background: var(--slides-brand);
+  }
+
+  .slide-row.is-pending & {
+    transform: scaleX(0);
   }
 
   .slide-row:not([data-place]) &,
@@ -427,6 +498,29 @@ body {
   font-size: 0.66em;
   font-weight: 500;
   color: var(--slides-text-3);
+
+  // At most 1.4u, so «Votes : 15 · Premières places : 11» fits 21u.
+  .slide-chart__rows--columns-2 & {
+    font-size: Min(0.66em, #{u(1.4)});
+  }
+}
+
+// Until its reveal a row shows a random number in place of its figures.
+.slide-row__spin {
+  display: none;
+  font-weight: 800;
+  color: var(--slides-text-3);
+}
+
+.slide-row.is-pending {
+  .slide-row__figure,
+  .slide-row__detail {
+    display: none;
+  }
+
+  .slide-row__spin {
+    display: block;
+  }
 }
 
 .slide-chart__more {
@@ -442,28 +536,12 @@ body {
   color: var(--slides-text-2);
 }
 
-.slide[data-step='2'] {
-  .slide-row {
-    opacity: 1;
-    transform: none;
-  }
-
-  .slide-row__fill {
-    transform: scaleX(1);
-  }
-}
-
-// Stepping back, or landing on a revealed chart, shows it at once.
+// Stepping back, or landing on a revealed chart, shows it at once. The reveal
+// itself is not turned off under prefers-reduced-motion: the presenter
+// triggers it on purpose for a stream, and it is the point of the slide.
 .slide.is-instant,
 .slide.is-instant * {
   transition: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .slide-row,
-  .slide-row__fill {
-    transition: none !important;
-  }
 }
 
 // Presenter chrome: fades out when the mouse rests, so a capture stays clean.

@@ -88,11 +88,17 @@ const CODE_ACTIONS = {
   KeyT: 'theme',
 };
 
+// Moves between slides and steps, as opposed to F and T.
+const NAVIGATION_ACTIONS = ['next', 'previous', 'first', 'last'];
+
 // The action for a keydown, or null. Keys with Ctrl, Alt or Cmd stay the
-// browser's (Ctrl+T, Cmd+F...).
-export function actionForKey({ key, code, ctrlKey, altKey, metaKey }) {
+// browser's (Ctrl+T, Cmd+F...). A held arrow's auto-repeat doesn't navigate,
+// so it can't skip through a reveal.
+export function actionForKey({ key, code, ctrlKey, altKey, metaKey, repeat }) {
   if (ctrlKey || altKey || metaKey) return null;
-  return KEY_ACTIONS[key] || CODE_ACTIONS[code] || null;
+  const action = KEY_ACTIONS[key] || CODE_ACTIONS[code] || null;
+  if (repeat && NAVIGATION_ACTIONS.includes(action)) return null;
+  return action;
 }
 
 export function move(action, position, steps) {

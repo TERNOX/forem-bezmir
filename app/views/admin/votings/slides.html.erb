@@ -63,10 +63,14 @@
             <% if category[:empty] %>
               <p class="slide-chart__empty"><%= t("views.votings.slides.empty") %></p>
             <% else %>
-              <ol class="slide-chart__rows slide-chart__rows--<%= category[:card_style] %>" style="--rows: <%= category[:rows].size %>;">
+              <%# Rows in result order, each placed by its --col / --line cell; the reveal moves them around. %>
+              <ol class="slide-chart__rows slide-chart__rows--<%= category[:card_style] %> slide-chart__rows--columns-<%= category[:columns] %>"
+                  data-chart data-per-column="<%= category[:per_column] %>" data-spin-max="<%= category[:spin_max] %>"
+                  style="--rows: <%= category[:per_column] %>; --cols: <%= category[:columns] %>;<%= " --chart-h: 52;" if category[:hidden_count].positive? %>">
                 <% category[:rows].each do |row| %>
                   <li class="slide-row<%= " slide-row--winner" if row[:winner] %>" data-place="<%= row[:place] %>"
-                      style="--order: <%= row[:order] %>; --bar: <%= row[:bar] %>;">
+                      data-neutral="<%= row[:neutral] %>" data-value="<%= category[:ranked] ? row[:points] : row[:votes] %>"
+                      style="--col: <%= row[:column] %>; --line: <%= row[:line] %>; --bar: <%= row[:bar] %>;">
                     <span class="slide-row__place"><%= row[:place] || "—" %></span>
                     <span class="slide-row__thumb">
                       <% if row[:image_url] %>
@@ -78,6 +82,7 @@
                     <span class="slide-row__title"><%= row[:title] %></span>
                     <span class="slide-row__bar"><span class="slide-row__fill"></span></span>
                     <span class="slide-row__figures">
+                      <span class="slide-row__spin" aria-hidden="true"></span>
                       <% if category[:ranked] %>
                         <strong class="slide-row__figure"><%= t("views.votings.slides.points", count: row[:points]) %></strong>
                         <span class="slide-row__detail">
