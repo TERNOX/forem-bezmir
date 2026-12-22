@@ -792,6 +792,97 @@
     margin-top: var(--su-6);
   }
 
+  // Jumps to a nomination (and back) land a little below the site's sticky
+  // header: the root's scroll-padding-top (article-show.scss) clears the
+  // header itself, this adds the breathing room.
+  &__nav,
+  &__category {
+    scroll-margin-top: var(--su-3);
+  }
+
+  // The list of all nominations, numbered down the columns like a table of
+  // contents: two columns on a phone, up to four on a desktop.
+  &__nav {
+    margin-top: var(--su-4);
+    padding: var(--su-4);
+    border-radius: var(--voting-radius);
+    background: var(--card-bg);
+    box-shadow: var(--shadow-0);
+
+    @media (min-width: 640px) {
+      padding: var(--su-5) var(--su-7);
+    }
+  }
+
+  &__nav-list {
+    columns: 150px 4;
+    column-gap: var(--su-5);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    > li {
+      break-inside: avoid;
+    }
+  }
+
+  &__nav-link {
+    display: flex;
+    gap: var(--su-2);
+    padding: var(--su-1) 0;
+    font-size: var(--fs-s);
+    line-height: var(--lh-tight);
+    color: var(--base-80);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--base-100);
+    }
+
+    &:hover .voting-results__nav-name {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+
+  &__nav-number {
+    flex-shrink: 0;
+    min-width: 2ch;
+    text-align: end;
+    color: var(--base-60);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__nav-name {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  // At the end of each nomination: back up to the list (the page is long).
+  &__to-nav {
+    display: inline-block;
+    margin-top: var(--su-4);
+    font-size: var(--fs-s);
+    color: var(--base-60);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--base-90);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+
   &__category {
     margin-top: var(--su-5);
     padding: var(--su-5) var(--su-4);

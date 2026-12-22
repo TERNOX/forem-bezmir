@@ -45,6 +45,12 @@ RSpec.describe Votings::PagePayload do
     end
   end
 
+  it "gives the results view the labels of its list of nominations" do
+    strings = I18n.with_locale(:uk) { described_class.call(voting)[:strings] }
+
+    expect(strings).to include(results_nav: "Номінації", back_to_nav: "До списку номінацій")
+  end
+
   it "has no results until they are published" do
     voting.update!(results_published_at: nil)
     expect(described_class.call(voting)[:results]).to be_nil

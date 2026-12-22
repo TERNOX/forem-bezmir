@@ -121,6 +121,8 @@ en:
         share_on: "Share on:"
         results_title: Results
         ballots_count: "Ballots: %{count}"
+        results_nav: Nominations
+        back_to_nav: Back to all nominations
         voters_count: "Answered: %{count}"
         your_pick: Your pick
         points: "Points: %{count}"

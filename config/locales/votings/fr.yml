@@ -121,6 +121,8 @@ fr:
         share_on: "Partager sur :"
         results_title: Résultats
         ballots_count: "Bulletins : %{count}"
+        results_nav: Catégories
+        back_to_nav: Retour à toutes les catégories
         voters_count: "Réponses : %{count}"
         your_pick: Votre choix
         points: "Points : %{count}"

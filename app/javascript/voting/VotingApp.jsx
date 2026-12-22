@@ -125,6 +125,15 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
   const [showOnProfile, setShowOnProfile] = useState(true);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [visibilityError, setVisibilityError] = useState(false);
+  // The hash the page was opened with (a shared link to one nomination's
+  // results). Followed once, the first time the results show; coming back to
+  // them later starts at the top.
+  const landingHashRef = useRef(window.location.hash);
+  const takeLandingHash = () => {
+    const hash = landingHashRef.current;
+    landingHashRef.current = null;
+    return hash;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -329,6 +338,7 @@ export function VotingApp({ voting, categories, results, strings, signInUrl }) {
           savedSelections={savedSelections}
           msg={msg}
           strings={strings}
+          takeLandingHash={takeLandingHash}
           onBack={() => setView('vote')}
         />
       </div>
@@ -1018,20 +1028,62 @@ function ProfileVisibility({
   );
 }
 
+const RESULTS_NAV_ID = 'voting-results-nav';
+const resultsSectionId = (category) => `voting-results-${category.id}`;
+
 function ResultsView({
   categories,
   results,
   savedSelections,
   msg,
   strings,
+  takeLandingHash,
   onBack,
 }) {
+  // The page is client-rendered, so the browser's own jump to a shared link's
+  // nomination (#voting-results-12) found nothing to jump to: do it now.
+  useEffect(() => {
+    const hash = takeLandingHash();
+    if (!hash || !hash.startsWith('#voting-results-')) return;
+    let target = null;
+    try {
+      target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    } catch (_) {
+      // A malformed hash: stay at the top.
+    }
+    target?.scrollIntoView({ block: 'start' });
+    // Only on mount: later hash changes are the browser's own anchor jumps.
+  }, []);
+
   return (
     <div className="voting-results">
       <h2 className="voting-results__title">{msg('results_title')}</h2>
       <p className="voting-status__text">
         {msg('ballots_count', { count: results.ballotsCount })}
       </p>
+      <nav
+        id={RESULTS_NAV_ID}
+        className="voting-results__nav"
+        aria-label={msg('results_nav')}
+      >
+        <ol className="voting-results__nav-list">
+          {categories.map((category, index) => (
+            <li key={category.id}>
+              <a
+                className="voting-results__nav-link"
+                href={`#${resultsSectionId(category)}`}
+              >
+                <span className="voting-results__nav-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className="voting-results__nav-name">
+                  {category.title}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
       {categories.map((category) => {
         const categoryResult = results.categories[category.id] || {
           rows: [],
@@ -1042,7 +1094,11 @@ function ResultsView({
           category.nominees.map((n) => [n.id, n]),
         );
         return (
-          <section key={category.id} className="voting-results__category">
+          <section
+            key={category.id}
+            id={resultsSectionId(category)}
+            className="voting-results__category"
+          >
             <h3 className="voting-step__title">{category.title}</h3>
             <p className="voting-step__counter">
               {msg('voters_count', { count: categoryResult.voters })}
@@ -1100,6 +1156,10 @@ function ResultsView({
             {category.ranked && (
               <p className="voting-step__hint">{msg('ranked_tie_hint')}</p>
             )}
+            <a className="voting-results__to-nav" href={`#${RESULTS_NAV_ID}`}>
+              <span aria-hidden="true">↑ </span>
+              {msg('back_to_nav')}
+            </a>
           </section>
         );
       })}
