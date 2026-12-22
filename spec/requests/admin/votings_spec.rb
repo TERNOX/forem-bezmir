@@ -720,14 +720,30 @@ RSpec.describe "Admin::Votings" do
       expect(row_texts(plain, ".slide-row__figures")).to eq(["3 голоси 75 %", "1 голос 25 %"])
     end
 
-    it "shows the top ten of a crowded nomination, keeping a tie at the tenth place whole" do
+    it "charts every nominee of a crowded nomination in two columns, ready for the reveal" do
       cast_ballots
       get slides_admin_voting_path(voting)
 
-      expect(row_texts(crowded, ".slide-row__title")).to eq((1..12).map { |n| "Crowded #{n}" })
-      expect(row_texts(crowded, ".slide-row__place")).to eq(%w[1 2 3 4 5 6 7 8 9 10 10 10])
-      expect(slide_for(crowded).at_css(".slide-chart__more").text.squish).to eq("+1 more nominee")
+      expect(row_texts(crowded, ".slide-row__title")).to eq((1..13).map { |n| "Crowded #{n}" })
+      expect(row_texts(crowded, ".slide-row__place")).to eq(%w[1 2 3 4 5 6 7 8 9 10 10 10 13])
+      expect(slide_for(crowded).at_css(".slide-chart__more")).to be_nil
       expect(slide_for(crowded).css(".slide-cover").size).to eq(13)
+    end
+
+    it "gives the reveal each row's cell, real figure and place in nomination order" do
+      cast_ballots
+      get slides_admin_voting_path(voting)
+
+      chart = slide_for(crowded).at_css("[data-chart]")
+      expect(chart.attributes.slice("data-per-column", "data-spin-max").transform_values(&:value))
+        .to eq("data-per-column" => "7", "data-spin-max" => "12")
+      expect(chart["class"]).to include("slide-chart__rows--columns-2")
+      rows = slide_for(crowded).css(".slide-row")
+      # The 8th place heads the second column; each row knows its real figure and its place in nomination order.
+      expect(rows[7]["style"]).to include("--col: 1; --line: 0;")
+      expect(rows.pluck("data-value").first(3)).to eq(%w[12 11 10])
+      expect(rows.map { |row| row["data-neutral"].to_i }).to eq((0..12).to_a)
+      expect(rows.css(".slide-row__spin").size).to eq(13)
     end
 
     it "keeps a nomination nobody voted in with an empty-state line" do

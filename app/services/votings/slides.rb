@@ -9,16 +9,23 @@
 #         nominees: [{ title:, image_url: }],          # nomination order (step 1)
 #         grid: { columns:, card_width:, width: },     # step 1 cover layout, in slide units
 #         rows: [{ place:, title:, image_url:, points:, votes:, firsts:, percent:, bar:,
-#                  winner:, order: }],                 # result order (step 2)
-#         hidden_count: } ] }
+#                  winner:, neutral:, column:, line: }], # result order (step 2)
+#         columns:, per_column:, spin_max:, hidden_count: } ] }
+#
+# Step 2 charts every nominee (up to CHART_LIMIT) so the reveal in
+# votingSlides.js can start from the last place: it first lists the rows in
+# nomination order (`neutral`) with spinning numbers up to `spin_max`, then
+# reveals them one by one from the last place, each moving to the top. `column`
+# and `line` are a row's final cell: positions run down the first column, then
+# down the second.
 #
 # A slide unit is 1/100 of the slide's height (see voting_slides.scss).
 module Votings
   class Slides
-    ROW_LIMIT = 10
-    # A tie at the 10th place is shown whole when that keeps the chart at this
-    # many rows or fewer; a wider tie is cut at ROW_LIMIT.
-    TIE_ROW_LIMIT = 12
+    # The most rows a chart shows; the rest are summed up in one line.
+    CHART_LIMIT = 24
+    # Up to this many rows in one column; more are split over two.
+    COLUMN_LIMIT = 12
 
     # The space the step 1 covers may take on a 16:9 slide, in slide units.
     GRID_WIDTH = 162.0
@@ -34,17 +41,14 @@ module Votings
       new(...).call
     end
 
-    # The rows a chart shows: all of them up to ROW_LIMIT; past that the first
-    # ROW_LIMIT plus the rest of a tie at the boundary, unless that tie would
-    # take the chart past TIE_ROW_LIMIT. Unvoted rows (no place) count as tied
-    # with each other.
+    # The rows a chart shows: all of them, unvoted ones included, up to
+    # CHART_LIMIT.
     def self.visible_rows(rows)
-      return rows if rows.size <= ROW_LIMIT
+      rows.first(CHART_LIMIT)
+    end
 
-      boundary = rows[ROW_LIMIT - 1].place
-      size = ROW_LIMIT
-      size += 1 while size < rows.size && rows[size].place == boundary
-      rows.first(size <= TIE_ROW_LIMIT ? size : ROW_LIMIT)
+    def self.columns(count)
+      count > COLUMN_LIMIT ? 2 : 1
     end
 
     # @param results [Hash, nil] a Votings::Results.call result to reuse
@@ -70,6 +74,9 @@ module Votings
       style = PICTURE_RATIOS.key?(category.card_style.to_s) ? category.card_style.to_s : "cover"
       top = category_result.max_points
       shown = top.positive? ? self.class.visible_rows(category_result.rows) : []
+      columns = self.class.columns(shown.size)
+      per_column = (shown.size / columns.to_f).ceil
+      neutral = neutral_positions(category, shown)
 
       {
         id: category.id,
@@ -84,10 +91,23 @@ module Votings
         nominees: category.nominees.map { |nominee| nominee_data(nominee, style) },
         grid: grid(category.nominees.size, style),
         rows: shown.each_with_index.map do |row, index|
-          row_data(row, style, top, category_result.voters, shown.size - 1 - index)
+          row_data(row, style, top, category_result.voters).merge(
+            neutral: neutral.fetch(row.nominee.id), column: index / per_column, line: index % per_column,
+          )
         end,
+        columns: columns,
+        per_column: per_column,
+        spin_max: category.ranked? ? top : shown.map(&:votes).max.to_i,
         hidden_count: top.positive? ? category_result.rows.size - shown.size : 0
       }
+    end
+
+    # { nominee_id => index } of the charted rows in nomination order, the
+    # order the reveal starts from so it gives nothing away.
+    def neutral_positions(category, shown)
+      order = category.nominees.each_with_index.to_h { |nominee, index| [nominee.id, index] }
+      shown.sort_by { |row| order.fetch(row.nominee.id, order.size) }
+        .each_with_index.to_h { |row, index| [row.nominee.id, index] }
     end
 
     # The same logo the site header shows (layouts/_logo); nil without one.
@@ -104,9 +124,7 @@ module Votings
       { title: nominee.display_title.to_s, image_url: nominee.image_url_for(style).presence }
     end
 
-    # order: when the row is revealed, 0 first; the last row goes first, the
-    # top row last.
-    def row_data(row, style, top, voters, order)
+    def row_data(row, style, top, voters)
       nominee_data(row.nominee, style).merge(
         place: row.place,
         points: row.points,
@@ -115,7 +133,6 @@ module Votings
         percent: percent(row.votes, voters),
         bar: (row.points * 100.0 / top).round(2),
         winner: row.place == 1,
-        order: order,
       )
     end
 
