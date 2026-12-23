@@ -122,6 +122,8 @@
     </div>
   </div>
 
+  <%= render "users/gaming_accounts_fields", f: f, profile: profile %>
+
   <% ProfileFieldGroup.non_empty_groups.each do |group| %>
     <div class="crayons-card crayons-card--content-rows">
       <h2><%= t("views.settings.group.#{group.name}", default: group.name) %></h2>

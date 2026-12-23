@@ -220,3 +220,20 @@ pt:
         host: Host
         custom_element: Elemento personalizado
         unknown: Desconhecido
+      gaming_accounts:
+        copied: "Código de amigo copiado"
+        copy: "Copiar código de amigo"
+        description: "Aparecem no seu perfil público para que outros membros possam adicionar você como amigo. Deixe um campo vazio para ocultar a conta."
+        title: "Contas de jogos"
+        steam_id:
+          hint: "Link do perfil, nome da URL personalizada ou SteamID64"
+          placeholder: "https://steamcommunity.com/id/yourname"
+        psn_id:
+          hint: "Seu ID online da PSN"
+          placeholder: "Your_PSN_ID"
+        xbox_gamertag:
+          hint: "Seu gamertag, com o número depois de #, se houver"
+          placeholder: "Player#1234"
+        nintendo_friend_code:
+          hint: "Código de amigo da sua página de usuário no console"
+          placeholder: "SW-1234-5678-9012"

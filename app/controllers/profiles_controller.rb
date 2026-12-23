@@ -24,7 +24,7 @@ class ProfilesController < ApplicationController
   private
 
   def update_params
-    params.permit(profile: Profile.attributes + Profile.static_fields,
+    params.permit(profile: Profile.attributes + Profile.static_fields + GamingAccount::ATTRIBUTES,
                   user: ALLOWED_USER_PARAMS,
                   users_setting: ALLOWED_USERS_SETTING_PARAMS)
   end

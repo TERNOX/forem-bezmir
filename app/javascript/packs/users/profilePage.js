@@ -1,3 +1,5 @@
+import { initializeGamingAccountCopy } from '../../profile/gamingAccountCopy';
+
 const initializeProfileInfoToggle = () => {
   const infoPanels = document.getElementsByClassName('js-user-info')[0];
   const trigger = document.getElementsByClassName('js-user-info-trigger')[0];
@@ -33,3 +35,4 @@ const initializeProfileBadgesToggle = () => {
 
 initializeProfileInfoToggle();
 initializeProfileBadgesToggle();
+initializeGamingAccountCopy();

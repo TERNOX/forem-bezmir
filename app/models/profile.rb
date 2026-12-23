@@ -4,7 +4,9 @@
 class Profile < ApplicationRecord
   belongs_to :user
 
-  store_accessor :data, :social_image
+  store_accessor :data, :social_image, *GamingAccount::ATTRIBUTES
+
+  before_validation :normalize_gaming_accounts
 
   after_update :generate_social_image, if: :social_image_details_changed?
   after_commit :bust_user_profile_details_cache, on: :update, if: :profile_details_changed_for_cache?
@@ -15,6 +17,7 @@ class Profile < ApplicationRecord
   validates :location, :website_url, length: { maximum: 100 }
   validates :website_url, url: { allow_blank: true, no_local: true, schemes: %w[https http] }
   validates_with ProfileValidator
+  validate :gaming_accounts_are_valid
 
   ATTRIBUTE_NAME_REGEX = /(?<attribute_name>\w+)=?/
   CACHE_KEY = "profile/attributes".freeze
@@ -22,6 +25,8 @@ class Profile < ApplicationRecord
   # to a ProfileField record. These are columns we can safely assume exist for
   # any profile on a given Forem.
   STATIC_FIELDS = %w[summary location website_url].freeze
+  # Keys in +data+ that aren't backed by a ProfileField record.
+  STATIC_DATA_KEYS = ["social_image", *GamingAccount::ATTRIBUTES.map(&:to_s)].freeze
 
   # Update the Rails cache with the currently available attributes.
   def self.refresh_attributes!
@@ -68,6 +73,28 @@ class Profile < ApplicationRecord
   end
 
   private
+
+  # Input we can't make sense of is left as typed, for the validation to reject and the form to show again.
+  def normalize_gaming_accounts
+    GamingAccount::ATTRIBUTES.each do |attribute|
+      input = public_send(attribute)
+
+      if input.blank?
+        data.delete(attribute.to_s)
+      else
+        public_send(:"#{attribute}=", GamingAccount.normalize(attribute, input) || input)
+      end
+    end
+  end
+
+  def gaming_accounts_are_valid
+    GamingAccount::ATTRIBUTES.each do |attribute|
+      input = public_send(attribute)
+      next if input.blank? || GamingAccount.normalize(attribute, input)
+
+      errors.add(attribute, I18n.t("validators.gaming_account.#{attribute}"))
+    end
+  end
 
   def bust_user_profile_details_cache
     Users::BustProfileDetailsCacheWorker.perform_async(user_id)

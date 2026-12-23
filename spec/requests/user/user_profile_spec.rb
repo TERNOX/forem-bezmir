@@ -14,6 +14,33 @@ RSpec.describe "UserProfiles" do
       expect(response.body).to include CGI.escapeHTML(user.name)
     end
 
+    it "shows gaming accounts with links built from the identifiers", :aggregate_failures do
+      user.profile.update!(steam_id: "gabelogannewell", psn_id: "Hakoom", xbox_gamertag: "Player#1234",
+                           nintendo_friend_code: "SW-1234-5678-9012")
+
+      get "/#{user.username}"
+
+      page = Nokogiri::HTML(response.body)
+      urls = ["https://steamcommunity.com/id/gabelogannewell", "https://profile.playstation.com/Hakoom",
+              "https://www.xbox.com/play/user/Player%231234"]
+      links = urls.map { |url| page.at_css(".profile-header a[href='#{url}']") }
+      expect(links).to all(be_present)
+      expect(links.pluck("target")).to all(eq("_blank"))
+      expect(links.pluck("rel")).to all(eq("nofollow noopener noreferrer ugc"))
+      expect(page.at_css(".js-gaming-account-copy")["data-code"]).to eq("SW-1234-5678-9012")
+    end
+
+    it "updates the profile once a gaming account is removed", :aggregate_failures do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      user.profile.update!(psn_id: "Hakoom")
+      get "/#{user.username}"
+      expect(response.body).to include("profile.playstation.com/Hakoom")
+
+      Users::Update.call(user, profile: { psn_id: "" })
+      get "/#{user.username}"
+      expect(response.body).not_to include("profile.playstation.com")
+    end
+
     it "shows the Новельня block only for members who linked it there" do
       allow(Novelnya::Profiles).to receive(:for).and_return(nil)
       allow(Novelnya::Profiles).to receive(:for).with(user.id).and_return(

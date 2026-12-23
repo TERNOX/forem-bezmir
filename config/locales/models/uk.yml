@@ -145,3 +145,10 @@ uk:
       setting:
         invalid_hex: не є дійсним шістнадцятковим кольором
         invalid_rss: не є дійсною RSS/Atom-стрічкою
+  activerecord:
+    attributes:
+      profile:
+        steam_id: Steam
+        psn_id: PlayStation Network
+        xbox_gamertag: Xbox
+        nintendo_friend_code: Nintendo Switch

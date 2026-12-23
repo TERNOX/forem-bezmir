@@ -120,3 +120,20 @@ en:
       unspam: Set @%{user} in Good standing
       view_admin_profile: View Admin Profile
       website: Personal website
+      gaming_accounts:
+        copied: "Friend code copied"
+        copy: "Copy friend code"
+        description: "Shown on your public profile, so other members can add you as a friend. Leave a field empty to hide the account."
+        title: "Gaming accounts"
+        steam_id:
+          hint: "Profile link, custom URL name or SteamID64"
+          placeholder: "https://steamcommunity.com/id/yourname"
+        psn_id:
+          hint: "Your PSN online ID"
+          placeholder: "Your_PSN_ID"
+        xbox_gamertag:
+          hint: "Your gamertag, with the # number if it has one"
+          placeholder: "Player#1234"
+        nintendo_friend_code:
+          hint: "Friend code from your user page on the console"
+          placeholder: "SW-1234-5678-9012"
