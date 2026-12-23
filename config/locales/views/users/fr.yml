@@ -97,3 +97,20 @@ fr:
       unspam: Définir @%{user} en règle
       view_admin_profile: Voir le profil admin
       website: Personal website
+      gaming_accounts:
+        copied: "Code ami copié"
+        copy: "Copier le code ami"
+        description: "Affichés sur votre profil public pour que les autres membres puissent vous ajouter en ami. Laissez un champ vide pour masquer le compte."
+        title: "Comptes de jeu"
+        steam_id:
+          hint: "Lien du profil, nom de l’URL personnalisée ou SteamID64"
+          placeholder: "https://steamcommunity.com/id/yourname"
+        psn_id:
+          hint: "Votre ID en ligne PSN"
+          placeholder: "Your_PSN_ID"
+        xbox_gamertag:
+          hint: "Votre gamertag, avec le numéro après # s’il y en a un"
+          placeholder: "Player#1234"
+        nintendo_friend_code:
+          hint: "Code ami indiqué sur votre page utilisateur de la console"
+          placeholder: "SW-1234-5678-9012"

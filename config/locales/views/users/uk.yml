@@ -119,3 +119,20 @@ uk:
       unflag: Зняти позначку з @%{user}
       unspam: Позначити @%{user} як надійного
       website: Персональний сайт
+      gaming_accounts:
+        copied: "Код друга скопійовано"
+        copy: "Скопіювати код друга"
+        description: "Показуються у вашому публічному профілі, щоб інші могли додати вас у друзі. Щоб прибрати акаунт, залиште поле порожнім."
+        title: "Ігрові акаунти"
+        steam_id:
+          hint: "Посилання на профіль, назва з власної URL-адреси або SteamID64"
+          placeholder: "https://steamcommunity.com/id/yourname"
+        psn_id:
+          hint: "Ваш PSN ID (ім’я в PlayStation Network)"
+          placeholder: "Your_PSN_ID"
+        xbox_gamertag:
+          hint: "Ваш геймертег, з номером після #, якщо він є"
+          placeholder: "Player#1234"
+        nintendo_friend_code:
+          hint: "Код друга зі сторінки користувача на консолі"
+          placeholder: "SW-1234-5678-9012"

@@ -22,3 +22,8 @@ fr:
       is_blank: doit être fourni
       invalid_key: contient un code non valide de la norme ISO 3166-2
       invalid_value: doit avoir des valeurs `:with_regions` ou `:without_regions`
+    gaming_account:
+      steam_id: "doit être un lien de profil steamcommunity.com, un nom d’URL personnalisée ou un SteamID64"
+      psn_id: "doit être un ID en ligne PSN : de 3 à 16 lettres latines, chiffres, tirets ou tirets bas"
+      xbox_gamertag: "doit être un gamertag, par exemple Major Nelson ou Player#1234"
+      nintendo_friend_code: "doit être un code ami de 12 chiffres, par exemple SW-1234-5678-9012"

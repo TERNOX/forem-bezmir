@@ -22,3 +22,8 @@ uk:
       is_blank: має бути вказано
       invalid_key: містить некоректний код ISO 3166
       invalid_value: має містити значення `:with_regions` або `:without_regions`
+    gaming_account:
+      steam_id: "має бути посиланням на профіль steamcommunity.com, назвою з власної URL-адреси або SteamID64"
+      psn_id: "має бути PSN ID: від 3 до 16 латинських літер, цифр, дефісів чи підкреслень"
+      xbox_gamertag: "має бути геймертегом, наприклад Major Nelson або Player#1234"
+      nintendo_friend_code: "має бути кодом друга з 12 цифр, наприклад SW-1234-5678-9012"

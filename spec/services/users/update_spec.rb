@@ -40,6 +40,14 @@ RSpec.describe Users::Update, type: :service do
     expect(profile.reload.social_image).to eq("https://example.com/user_og.png")
   end
 
+  it "keeps gaming accounts when other fields are saved" do
+    profile.update!(steam_id: "gabelogannewell")
+
+    described_class.call(user, profile: { location: "Kyiv" })
+
+    expect(profile.reload.steam_id).to eq("gabelogannewell")
+  end
+
   it "propagates changes to user", :aggregate_failures do
     new_name = "Sloan Doe"
     described_class.call(user, profile: {}, user: { name: new_name })

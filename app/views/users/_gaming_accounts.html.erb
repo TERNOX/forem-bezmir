@@ -1,0 +1,28 @@
+<% accounts = GamingAccount.for(user.profile) %>
+<% if accounts.any? %>
+  <div class="profile-header__meta">
+    <% accounts.each do |account| %>
+      <% if account.url %>
+        <a href="<%= account.url %>" target="_blank" rel="nofollow noopener noreferrer<%= " ugc" unless user.trusted? %>" class="profile-header__meta__item">
+          <%= crayons_icon_tag(account.icon, class: "mr-2 shrink-0", title: account.platform_name) %>
+          <span><%= account.label %></span>
+        </a>
+      <% else %>
+        <span class="profile-header__meta__item">
+          <%= crayons_icon_tag(account.icon, class: "mr-2 shrink-0", title: account.platform_name) %>
+          <span class="js-gaming-account-code"><%= account.label %></span>
+          <button type="button"
+                  class="crayons-btn crayons-btn--ghost crayons-btn--icon crayons-btn--s ml-1 shrink-0 js-gaming-account-copy"
+                  aria-label="<%= t("views.users.gaming_accounts.copy") %>"
+                  title="<%= t("views.users.gaming_accounts.copy") %>"
+                  data-code="<%= account.identifier %>"
+                  data-copied="<%= t("views.users.gaming_accounts.copied") %>">
+            <%= crayons_icon_tag(:copy, width: 18, height: 18, class: "js-copy-icon", aria_hidden: true) %>
+            <%= crayons_icon_tag(:checkmark, width: 18, height: 18, class: "js-copied-icon hidden", aria_hidden: true) %>
+          </button>
+          <span class="screen-reader-only js-gaming-account-status" role="status"></span>
+        </span>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

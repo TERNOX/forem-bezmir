@@ -99,6 +99,43 @@ text of the printing and typesetting industry\r\nLorem Ipsum is simply dummy tex
     end
   end
 
+  describe "gaming accounts" do
+    it "stores the normalized identifier" do
+      profile.update!(steam_id: "https://steamcommunity.com/id/GabeLoganNewell/", nintendo_friend_code: "123456789012")
+
+      expect(profile.reload.data).to include("steam_id" => "gabelogannewell",
+                                             "nintendo_friend_code" => "SW-1234-5678-9012")
+    end
+
+    it "rejects input that isn't an account and keeps it for the form", :aggregate_failures do
+      profile.steam_id = "https://steamcommunity.com.evil.com/id/foo"
+
+      expect(profile).not_to be_valid
+      expect(profile.errors_as_sentence).to start_with("Steam must be a steamcommunity.com profile link")
+      expect(profile.steam_id).to eq("https://steamcommunity.com.evil.com/id/foo")
+    end
+
+    it "removes the key when the account is blank" do
+      profile.update!(psn_id: "Hakoom")
+      profile.update!(psn_id: " ")
+
+      expect(profile.reload.data).not_to have_key("psn_id")
+    end
+
+    it "is wiped by clear!" do
+      profile.update!(psn_id: "Hakoom")
+      profile.clear!
+
+      expect(profile.reload.data).to be_empty
+    end
+
+    it "enqueues a profile details cache bust" do
+      sidekiq_assert_enqueued_with(job: Users::BustProfileDetailsCacheWorker, args: [user.id]) do
+        profile.update!(psn_id: "Hakoom")
+      end
+    end
+  end
+
   context "when accessing profile fields" do
     before do
       create(:profile_field, label: "Test 1")

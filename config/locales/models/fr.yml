@@ -148,3 +148,10 @@ fr:
       setting:
         invalid_hex: n'est pas une couleur hexagonale valide
         invalid_rss: n'est pas un flux RSS/Atom valide
+  activerecord:
+    attributes:
+      profile:
+        steam_id: Steam
+        psn_id: PlayStation Network
+        xbox_gamertag: Xbox
+        nintendo_friend_code: Nintendo Switch
