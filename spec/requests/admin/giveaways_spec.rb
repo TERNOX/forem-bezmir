@@ -136,6 +136,16 @@ RSpec.describe "Admin::Giveaways" do
     end
   end
 
+  it "leads to the page members see, for pools only" do
+    sign_in create(:user, :super_admin)
+    pool = create(:giveaway)
+    raffle = create(:giveaway, :raffle)
+    get admin_giveaway_path(pool)
+    expect(response.body).to include(%(href="/giveaways/#{pool.slug}"))
+    get admin_giveaway_path(raffle)
+    expect(response.body).not_to include(%(href="/giveaways/#{raffle.slug}"))
+  end
+
   describe "creating and changing" do
     before { sign_in moderator }
 

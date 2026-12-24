@@ -36,7 +36,11 @@ module Giveaways
     # May the person open the giveaway's page? A draft and everything while the
     # feature is off exist only for people who manage them.
     def visible?(user, giveaway)
-      (::Settings::Giveaways.enabled && giveaway.published_at.present?) || manage?(user, giveaway)
+      public?(giveaway) || manage?(user, giveaway)
+    end
+
+    def public?(giveaway)
+      ::Settings::Giveaways.enabled && giveaway.published_at.present?
     end
 
     # Giveaways the person may see and manage. Load records through it, so

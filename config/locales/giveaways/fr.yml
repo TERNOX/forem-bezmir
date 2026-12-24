@@ -1,5 +1,16 @@
 ---
 fr:
+  mailers:
+    giveaway_mailer:
+      award_delivered:
+        subject: "Votre clé : %{game}"
+        greeting: "Bonjour, %{name} !"
+        taken: "Vous avez pris « %{game} » dans la distribution « %{giveaway} »."
+        key: "Voici votre clé :"
+        activate: Activer sur Steam
+        keep: Ne montrez cet e-mail à personne avant d'avoir activé la clé. Elle ne fonctionne qu'une fois.
+        on_site: Votre clé vous attend sur la page « Mes jeux ».
+        my_games: Mes jeux
   models:
     giveaway:
       closes_before_opens: doit être postérieure à l'ouverture
@@ -15,3 +26,157 @@ fr:
       has_awards: Quelqu'un a déjà reçu ce prix. Désactivez-le au lieu de le supprimer
     giveaway_unit:
       assigned: Quelqu'un l'a déjà reçu, il ne peut donc pas être supprimé
+  views:
+    giveaways:
+      show:
+        date_format: "%-d %B, %H:%M"
+        eyebrow: Distribution de jeux
+        meta_description: "Distribution de jeux « %{title} ». Découvrez trois jeux au hasard et prenez-en un."
+        preview_draft: "Aperçu : la distribution n'est pas publiée, les membres ne voient pas cette page."
+        preview_disabled: "Aperçu : les distributions sont désactivées sur le site, les membres ne voient pas cette page."
+        noscript: Activez JavaScript pour participer.
+        opens: "Débute le %{date}"
+        until: "Ouverte jusqu'au %{date}"
+        closed: "Terminée le %{date}"
+        cancelled: Annulée
+        left:
+          one: "%{left} jeu restant sur %{count}"
+          other: "Jeux restants : %{left} sur %{count}"
+        none_left: Tous les jeux ont été pris
+        from_reputation: "Réputation à partir de %{count}"
+        rules_title: Comment ça marche
+        step_open: Découvrez trois jeux.
+        step_open_text: Ils sont tirés au hasard, chacun a les siens. Rien n'est réservé, quelqu'un de plus rapide peut prendre un jeu affiché chez vous.
+        step_reroll: Pas à votre goût ? Relancez.
+        step_reroll_text: D'autres jeux remplacent vos cartes.
+        rerolls_daily: Les relances se renouvellent chaque jour.
+        rerolls_cap:
+          one: "Pas plus de %{count} relance par jour."
+          other: "Pas plus de %{count} relances par jour."
+        step_take: Prenez un jeu.
+        step_take_text: Le choix est définitif, le jeu ne peut être ni rendu ni échangé. Vos prix restent sur la page « Mes jeux ».
+        key_in_email: La clé arrive aussi par e-mail.
+        tiers_title: Ce que donne la réputation
+        tier_reputation: Réputation
+        tier_rerolls: Relances
+        tier_games: Jeux
+        tier_from: "dès %{value}"
+        reputation_hint: La réputation augmente quand vos publications et commentaires sont aimés. Elle compte aussitôt, même en cours de distribution.
+        extra_delay:
+          one: "Le deuxième jeu et les suivants s'ouvrent %{count} heure après le début."
+          other: "Le deuxième jeu et les suivants s'ouvrent %{count} heures après le début."
+        account_cutoff: "Réservée aux comptes créés avant le %{date}."
+        winners_public: Tout le monde voit sur cette page qui a pris quel jeu.
+        games_title: Au programme
+        game_gone: Épuisé
+        winners_title: Qui a pris quoi
+      mine:
+        description: Tout ce que vous avez pris dans les distributions. Vous seul voyez les clés.
+        noscript: Activez JavaScript pour voir vos jeux.
+      app:
+        loading: Chargement…
+        retry: Réessayer
+        reload: Recharger la page
+        sign_in: Se connecter
+        games_to_take:
+          one: "%{count} jeu"
+          other: "%{count} jeux"
+        games:
+          one: "%{count} jeu"
+          other: "%{count} jeux"
+        rerolls:
+          one: "%{count} relance"
+          other: "%{count} relances"
+        open_title: Trois jeux vous attendent
+        open_button: Découvrir mes trois jeux
+        opening: Ouverture…
+        allowance: "Avec une réputation de %{reputation}, vous pouvez prendre %{games} et vous avez %{rerolls}."
+        allowance_no_rerolls: "Avec une réputation de %{reputation}, vous pouvez prendre %{games}."
+        next_tier: "Dès %{reputation} de réputation : %{games} et %{rerolls}."
+        next_tier_games: "Dès %{reputation} de réputation, vous pouvez prendre %{games} dans cette distribution."
+        choose_title: Choisissez un jeu
+        choose_more_title: Vous pouvez encore choisir
+        choose_hint: "Vous pouvez prendre %{games}. Le choix est définitif."
+        offer_announcement: "Vos cartes : %{games}."
+        take: Prendre
+        taking: Un instant…
+        manual_prize: Envoyé à la main
+        store_link: En boutique
+        new_tab: s'ouvre dans un nouvel onglet
+        gone: Vient d'être pris
+        confirm_title: "Prendre « %{title} » ?"
+        confirm_last: C'est le dernier jeu que vous pouvez prendre dans cette distribution.
+        confirm_only: Vous ne pouvez prendre qu'un seul jeu dans cette distribution.
+        confirm_more: "Vous pourrez ensuite prendre encore %{games}."
+        confirm_final: Il ne peut être ni rendu ni échangé.
+        confirm_key: Vous recevez la clé tout de suite.
+        confirm_manual: Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite.
+        confirm_yes: Oui, le prendre
+        confirm_no: Je réfléchis
+        reroll: Relancer
+        rerolling: Relance…
+        rerolls_left: "Il vous reste %{rerolls}."
+        rerolls_left_today: "Il vous reste %{rerolls}, dont %{today} aujourd'hui."
+        rerolls_tomorrow: "C'est tout pour aujourd'hui. Il vous reste %{rerolls}, à partir de demain."
+        rerolls_renew: C'est tout pour aujourd'hui. Les relances reviennent demain.
+        rerolls_none: Plus aucune relance.
+        rerolls_zero: Votre réputation ne donne pas encore de relance.
+        no_other_games: Il ne reste pas d'autres jeux, une relance ne changerait rien.
+        extra_wait: "Le prochain jeu pourra être pris à partir du %{date}, heure de Kyiv. Les cartes sont déjà là."
+        nothing_left: Il ne reste pas d'autres jeux pour vous ici.
+        swapped: "Un des jeux a été pris. Vos cartes : %{games}."
+        sold_out: "Quelqu'un vient de prendre « %{title} ». Aucune relance n'a été utilisée, choisissez un autre jeu."
+        sold_out_last: "Quelqu'un vient de prendre « %{title} »."
+        taken: "C'est fait ! Vous avez pris « %{title} »."
+        award_title: Votre jeu
+        awards_title: Vos jeux
+        done: C'est tout ce que vous pouvez prendre dans cette distribution.
+        my_games: Mes jeux
+        key_email: La clé arrive aussi par e-mail.
+        show_key: Afficher la clé
+        showing_key: Un instant…
+        key_label: "Clé de « %{title} »"
+        copy_key: Copier
+        key_copied: Clé copiée.
+        copy_failed: Copie impossible. Sélectionnez la clé et copiez-la à la main.
+        activate_steam: Activer sur Steam
+        activate_elsewhere: "Activez la clé sur %{platform}."
+        status_held: Un modérateur vérifie encore ce prix.
+        status_pending: Ce prix est envoyé à la main. Il n'est pas encore parti.
+        status_sent: Ce prix a été envoyé.
+        status_revoked: Ce prix a été annulé.
+        note_label: Que faut-il savoir pour envoyer le prix ? (facultatif)
+        note_save: Enregistrer
+        note_saving: Enregistrement…
+        note_saved: Enregistré.
+        from_giveaway: Distribution
+        mine_empty: Rien pour l'instant. Un jeu pris dans une distribution apparaîtra ici.
+        mine_sign_in: Connectez-vous pour voir vos jeux.
+        reason_preview: Voici à quoi ressembleront les cartes. Vous pouvez tout regarder, mais rien prendre.
+        reason_preview_empty: Ajoutez des prix dans l'administration pour voir des exemples de cartes.
+        reason_cancelled: Cette distribution a été annulée.
+        reason_upcoming: "La distribution commence le %{date}, heure de Kyiv. Revenez découvrir vos trois jeux !"
+        reason_closed: La distribution est terminée.
+        reason_exhausted: Tous les jeux ont déjà été pris.
+        reason_sign_in: Connectez-vous pour découvrir vos trois jeux.
+        reason_unconfirmed: Confirmez votre adresse e-mail pour participer. Le lien se trouve dans l'e-mail reçu après votre inscription.
+        reason_restricted: Votre compte ne peut pas participer aux distributions pour le moment. Si c'est une erreur, écrivez à l'équipe du site.
+        reason_blocked: Votre compte ne peut pas participer à cette distribution. Si c'est une erreur, écrivez à l'équipe du site.
+        reason_own_giveaway: C'est votre distribution, vous ne pouvez donc pas y prendre de jeu.
+        reason_staff: Les administrateurs ne participent pas à cette distribution.
+        reason_low_reputation: "Il faut une réputation de %{required}, vous avez %{current}. Elle augmente quand vos publications et commentaires sont aimés."
+        reason_account_too_new: "Seuls les comptes créés avant le %{date} participent à cette distribution. Rendez-vous à la prochaine !"
+        error_sign_in: Vous êtes déconnecté. Reconnectez-vous, vos cartes et vos jeux sont toujours là.
+        error_not_offered: Ce jeu n'est plus parmi vos cartes. Choisissez-en un à l'écran.
+        error_limit_reached: Vous avez déjà pris tout ce que vous pouviez dans cette distribution.
+        error_no_rerolls: Vous n'avez pas de relance pour le moment.
+        error_no_offer: Découvrez d'abord vos trois jeux.
+        error_not_eligible: Vous ne pouvez pas participer à cette distribution pour le moment.
+        error_rate_limited: Trop d'essais à la suite. Attendez une minute et réessayez.
+        error_try_again: Il y a foule en ce moment. Réessayez dans quelques secondes.
+        error_offline: Le site est injoignable. Vérifiez votre connexion et réessayez.
+        error_session: Cette page n'est plus à jour. Rechargez-la et réessayez.
+        error_gone: Ce n'est pas disponible pour le moment. Rechargez la page.
+        error_not_ready: L'état de ce prix a changé. Rechargez la page.
+        error_unreadable: Impossible de lire la clé. Le prix reste à vous, écrivez à l'équipe du site.
+        error_generic: Une erreur s'est produite. Réessayez.

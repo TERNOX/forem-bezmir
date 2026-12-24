@@ -11,7 +11,7 @@
   <%= render "admin/giveaways/form_errors" %>
 
   <%= giveaway_checkbox(f, :enabled, "Giveaways are open to members",
-                        "While this is off, only the people below and admins see giveaways. The pages for members are not built yet, so keep it off for now.",
+                        "Members can open published pools, take games and see their keys on “My games”. While this is off, all these pages are “not found” for them, and only the people below and admins can look at a giveaway. Raffles have no page yet.",
                         checked: s.enabled) %>
 
   <fieldset>

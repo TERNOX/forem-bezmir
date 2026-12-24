@@ -1,5 +1,16 @@
 ---
 en:
+  mailers:
+    giveaway_mailer:
+      award_delivered:
+        subject: "Your key: %{game}"
+        greeting: "Hi, %{name}!"
+        taken: "You took “%{game}” in the giveaway “%{giveaway}”."
+        key: "Here is your key:"
+        activate: Activate on Steam
+        keep: Don't show this email to anyone until you activate the key. It works only once.
+        on_site: Your key is waiting on the “My games” page.
+        my_games: My games
   models:
     giveaway:
       closes_before_opens: must be later than the opening time
@@ -15,3 +26,157 @@ en:
       has_awards: Somebody already got this prize. Turn it off instead of deleting
     giveaway_unit:
       assigned: Somebody already got this one, so it can't be deleted
+  views:
+    giveaways:
+      show:
+        date_format: "%B %-d, %H:%M"
+        eyebrow: Game giveaway
+        meta_description: "Game giveaway “%{title}”. Open three random games and take one."
+        preview_draft: "Preview: the giveaway isn't published, so members don't see this page."
+        preview_disabled: "Preview: giveaways are switched off on this site, so members don't see this page."
+        noscript: Turn on JavaScript to take part.
+        opens: "Starts on %{date}"
+        until: "Open until %{date}"
+        closed: "Ended on %{date}"
+        cancelled: Cancelled
+        left:
+          one: "%{left} of %{count} game left"
+          other: "%{left} of %{count} games left"
+        none_left: All games are taken
+        from_reputation: "Reputation from %{count}"
+        rules_title: How it works
+        step_open: Open three games.
+        step_open_text: They are random, and everybody gets their own. Cards are not reserved, so somebody faster can take a game you are looking at.
+        step_reroll: Not your thing? Reroll.
+        step_reroll_text: You get other games instead of these cards.
+        rerolls_daily: Rerolls are renewed every day.
+        rerolls_cap:
+          one: "No more than %{count} reroll a day."
+          other: "No more than %{count} rerolls a day."
+        step_take: Take a game.
+        step_take_text: The choice is final, you can't return or swap the game. Your prizes are always on the “My games” page.
+        key_in_email: The key also comes by email.
+        tiers_title: What reputation gives you
+        tier_reputation: Reputation
+        tier_rerolls: Rerolls
+        tier_games: Games
+        tier_from: "from %{value}"
+        reputation_hint: Reputation grows when people like your posts and comments. It counts at once, even in the middle of a giveaway.
+        extra_delay:
+          one: "The second and later games open %{count} hour after the start."
+          other: "The second and later games open %{count} hours after the start."
+        account_cutoff: "Open to accounts created before %{date}."
+        winners_public: Everyone can see on this page who took which game.
+        games_title: What's inside
+        game_gone: All taken
+        winners_title: Who got what
+      mine:
+        description: Everything you took in giveaways. Only you can see the keys.
+        noscript: Turn on JavaScript to see your games.
+      app:
+        loading: Loading…
+        retry: Try again
+        reload: Reload the page
+        sign_in: Sign in
+        games_to_take:
+          one: "%{count} game"
+          other: "%{count} games"
+        games:
+          one: "%{count} game"
+          other: "%{count} games"
+        rerolls:
+          one: "%{count} reroll"
+          other: "%{count} rerolls"
+        open_title: Three games are waiting for you
+        open_button: Open my three games
+        opening: Opening…
+        allowance: "With reputation %{reputation} you can take %{games} and have %{rerolls}."
+        allowance_no_rerolls: "With reputation %{reputation} you can take %{games}."
+        next_tier: "From reputation %{reputation}: %{games} and %{rerolls}."
+        next_tier_games: "From reputation %{reputation} you can take %{games} from this giveaway."
+        choose_title: Choose a game
+        choose_more_title: You can take more
+        choose_hint: "You can take %{games}. The choice is final."
+        offer_announcement: "Your cards: %{games}."
+        take: Take
+        taking: Taking…
+        manual_prize: Sent by hand
+        store_link: Store page
+        new_tab: opens in a new tab
+        gone: Just taken
+        confirm_title: "Take “%{title}”?"
+        confirm_last: This is the last game you can take from this giveaway.
+        confirm_only: You can take only one game from this giveaway.
+        confirm_more: "After this you can take %{games} more."
+        confirm_final: You can't return it or swap it for another one.
+        confirm_key: You get the key at once.
+        confirm_manual: This prize is sent by hand, so it won't come at once.
+        confirm_yes: Yes, take it
+        confirm_no: Let me think
+        reroll: Reroll
+        rerolling: Rerolling…
+        rerolls_left: "%{rerolls} left."
+        rerolls_left_today: "%{rerolls} left, %{today} of them today."
+        rerolls_tomorrow: "That's all for today. %{rerolls} left, come back tomorrow."
+        rerolls_renew: That's all for today. You get new rerolls tomorrow.
+        rerolls_none: No rerolls left.
+        rerolls_zero: No rerolls with your reputation yet.
+        no_other_games: There are no other games left, so nothing to reroll into.
+        extra_wait: "You can take the next game from %{date}, Kyiv time. The cards are already here to look at."
+        nothing_left: There are no other games left for you here.
+        swapped: "One of the games is gone. Your cards now: %{games}."
+        sold_out: "Somebody else has just taken “%{title}”. No reroll was spent, choose another game."
+        sold_out_last: "Somebody else has just taken “%{title}”."
+        taken: "Done! You took “%{title}”."
+        award_title: Your game
+        awards_title: Your games
+        done: That's all you can take from this giveaway.
+        my_games: My games
+        key_email: The key also comes to your email.
+        show_key: Show the key
+        showing_key: Getting the key…
+        key_label: "Key for “%{title}”"
+        copy_key: Copy
+        key_copied: Key copied.
+        copy_failed: Couldn't copy. Select the key and copy it by hand.
+        activate_steam: Activate on Steam
+        activate_elsewhere: "Activate the key on %{platform}."
+        status_held: A moderator is still checking this prize.
+        status_pending: This prize is sent by hand. It hasn't been sent yet.
+        status_sent: This prize was sent.
+        status_revoked: This prize was cancelled.
+        note_label: What should we know to send the prize? (optional)
+        note_save: Save
+        note_saving: Saving…
+        note_saved: Saved.
+        from_giveaway: Giveaway
+        mine_empty: Nothing here yet. A game you take in a giveaway will show up here.
+        mine_sign_in: Sign in to see your games.
+        reason_preview: This is how the cards will look. Have a look around, but nothing can be taken here.
+        reason_preview_empty: Add prizes in the admin area to see example cards here.
+        reason_cancelled: This giveaway was cancelled.
+        reason_upcoming: "The giveaway starts on %{date}, Kyiv time. Come back for your three games!"
+        reason_closed: The giveaway is over.
+        reason_exhausted: All games are already taken.
+        reason_sign_in: Sign in to open your three games.
+        reason_unconfirmed: Confirm your email address to take part. The link is in the email you got after signing up.
+        reason_restricted: Your account can't take part in giveaways right now. If this is a mistake, write to the site's team.
+        reason_blocked: Your account can't take part in this giveaway. If this is a mistake, write to the site's team.
+        reason_own_giveaway: This is your own giveaway, so you can't take games from it.
+        reason_staff: Admins don't take part in this giveaway.
+        reason_low_reputation: "You need reputation %{required}, you have %{current}. It grows when people like your posts and comments."
+        reason_account_too_new: "Only accounts created before %{date} can take part in this giveaway. Come to the next one!"
+        error_sign_in: You are signed out. Sign in again, your cards and games are safe.
+        error_not_offered: This game is no longer among your cards. Choose one of those on the screen.
+        error_limit_reached: You have already taken all you can from this giveaway.
+        error_no_rerolls: You have no rerolls right now.
+        error_no_offer: Open your three games first.
+        error_not_eligible: You can't take part in this giveaway right now.
+        error_rate_limited: Too many tries in a row. Wait a minute and try again.
+        error_try_again: It's very busy here right now. Try again in a few seconds.
+        error_offline: Can't reach the site. Check your connection and try again.
+        error_session: This page is out of date. Reload it and try again.
+        error_gone: This isn't available right now. Reload the page.
+        error_not_ready: Something has changed about this prize. Reload the page.
+        error_unreadable: We couldn't read the key. The prize stays yours, write to the site's team.
+        error_generic: Something went wrong. Try again.

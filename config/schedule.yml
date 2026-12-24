@@ -230,6 +230,10 @@ agent_session_raw_file_cleanup:
   description: "Deletes expired raw agent session files from S3 (runs daily at 04:15 UTC)"
   cron: "15 4 * * *"
   class: "AgentSessions::CleanupExpiredRawFilesWorker"
+giveaways_tick:
+  description: "Sends giveaway emails that were missed and returns prizes of deleted accounts (runs every 5 minutes)"
+  cron: "*/5 * * * *"
+  class: "Giveaways::TickWorker"
 events_manage_broadcast_billboards:
   description: "Manages automatic Billboard deployments natively toggling configurations depending on Event start/end boundaries (runs every 5 minutes)"
   cron: "*/5 * * * *"

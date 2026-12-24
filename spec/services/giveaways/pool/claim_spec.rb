@@ -41,6 +41,21 @@ RSpec.describe Giveaways::Pool::Claim do
     expect(giveaway.events.map(&:attributes).to_s).not_to include(award.unit.code)
   end
 
+  it "queues the email with the key, after the award is saved and with its id only" do
+    outside = GiveawayAward.connection.open_transactions
+    allow(Giveaways::DeliverAwardWorker).to receive(:perform_async).and_wrap_original do |original, id|
+      expect(GiveawayAward.connection.open_transactions).to eq(outside)
+      original.call(id)
+    end
+    award = claim.award
+    expect(Giveaways::DeliverAwardWorker.jobs.pluck("args")).to eq([[award.id]])
+  end
+
+  it "gives the game even when the queue is down" do
+    allow(Giveaways::DeliverAwardWorker).to receive(:perform_async).and_raise(Redis::CannotConnectError)
+    expect(claim).to have_attributes(error: nil, award: GiveawayAward.sole)
+  end
+
   it "leaves a prize sent by hand waiting" do
     GiveawayItem.where(id: cards).update_all(delivery: "manual")
     expect(claim.award).to have_attributes(status: "pending", delivered_at: nil)

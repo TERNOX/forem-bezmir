@@ -32,6 +32,8 @@ if honeycomb_api_key
       # Scrub unused data to save space in Honeycomb
       config.presend_hook do |fields|
         fields["global.build_id"] = release_footprint
+        # Fork-only: the text of an email may hold a giveaway key.
+        fields.delete("deliver.action_mailer.mail")
 
         if fields.key?("redis.command")
           fields["redis.command"] = fields["redis.command"].slice(0, 300)

@@ -40,6 +40,13 @@ class GiveawayUnit < ApplicationRecord
     assign_attributes(self.class.code_attributes(value))
   end
 
+  # Opens Steam with the key filled in. Other stores have no such address.
+  def activation_url
+    return unless encrypted_code && item.platform == "steam"
+
+    "https://store.steampowered.com/account/registerkey?#{{ key: code }.to_query}"
+  end
+
   def masked_code
     "•••••-•••••-#{code_hint}" if encrypted_code
   end

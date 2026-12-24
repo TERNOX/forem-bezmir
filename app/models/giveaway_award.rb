@@ -12,6 +12,7 @@ class GiveawayAward < ApplicationRecord
   STATUSES = %w[held pending delivered revoked].freeze
   SOURCES = %w[pick draw grant].freeze
   SLOTS = (1..10)
+  WINNER_NOTE_LENGTH = 500
 
   self.filter_attributes += %i[encrypted_admin_message]
 
@@ -28,10 +29,16 @@ class GiveawayAward < ApplicationRecord
 
   validates :source, inclusion: { in: SOURCES }
   validates :slot, inclusion: { in: SLOTS }
+  validates :winner_note, length: { maximum: WINNER_NOTE_LENGTH }
 
   scope :current, -> { where.not(status: "revoked") }
   # Promised, but the member has not received anything yet.
   scope :undelivered, -> { where(status: %w[held pending]) }
+  # Keys whose email has not been sent, or is not being sent right now.
+  scope :awaiting_key_email, lambda {
+    delivered.where(delivery_emailed_at: nil).joins(:item, :user)
+      .where(giveaway_items: { delivery: "key" }).where.not(users: { email: [nil, ""] })
+  }
 
   # Takes back a prize nobody has seen: its key or copy can be given again.
   def return_to_stock!(reason:)

@@ -35,6 +35,16 @@ module Giveaways
       rows.select { |row| row["min_reputation"] <= reputation }.max_by { |row| row["min_reputation"] }
     end
 
+    # What a pool gives from its minimum reputation up, one row per change. Tiers
+    # below the minimum are out of reach, and equal ones say nothing new.
+    def steps(giveaway)
+      reputations = giveaway.tiers.pluck("min_reputation").select { |value| value > giveaway.min_reputation }
+      rows = [giveaway.min_reputation, *reputations].map do |reputation|
+        { reputation: reputation, **giveaway.allowance_for(reputation) }
+      end
+      rows.slice_when { |a, b| a.except(:reputation) != b.except(:reputation) }.map(&:first)
+    end
+
     def normalize_row(row)
       row = row.to_unsafe_h if row.respond_to?(:to_unsafe_h)
       row = row.is_a?(Hash) ? row.stringify_keys : { "min_reputation" => row }

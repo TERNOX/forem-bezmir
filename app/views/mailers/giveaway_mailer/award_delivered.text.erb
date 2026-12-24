@@ -1,0 +1,19 @@
+<% scope = "mailers.giveaway_mailer.award_delivered" -%>
+<%= t("#{scope}.greeting", name: @user.name) %>
+
+<%= t("#{scope}.taken", game: @award.item.title, giveaway: @award.giveaway.title) %>
+
+<% if @code -%>
+<%= t("#{scope}.key") %>
+<%= @code %>
+
+<% if @activation_url -%>
+<%= t("#{scope}.activate") %>: <%= @activation_url %>
+
+<% end -%>
+<%= t("#{scope}.keep") %>
+<% else -%>
+<%= t("#{scope}.on_site") %>
+<% end -%>
+
+<%= t("#{scope}.my_games") %>: <%= app_url(my_giveaway_awards_path) %>

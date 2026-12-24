@@ -7,6 +7,12 @@ module Giveaways
         @item_id = item_id
       end
 
+      # The email goes out once the award is saved for good. A repeated claim
+      # brings the same award; the worker sends only one email.
+      def call
+        super.tap { |result| DeliverAwardWorker.queue(result.award) if result.award }
+      end
+
       private
 
       attr_reader :item_id

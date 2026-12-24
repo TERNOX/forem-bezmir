@@ -1,0 +1,148 @@
+<%# Fork-only: the page of a pool giveaway, the same for every visitor: no current_user here.
+    What the member may do comes as JSON to the app (Giveaways::MemberState). %>
+<% content_for :title, @giveaway.title %>
+<% preview = !Giveaways::Access.public?(@giveaway) %>
+<% canonical = app_url(giveaway_path(@giveaway.slug)) %>
+<% description = giveaway_meta_description(@giveaway) %>
+<% social_image = giveaway_social_image(@giveaway) %>
+<% steps = Giveaways::Tiers.steps(@giveaway) %>
+<% listed_items = giveaway_listed_items(@giveaway, @stock) %>
+<%= content_for :page_meta do %>
+  <link rel="canonical" href="<%= canonical %>" />
+  <meta name="description" content="<%= description %>">
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="<%= canonical %>" />
+  <meta property="og:title" content="<%= @giveaway.title %>" />
+  <meta property="og:description" content="<%= description %>" />
+  <meta property="og:image" content="<%= social_image %>" />
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= @giveaway.title %>">
+  <meta name="twitter:description" content="<%= description %>">
+  <meta name="twitter:image:src" content="<%= social_image %>">
+  <% if preview %>
+    <meta name="robots" content="noindex">
+  <% end %>
+<% end %>
+
+<main class="giveaway-page crayons-layout crayons-layout--limited-l mx-auto" id="main-content">
+  <% if preview %>
+    <p class="crayons-notice crayons-notice--warning giveaway-preview">
+      <%= Settings::Giveaways.enabled ? t("views.giveaways.show.preview_draft") : t("views.giveaways.show.preview_disabled") %>
+    </p>
+  <% end %>
+
+  <header class="giveaway-hero">
+    <% if @giveaway.banner_image? %>
+      <img class="giveaway-hero__banner" src="<%= @giveaway.banner_image.url %>" alt="">
+    <% end %>
+    <div class="giveaway-hero__content">
+      <p class="giveaway-hero__eyebrow"><%= t("views.giveaways.show.eyebrow") %></p>
+      <h1 class="giveaway-hero__title"><%= @giveaway.title %></h1>
+      <% if @giveaway.description_html.present? %>
+        <div class="giveaway-hero__description text-styles"><%= sanitize @giveaway.description_html %></div>
+      <% end %>
+      <ul class="giveaway-facts">
+        <% giveaway_facts(@giveaway, @stock).each do |fact| %>
+          <li><%= fact %></li>
+        <% end %>
+      </ul>
+    </div>
+  </header>
+
+  <div id="giveaway-app" class="giveaway-app" data-giveaway="<%= @payload.to_json %>">
+    <noscript><p class="p-4"><%= t("views.giveaways.show.noscript") %></p></noscript>
+  </div>
+
+  <section class="giveaway-section" aria-labelledby="giveaway-rules">
+    <h2 id="giveaway-rules"><%= t("views.giveaways.show.rules_title") %></h2>
+    <div class="giveaway-rules">
+      <ol class="giveaway-rules__steps">
+        <li>
+          <strong><%= t("views.giveaways.show.step_open") %></strong>
+          <%= t("views.giveaways.show.step_open_text") %>
+        </li>
+        <% if steps.any? { |step| step[:rerolls].positive? } %>
+          <li>
+            <strong><%= t("views.giveaways.show.step_reroll") %></strong>
+            <%= t("views.giveaways.show.step_reroll_text") %>
+            <% if @giveaway.reroll_reset == "daily" %>
+              <%= t("views.giveaways.show.rerolls_daily") %>
+            <% elsif @giveaway.reroll_daily_cap %>
+              <%= t("views.giveaways.show.rerolls_cap", count: @giveaway.reroll_daily_cap) %>
+            <% end %>
+          </li>
+        <% end %>
+        <li>
+          <strong><%= t("views.giveaways.show.step_take") %></strong>
+          <%= t("views.giveaways.show.step_take_text") %>
+          <%= t("views.giveaways.show.key_in_email") if @payload[:keyInEmail] %>
+        </li>
+      </ol>
+
+      <% if steps.many? %>
+        <div class="giveaway-rules__tiers">
+          <table>
+            <caption><%= t("views.giveaways.show.tiers_title") %></caption>
+            <thead>
+              <tr>
+                <th scope="col"><%= t("views.giveaways.show.tier_reputation") %></th>
+                <th scope="col"><%= t("views.giveaways.show.tier_rerolls") %></th>
+                <th scope="col"><%= t("views.giveaways.show.tier_games") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% steps.each do |step| %>
+                <tr>
+                  <th scope="row"><%= t("views.giveaways.show.tier_from", value: step[:reputation]) %></th>
+                  <td><%= step[:rerolls] %></td>
+                  <td><%= step[:awards] %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+          <p><%= t("views.giveaways.show.reputation_hint") %></p>
+        </div>
+      <% end %>
+    </div>
+    <ul class="giveaway-rules__notes">
+      <% if @giveaway.extra_awards_delay_hours.positive? && steps.any? { |step| step[:awards] > 1 } %>
+        <li><%= t("views.giveaways.show.extra_delay", count: @giveaway.extra_awards_delay_hours) %></li>
+      <% end %>
+      <% if @giveaway.require_account_before_start? && @giveaway.account_cutoff_at %>
+        <li><%= t("views.giveaways.show.account_cutoff", date: giveaway_date(@giveaway.account_cutoff_at)) %></li>
+      <% end %>
+      <% if @giveaway.show_winners? %>
+        <li><%= t("views.giveaways.show.winners_public") %></li>
+      <% end %>
+    </ul>
+  </section>
+
+  <% if listed_items.any? %>
+    <section class="giveaway-section" aria-labelledby="giveaway-games">
+      <h2 id="giveaway-games"><%= t("views.giveaways.show.games_title") %></h2>
+      <ul class="giveaway-games">
+        <% listed_items.each do |item| %>
+          <% gone = !item.active? || @stock[item.id].available.zero? %>
+          <li class="<%= "giveaway-games__gone" if gone %>">
+            <%= render "giveaways/picture", item: item %>
+            <span class="giveaway-games__title"><%= item.title %></span>
+            <% if gone %><span class="giveaway-games__state"><%= t("views.giveaways.show.game_gone") %></span><% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @winners.any? %>
+    <section class="giveaway-section" aria-labelledby="giveaway-winners">
+      <h2 id="giveaway-winners"><%= t("views.giveaways.show.winners_title") %></h2>
+      <ul class="giveaway-winners">
+        <% @winners.each do |award| %>
+          <li><a href="<%= award.user.path %>">@<%= award.user.username %></a> <span><%= award.item.title %></span></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</main>
+
+<%= javascript_include_tag "giveaway", defer: true %>
