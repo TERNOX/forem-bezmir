@@ -6,7 +6,9 @@ module Giveaways
     #   (or no longer) the same game, or when a member already has both
     def self.call(giveaway:, keep_id:, extra_id:, actor:)
       # No key arrives and no member takes a game in between, see Giveaways.
-      giveaway.with_lock do
+      Giveaway.transaction do
+        Giveaways.lock_users(actor)
+        giveaway.lock!
         pair = SameGames.pairs(giveaway.items.includes(:game).to_a)
           .detect { |found| [found.keep.id, found.extra.id] == [keep_id.to_i, extra_id.to_i] }
         next unless pair&.joinable?

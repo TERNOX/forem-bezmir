@@ -2,7 +2,7 @@ require "rails_helper"
 
 # Requests at the same moment, on separate database connections. These examples
 # commit, so they delete what they create.
-RSpec.describe "Simultaneous requests in a giveaway pool" do
+RSpec.describe "Simultaneous requests in a giveaway pool" do # rubocop:disable RSpec/DescribeClass
   self.use_transactional_tests = false
 
   let!(:creator) { create(:user) }

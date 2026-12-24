@@ -49,7 +49,7 @@ module Giveaways
     end
 
     def lock_users
-      User.lock("FOR KEY SHARE").where(id: [keep.id, removed.id, actor&.id]).order(:id).load
+      Giveaways.lock_users(keep, removed, actor)
     end
 
     def merge_participations(giveaway)

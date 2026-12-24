@@ -29,7 +29,7 @@ RSpec.describe Giveaways::UserMerge do
     expect(created.reload.created_by_id).to eq(keep.id)
     expect(GiveawayEvent.sole).to have_attributes(
       action: "user_merged", user_id: keep.id, actor_id: admin.id,
-      data: include("from" => "@#{removed.username}", "moved" => true),
+      data: include("from" => "@#{removed.username}", "moved" => true)
     )
   end
 
@@ -41,7 +41,7 @@ RSpec.describe Giveaways::UserMerge do
     merge
     expect(giveaway.awards.where(user: keep)).to eq([own])
     expect(received.reload).to have_attributes(
-      status: "delivered", user_id: nil, recipient_label: "@#{removed.username} (merged into @#{keep.username})"
+      status: "delivered", user_id: nil, recipient_label: "@#{removed.username} (merged into @#{keep.username})",
     )
     expect(promised.reload).to be_revoked
     expect(promised.unit.reload).to be_available

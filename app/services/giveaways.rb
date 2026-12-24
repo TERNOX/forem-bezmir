@@ -4,8 +4,9 @@
 # rows in this order and skips the steps it does not need. A new kind of lock has
 # to fit in, or two requests will wait for each other forever.
 #
-# 1. users FOR KEY SHARE, by id: everybody whose id the transaction is going to
-#    write. An account can't be deleted in the middle, and nobody else waits.
+# 1. users FOR KEY SHARE (.lock_users): everybody whose id the transaction is going
+#    to write, also in the log. An account can't be deleted in the middle: that
+#    would wait for the giveaway it created. Nobody else waits.
 # 2. The giveaway:
 #    - FOR SHARE when a member acts (Pool::MemberAction). Members don't wait for
 #      each other, only for the changes below, and what they read stays true
@@ -23,4 +24,8 @@
 module Giveaways
   # "Rerolls a day" are counted by the community's calendar.
   TIME_ZONE = Articles::TopArticles::DigestSchedule::TIME_ZONE
+
+  def self.lock_users(*users)
+    User.lock("FOR KEY SHARE").where(id: users.compact.map(&:id)).order(:id).load
+  end
 end

@@ -29,7 +29,7 @@ module Giveaways
     def each_giveaway(awards, user = nil)
       awards.distinct.pluck(:giveaway_id).each do |giveaway_id|
         Giveaway.transaction(requires_new: true) do
-          User.lock("FOR KEY SHARE").find(user.id) if user
+          Giveaways.lock_users(user)
           yield Giveaway.lock.find(giveaway_id)
         end
       rescue StandardError => e

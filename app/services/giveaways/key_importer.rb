@@ -142,6 +142,7 @@ module Giveaways
 
       parse
       Giveaway.transaction do
+        Giveaways.lock_users(actor)
         Giveaway.lock.find(giveaway.id)
         @items = nil
         result = build_result { |game, codes| write(game, codes) }

@@ -64,7 +64,9 @@ module Admin
     end
 
     def destroy
-      @giveaway.with_lock do
+      Giveaway.transaction do
+        Giveaways.lock_users(current_user)
+        @giveaway.lock!
         log("giveaway_deleted")
         @giveaway.destroy!
       end
