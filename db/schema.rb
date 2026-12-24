@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_18_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_24_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -1029,6 +1029,117 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_18_120000) do
     t.index ["user_id", "featured"], name: "index_github_repos_on_user_id_and_featured"
   end
 
+  create_table "giveaway_events", force: :cascade do |t|
+    t.string "action", null: false
+    t.bigint "actor_id"
+    t.string "actor_label"
+    t.datetime "created_at", null: false
+    t.jsonb "data", default: {}, null: false
+    t.bigint "giveaway_award_id"
+    t.bigint "giveaway_id"
+    t.bigint "giveaway_item_id"
+    t.bigint "user_id"
+    t.string "user_label"
+    t.index ["action", "created_at"], name: "index_giveaway_events_on_action_and_created_at"
+    t.index ["actor_id"], name: "index_giveaway_events_on_actor_id"
+    t.index ["created_at"], name: "index_giveaway_events_on_created_at"
+    t.index ["giveaway_id", "created_at"], name: "index_giveaway_events_on_giveaway_id_and_created_at"
+    t.index ["user_id", "created_at"], name: "index_giveaway_events_on_user_id_and_created_at"
+  end
+
+  create_table "giveaway_items", force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.string "delivery", default: "key", null: false
+    t.bigint "game_id"
+    t.bigint "giveaway_id", null: false
+    t.string "image"
+    t.string "metadata_status", default: "pending", null: false
+    t.string "note"
+    t.string "platform", default: "steam", null: false
+    t.integer "position", default: 0, null: false
+    t.bigint "steam_app_id"
+    t.string "store_url"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.string "winner_prompt"
+    t.index ["game_id"], name: "index_giveaway_items_on_game_id"
+    t.index ["giveaway_id", "position"], name: "index_giveaway_items_on_giveaway_id_and_position"
+    t.index ["giveaway_id", "steam_app_id"], name: "index_giveaway_items_on_giveaway_id_and_steam_app_id"
+    t.check_constraint "delivery::text = ANY (ARRAY['key'::character varying, 'manual'::character varying]::text[])", name: "giveaway_items_delivery_check"
+    t.check_constraint "metadata_status::text = ANY (ARRAY['pending'::character varying, 'ok'::character varying, 'failed'::character varying, 'skipped'::character varying]::text[])", name: "giveaway_items_metadata_status_check"
+    t.check_constraint "platform::text = ANY (ARRAY['steam'::character varying, 'gog'::character varying, 'epic'::character varying, 'xbox'::character varying, 'playstation'::character varying, 'switch'::character varying, 'other'::character varying]::text[])", name: "giveaway_items_platform_check"
+  end
+
+  create_table "giveaway_units", force: :cascade do |t|
+    t.datetime "assigned_at"
+    t.string "code_digest"
+    t.string "code_hint"
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id"
+    t.text "encrypted_code"
+    t.bigint "giveaway_id", null: false
+    t.bigint "giveaway_item_id", null: false
+    t.string "status", default: "available", null: false
+    t.datetime "updated_at", null: false
+    t.string "void_reason"
+    t.index ["code_digest"], name: "index_giveaway_units_on_code_digest", unique: true, where: "(code_digest IS NOT NULL)"
+    t.index ["giveaway_id", "status"], name: "index_giveaway_units_on_giveaway_id_and_status"
+    t.index ["giveaway_item_id", "status", "id"], name: "index_giveaway_units_on_giveaway_item_id_and_status_and_id"
+    t.check_constraint "(encrypted_code IS NULL) = (code_digest IS NULL)", name: "giveaway_units_code_digest_check"
+    t.check_constraint "status::text = ANY (ARRAY['available'::character varying, 'assigned'::character varying, 'void'::character varying]::text[])", name: "giveaway_units_status_check"
+  end
+
+  create_table "giveaways", force: :cascade do |t|
+    t.datetime "account_cutoff_at"
+    t.boolean "allow_staff", default: false, null: false
+    t.string "banner_image"
+    t.integer "base_awards", default: 1, null: false
+    t.integer "base_rerolls", default: 0, null: false
+    t.datetime "cancelled_at"
+    t.datetime "closes_at"
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id"
+    t.integer "credit_award_cost"
+    t.integer "credit_awards_max", default: 1, null: false
+    t.text "description_html"
+    t.text "description_markdown"
+    t.datetime "drawn_at"
+    t.string "duplicate_policy", default: "hold", null: false
+    t.integer "extra_awards_delay_hours", default: 24, null: false
+    t.boolean "hold_on_ip_match", default: false, null: false
+    t.string "kind", null: false
+    t.integer "min_reputation", default: 10, null: false
+    t.string "notify_email"
+    t.datetime "opens_at"
+    t.string "pool_visibility", default: "counts", null: false
+    t.datetime "published_at"
+    t.boolean "require_account_before_start", default: true, null: false
+    t.integer "reroll_daily_cap", default: 2
+    t.string "reroll_reset", default: "never", null: false
+    t.boolean "show_winners", default: true, null: false
+    t.string "slug", null: false
+    t.string "status", default: "draft", null: false
+    t.jsonb "tiers", default: [], null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_giveaways_on_created_by_id"
+    t.index ["slug"], name: "index_giveaways_on_slug", unique: true
+    t.index ["status", "closes_at"], name: "index_giveaways_on_status_and_closes_at"
+    t.check_constraint "base_awards >= 1 AND base_awards <= 5", name: "giveaways_base_awards_check"
+    t.check_constraint "base_rerolls >= 0 AND base_rerolls <= 20", name: "giveaways_base_rerolls_check"
+    t.check_constraint "credit_award_cost > 0", name: "giveaways_credit_award_cost_check"
+    t.check_constraint "credit_awards_max >= 0 AND credit_awards_max <= 5", name: "giveaways_credit_awards_max_check"
+    t.check_constraint "duplicate_policy::text = ANY (ARRAY['log'::character varying, 'hold'::character varying, 'block'::character varying]::text[])", name: "giveaways_duplicate_policy_check"
+    t.check_constraint "extra_awards_delay_hours >= 0", name: "giveaways_extra_awards_delay_hours_check"
+    t.check_constraint "kind::text = ANY (ARRAY['pool'::character varying, 'raffle'::character varying]::text[])", name: "giveaways_kind_check"
+    t.check_constraint "min_reputation >= 0", name: "giveaways_min_reputation_check"
+    t.check_constraint "pool_visibility::text = ANY (ARRAY['counts'::character varying, 'titles'::character varying, 'hidden'::character varying]::text[])", name: "giveaways_pool_visibility_check"
+    t.check_constraint "reroll_daily_cap >= 0", name: "giveaways_reroll_daily_cap_check"
+    t.check_constraint "reroll_reset::text = ANY (ARRAY['never'::character varying, 'daily'::character varying]::text[])", name: "giveaways_reroll_reset_check"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'published'::character varying, 'cancelled'::character varying]::text[])", name: "giveaways_status_check"
+  end
+
   create_table "html_variants", force: :cascade do |t|
     t.boolean "approved", default: false
     t.datetime "created_at", precision: nil, null: false
@@ -1704,6 +1815,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_18_120000) do
     t.string "var", null: false
     t.index ["subforem_id"], name: "index_settings_communities_on_subforem_id"
     t.index ["var", "subforem_id"], name: "index_settings_communities_on_var_and_subforem_id", unique: true
+  end
+
+  create_table "settings_giveaways", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "subforem_id"
+    t.datetime "updated_at", null: false
+    t.text "value"
+    t.string "var", null: false
+    t.index ["subforem_id"], name: "index_settings_giveaways_on_subforem_id"
+    t.index ["var", "subforem_id"], name: "index_settings_giveaways_on_var_and_subforem_id", unique: true
   end
 
   create_table "settings_rate_limits", force: :cascade do |t|
@@ -2403,6 +2524,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_18_120000) do
   add_foreign_key "flag_appeals", "users", column: "resolved_by_id", on_delete: :nullify
   add_foreign_key "flag_appeals", "users", on_delete: :cascade
   add_foreign_key "github_repos", "users", on_delete: :cascade, validate: false
+  add_foreign_key "giveaway_events", "giveaways", on_delete: :nullify
+  add_foreign_key "giveaway_events", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "giveaway_events", "users", on_delete: :nullify
+  add_foreign_key "giveaway_items", "games", on_delete: :nullify
+  add_foreign_key "giveaway_items", "giveaways", on_delete: :cascade
+  add_foreign_key "giveaway_units", "giveaway_items", on_delete: :cascade
+  add_foreign_key "giveaway_units", "giveaways", on_delete: :cascade
+  add_foreign_key "giveaway_units", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "giveaways", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "html_variants", "users", on_delete: :cascade, validate: false
   add_foreign_key "identities", "users", on_delete: :cascade
   add_foreign_key "mentions", "users", on_delete: :cascade, validate: false

@@ -1,0 +1,17 @@
+---
+en:
+  models:
+    giveaway:
+      closes_before_opens: must be later than the opening time
+      closes_in_past: must be in the future
+      draw_time_required: "is required for a raffle: winners are drawn at that time"
+      has_awards: Prizes from this giveaway have already been given. Cancel it instead of deleting
+      kind_locked: can't be changed
+      no_prizes: Add at least one prize before publishing
+      notify_email_required: "An email address is required for prizes sent by hand: that is where the request to send them goes"
+      tiers_invalid: Bonus tiers must have whole numbers, different reputation values, 0 to 20 rerolls and 1 to 5 games; at most 8 tiers
+    giveaway_item:
+      delivery_locked: can't be changed once the prize has keys or copies
+      has_awards: Somebody already got this prize. Turn it off instead of deleting
+    giveaway_unit:
+      assigned: Somebody already got this one, so it can't be deleted

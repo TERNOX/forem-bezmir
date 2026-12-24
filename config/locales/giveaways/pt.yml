@@ -1,0 +1,17 @@
+---
+pt:
+  models:
+    giveaway:
+      closes_before_opens: deve ser posterior à abertura
+      closes_in_past: deve estar no futuro
+      draw_time_required: "é obrigatório em um sorteio: os vencedores são sorteados nesse momento"
+      has_awards: Prêmios deste sorteio já foram entregues. Cancele-o em vez de excluir
+      kind_locked: não pode ser alterado
+      no_prizes: Adicione pelo menos um prêmio antes de publicar
+      notify_email_required: "É necessário um endereço de e-mail para prêmios enviados manualmente: o pedido de envio vai para ele"
+      tiers_invalid: Os níveis de bônus devem ter números inteiros, reputações diferentes, de 0 a 20 novas tentativas e de 1 a 5 jogos; no máximo 8 níveis
+    giveaway_item:
+      delivery_locked: não pode ser alterado depois que o prêmio tem chaves ou cópias
+      has_awards: Alguém já recebeu este prêmio. Desative-o em vez de excluir
+    giveaway_unit:
+      assigned: Alguém já recebeu este item, por isso ele não pode ser excluído

@@ -1,0 +1,17 @@
+---
+fr:
+  models:
+    giveaway:
+      closes_before_opens: doit être postérieure à l'ouverture
+      closes_in_past: doit être dans le futur
+      draw_time_required: "est obligatoire pour un tirage au sort : les gagnants sont tirés à ce moment-là"
+      has_awards: Des prix de cette distribution ont déjà été remis. Annulez-la au lieu de la supprimer
+      kind_locked: ne peut pas être modifié
+      no_prizes: Ajoutez au moins un prix avant de publier
+      notify_email_required: "Une adresse e-mail est obligatoire pour les prix envoyés à la main : la demande d'envoi y est adressée"
+      tiers_invalid: Les paliers bonus doivent contenir des nombres entiers, des réputations différentes, 0 à 20 relances et 1 à 5 jeux ; 8 paliers au maximum
+    giveaway_item:
+      delivery_locked: ne peut plus être modifié une fois que le prix a des clés ou des exemplaires
+      has_awards: Quelqu'un a déjà reçu ce prix. Désactivez-le au lieu de le supprimer
+    giveaway_unit:
+      assigned: Quelqu'un l'a déjà reçu, il ne peut donc pas être supprimé
