@@ -21,11 +21,13 @@
 
 <%= render "status" %>
 
-<section class="crayons-card p-4 mb-4">
+<section id="giveaway-prizes" class="crayons-card p-4 mb-4" data-controller="giveaway-prizes"
+         data-giveaway-prizes-pending-value="<%= @items.any?(&:looking_for_metadata?) %>">
   <h2 class="fs-xl fw-bold mb-3">Prizes</h2>
   <% if @items.any? %>
+    <div aria-live="polite"><%= render "admin/giveaway_items/summary" %></div>
     <ul class="giveaway-prizes">
-      <% @items.each do |item| %>
+      <% giveaway_shown_prizes(@items).each do |item| %>
         <%= render "admin/giveaway_items/item", item: item, counts: @stock[item.id] %>
       <% end %>
     </ul>

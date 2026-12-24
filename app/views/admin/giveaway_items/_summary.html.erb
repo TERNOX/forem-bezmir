@@ -1,0 +1,37 @@
+<%# Above the prizes: how the search for pictures goes, and games that were added twice. %>
+<% looking = @items.count(&:looking_for_metadata?) %>
+<% missing = @items.count { |item| !item.image_url && !item.looking_for_metadata? } %>
+<% failed = @items.count { |item| item.metadata_status == "failed" } %>
+<% filtered = params[:pictures] == "missing" %>
+<% version = [looking, missing, failed, *@same_games.flat_map { |pair| [pair.keep, pair.extra].map(&:cache_key_with_version) }].join("-") %>
+<div id="giveaway-prizes-summary" class="giveaway-prizes-summary" data-giveaway-prizes-target="part" data-version="<%= version %>">
+  <% if looking.positive? %>
+    <p class="fs-s color-base-70">Looking for titles and pictures: <%= pluralize(looking, "prize") %> left. They appear here by themselves.</p>
+  <% end %>
+  <% if missing.positive? || filtered %>
+    <div class="giveaway-prizes-summary__line fs-s">
+      <span><%= pluralize(missing, "prize") %> without a picture.</span>
+      <%= filtered ? link_to("Show all prizes", admin_giveaway_path(@giveaway)) : link_to("Show only them", admin_giveaway_path(@giveaway, pictures: "missing")) %>
+      <% if failed > 1 %>
+        <%= button_to "Try again for #{failed}", find_pictures_admin_giveaway_giveaway_items_path(@giveaway),
+                      class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+      <% end %>
+    </div>
+  <% end %>
+  <% @same_games.each do |pair| %>
+    <div class="crayons-notice crayons-notice--warning giveaway-prizes-summary__line">
+      <span>
+        <strong><%= pair.keep.title %></strong> is here twice<% if pair.extra.title != pair.keep.title %> (the other one is
+        called <strong><%= pair.extra.title %></strong>)<% end %>. A member could be shown it two times and take both.
+        <% unless pair.joinable? %>
+          They can't be joined, because they are for different stores or one is sent by hand. You can switch one off.
+        <% end %>
+      </span>
+      <% if pair.joinable? %>
+        <%= button_to "Join them", join_admin_giveaway_giveaway_items_path(@giveaway),
+                      params: { keep_id: pair.keep.id, extra_id: pair.extra.id }, class: "crayons-btn crayons-btn--s",
+                      title: "One prize “#{pair.keep.title}” with the keys of both" %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

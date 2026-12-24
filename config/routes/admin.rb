@@ -211,6 +211,8 @@ namespace :admin do
         collection do
           post :preview_import
           post :import
+          post :find_pictures
+          post :join
         end
       end
       resources :giveaway_units, path: "keys", only: %i[index destroy] do

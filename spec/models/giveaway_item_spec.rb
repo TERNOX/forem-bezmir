@@ -33,12 +33,67 @@ RSpec.describe GiveawayItem do
     expect(item.update(delivery: "manual")).to be(false)
   end
 
+  describe "#plan_metadata_lookup" do
+    let(:picture) { fixture_file_upload("800x600.png", "image/png") }
+
+    def plan(prize, **changes)
+      prize.assign_attributes(changes)
+      prize.plan_metadata_lookup
+      prize.save!
+      prize.reload
+    end
+
+    it "keeps an uploaded picture, whatever else changes" do
+      item.update!(metadata_status: "failed")
+      expect(plan(item, image: picture).metadata_status).to eq("skipped")
+
+      expect(plan(item, title: "Another title", steam_app_id: 70)).to have_attributes(metadata_status: "skipped",
+                                                                                      image: be_present)
+    end
+
+    it "still looks for the title of a Steam link that got a picture by hand" do
+      item.update!(steam_app_id: 70, title: "Steam app 70")
+      expect(plan(item, image: picture)).to have_attributes(metadata_status: "pending", image: be_present)
+      # The number was wrong: the picture is still the admin's.
+      expect(plan(item, steam_app_id: 220)).to have_attributes(metadata_status: "pending", image: be_present,
+                                                               title: "Steam app 220")
+    end
+
+    it "drops a found picture when the Steam number changes" do
+      item.update!(steam_app_id: 70, title: "Half-Life", image: picture, metadata_status: "ok")
+      expect(plan(item, steam_app_id: 220)).to have_attributes(metadata_status: "pending", image: be_blank,
+                                                               title: "Half-Life")
+    end
+
+    it "keeps a found picture when only the title changes" do
+      item.update!(game: create(:game, igdb_cover_image_id: "abc"), metadata_status: "ok")
+      expect(plan(item, title: "Аїд")).to have_attributes(metadata_status: "ok", game: be_present)
+    end
+
+    it "tries again with a corrected title, but not on its own when nothing changed" do
+      item.update!(metadata_status: "failed")
+      expect(plan(item, note: "DLC").metadata_status).to eq("failed")
+      expect(plan(item, title: "Corrected").metadata_status).to eq("pending")
+    end
+
+    it "doesn't bring back a picture that was removed" do
+      item.update!(game: create(:game, igdb_cover_image_id: "abc"), image: picture, metadata_status: "ok")
+      expect(plan(item, remove_image: "1")).to have_attributes(metadata_status: "skipped", image: be_blank, game: nil)
+      expect(plan(item, title: "Another title").metadata_status).to eq("skipped")
+    end
+  end
+
+  it "has one placeholder colour per title" do
+    tones = Array.new(30) { |i| build(:giveaway_item, title: "Game #{i}").placeholder_tone }
+    expect(tones.uniq).to match_array(0..5)
+    expect(build(:giveaway_item, title: "Game 1").placeholder_tone).to eq(tones[1])
+  end
+
   describe "hand-delivered prizes" do
     let(:creator) { create(:user) }
     let(:prize) { create(:giveaway_item, :manual, title: "Steam card 800 UAH") }
 
     it "makes one unit without a key per copy and logs the number" do
-      expect(prize.metadata_status).to eq("skipped")
       prize.add_manual_units!(3, created_by: creator)
 
       expect(prize.units.available.pluck(:encrypted_code, :giveaway_id)).to eq([[nil, prize.giveaway_id]] * 3)

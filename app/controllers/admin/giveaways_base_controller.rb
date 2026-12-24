@@ -64,7 +64,7 @@ module Admin
 
     # Names of the attributes a save changed, without the ones that follow from others.
     def changed_names(record)
-      record.saved_changes.keys - %w[updated_at description_html]
+      record.saved_changes.keys - %w[updated_at description_html metadata_status game_id]
     end
   end
 end

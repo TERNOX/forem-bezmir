@@ -15,8 +15,9 @@
 <%= giveaway_field(f, :note, "Short note", "Shown on the prize card, for example “DLC” or “only for Ukraine”.") do %>
   <%= f.text_field :note, class: "crayons-textfield", maxlength: 140 %>
 <% end %>
-<%= giveaway_field(f, :image, "Picture") do %>
-  <% if item.image.present? %><img src="<%= item.image.url %>" alt="" class="radius-default giveaway-form__banner"><% end %>
+<% hint = manual ? nil : "The site looks for one itself. A picture you add here is never replaced." %>
+<%= giveaway_field(f, :image, "Picture", hint) do %>
+  <% if item.image_url %><img src="<%= item.image_url %>" alt="" class="radius-default giveaway-form__banner"><% end %>
   <%= f.file_field :image, accept: "image/*" %>
 <% end %>
-<%= giveaway_checkbox(f, :remove_image, "Remove the picture") if item.image.present? %>
+<%= giveaway_checkbox(f, :remove_image, "Remove the picture") if item.persisted? && item.image_url %>
