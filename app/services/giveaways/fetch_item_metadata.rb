@@ -23,8 +23,12 @@ module Giveaways
     def call
       return unless item.looking_for_metadata?
 
-      app = steam.app(item.steam_app_id) if item.steam_app_id
+      asked_id = item.steam_app_id
+      app = steam.app(asked_id) if asked_id
       save_title(app.title) if app && item.placeholder_title?
+      # save_title reloads the prize: Steam's answer may be about its old number.
+      return if item.steam_app_id != asked_id
+
       asked = subject
       found = app ? from_steam(app) : by_title
       item.with_lock { save(found) if item.looking_for_metadata? && subject == asked }

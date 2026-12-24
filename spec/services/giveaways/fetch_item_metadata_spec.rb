@@ -58,6 +58,17 @@ RSpec.describe Giveaways::FetchItemMetadata do
       expect(fetch(linked)).to have_attributes(steam_app_id: 70, metadata_status: "pending", image: be_blank)
     end
 
+    it "drops Steam's answer when the number was corrected while Steam was asked" do
+      stub_app(504_230, "Celeste")
+      other = GiveawayItem.find(linked.id)
+      steam = Steam::Store.new
+      allow(steam).to receive(:app).and_wrap_original do |original, id|
+        original.call(id).tap { other.reload.update!(steam_app_id: 70, title: "Steam app 70") }
+      end
+      described_class.call(linked, steam: steam)
+      expect(linked.reload).to have_attributes(title: "Steam app 70", metadata_status: "pending", image: be_blank)
+    end
+
     it "fails visibly when no store shows the game" do
       expect(fetch(linked)).to have_attributes(title: "Steam app 504230", metadata_status: "failed")
     end
