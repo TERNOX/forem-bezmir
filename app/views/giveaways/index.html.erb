@@ -23,7 +23,7 @@
     </div>
   </header>
 
-  <% if @list.open.empty? && @list.upcoming.empty? %>
+  <% if [@list.open, @list.drawing, @list.upcoming].all?(&:empty?) %>
     <div class="giveaway-stage giveaway-stage--over">
       <div class="giveaway-stage__cards" aria-hidden="true"><span></span><span></span><span></span></div>
       <h2 class="giveaway-stage__title"><%= t("views.giveaways.list.empty_title") %></h2>
@@ -31,7 +31,7 @@
     </div>
   <% end %>
 
-  <% { open: @list.open, upcoming: @list.upcoming, finished: @list.finished }.each do |section, cards| %>
+  <% { open: @list.open, drawing: @list.drawing, upcoming: @list.upcoming, finished: @list.finished }.each do |section, cards| %>
     <% next if cards.empty? %>
     <section class="giveaway-section" aria-labelledby="giveaways-<%= section %>">
       <h2 id="giveaways-<%= section %>"><%= t("views.giveaways.list.#{section}") %></h2>

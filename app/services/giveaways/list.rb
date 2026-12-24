@@ -1,6 +1,7 @@
 module Giveaways
-  # The public list: what is open now, what opens soon and what ended last. The
-  # stock and the pictures are loaded for all cards at once.
+  # The public list: what is open now, raffles whose winners are about to be drawn,
+  # what opens soon and what ended last. The stock and the pictures are loaded for all
+  # cards at once.
   class List
     FINISHED_LIMIT = 12
     PICTURES = 4
@@ -21,6 +22,11 @@ module Giveaways
       end)
     end
 
+    # Normally for a few minutes, so all of them.
+    def drawing
+      @drawing ||= cards(awaiting_draw.sort_by(&:closes_at))
+    end
+
     def upcoming
       @upcoming ||= cards(by_phase[:upcoming].to_a.sort_by(&:opens_at))
     end
@@ -31,7 +37,7 @@ module Giveaways
     end
 
     def empty?
-      [open, upcoming, finished].all?(&:empty?)
+      [open, drawing, upcoming, finished].all?(&:empty?)
     end
 
     private
@@ -43,8 +49,12 @@ module Giveaways
     end
 
     def ended
-      @ended ||= giveaways.cancelled.or(giveaways.where(closes_at: ..now))
+      @ended ||= giveaways.cancelled.or(giveaways.where(closes_at: ..now)).where.not(id: awaiting_draw.map(&:id))
         .order(Arel.sql("COALESCE(cancelled_at, closes_at) DESC")).limit(FINISHED_LIMIT).to_a
+    end
+
+    def awaiting_draw
+      @awaiting_draw ||= giveaways.awaiting_draw.to_a
     end
 
     def by_phase
@@ -71,7 +81,11 @@ module Giveaways
     end
 
     def stock
-      @stock ||= Stock.by_giveaway((running + ended).map(&:id))
+      @stock ||= Stock.by_giveaway(shown.map(&:id))
+    end
+
+    def shown
+      running + awaiting_draw + ended
     end
 
     def cards(giveaways)
@@ -84,7 +98,7 @@ module Giveaways
     # Pictures give away what is inside, so only where the games are listed anyway.
     def pictures
       @pictures ||= begin
-        listed = (running + ended).select { |one| one.pool_visibility == "titles" && !one.banner_image? }
+        listed = shown.select { |one| one.prizes_listed? && !one.banner_image? }
         given_or_free = GiveawayUnit.where(giveaway_id: listed.map(&:id), status: %w[available assigned])
         GiveawayItem.active.where(id: given_or_free.select(:giveaway_item_id)).includes(:game).order(:position, :id)
           .group_by(&:giveaway_id).transform_values { |items| items.filter_map(&:image_url).uniq.first(PICTURES) }

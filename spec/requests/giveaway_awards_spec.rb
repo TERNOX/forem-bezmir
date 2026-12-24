@@ -33,14 +33,10 @@ RSpec.describe "GiveawayAwards" do
       expect(pages.uniq.size).to eq(1)
     end
 
-    it "links to the giveaway only when it has a page" do
+    it "links to the giveaway" do
       sign_in member
       get my_giveaway_awards_path(format: :json)
       expect(json["awards"].sole["giveawayUrl"]).to eq(giveaway_path(giveaway.slug))
-
-      giveaway.update_columns(kind: "raffle")
-      get my_giveaway_awards_path(format: :json)
-      expect(json["awards"].sole).to include("giveawayTitle" => "Winter giveaway", "giveawayUrl" => nil)
     end
 
     it "lists all prizes of this member, newest first, and no key" do

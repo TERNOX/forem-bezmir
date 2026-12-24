@@ -10,11 +10,13 @@ module Admin
       participations = @giveaway.participations.joins(:user).includes(:user, :blocked_by)
       @blocked_count = participations.where.not(blocked_at: nil).count
       participations = participations.where.not(blocked_at: nil) if params[:blocked]
+      participations = raffle_entries(participations) if @giveaway.raffle?
       if params[:q].present?
         name = "%#{User.sanitize_sql_like(params[:q].strip.delete_prefix('@'))}%"
         participations = participations.where("users.username ILIKE ?", name)
       end
       @participations = participations.order(created_at: :desc, id: :desc).page(params[:page]).per(PER_PAGE)
+      load_accounts
       @prizes = @giveaway.awards.current.where(user_id: @participations.map(&:user_id)).group(:user_id).count
     end
 
@@ -29,6 +31,23 @@ module Admin
     end
 
     private
+
+    # In a raffle: who takes part, and who looks like whose second account.
+    def raffle_entries(participations)
+      @pairs = Giveaways::Raffle::Marks.pairs(@giveaway)
+      @entrants_count = @giveaway.participations.entrants.count
+      return participations.where(user_id: @pairs.keys) if params[:marked]
+
+      participations
+    end
+
+    # The names behind the marks of the members on this page.
+    def load_accounts
+      return unless @pairs
+
+      shown = @pairs.values_at(*@participations.map(&:user_id)).compact
+      @accounts = User.where(id: shown.flat_map(&:keys)).index_by(&:id)
+    end
 
     def set_member
       username = params[:username].to_s.strip.delete_prefix("@").downcase

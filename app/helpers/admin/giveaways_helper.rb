@@ -26,6 +26,8 @@ module Admin
       "award_held" => "Prize held for a check", "review_requested" => "Email: please check held prizes",
       "award_approved" => "Approved after a check", "award_rejected" => "Rejected after a check",
       "claim_blocked" => "Refused: looks like a second account",
+      "raffle_entered" => "Entered the raffle", "raffle_left" => "Left the raffle", "raffle_drawn" => "Winners drawn",
+      "raffle_summary_sent" => "Email: how the raffle ended",
       "member_banned" => "Banned from all giveaways", "member_unbanned" => "Ban lifted",
       "user_removed" => "Account deleted", "user_merged" => "Accounts joined"
     }.freeze
@@ -58,6 +60,11 @@ module Admin
                             "mailbox, and one of them already has a prize. Hold is the safest: a couple with " \
                             "one computer waits a little instead of being refused. Refused tries are in the " \
                             "log. The first account never notices anything.".freeze
+    # The draw refuses nobody openly: it takes the next entrant.
+    RAFFLE_DUPLICATE_POLICY_HINT = "It looks like one person when two accounts used the same browser or have the " \
+                                   "same mailbox. Anybody may enter; this is about winning when the other account " \
+                                   "has already won. Hold is the safest: you look at both accounts and decide. " \
+                                   "With refuse, the draw takes the next entrant instead.".freeze
     CREATOR_ROLES = {
       "super_moderator" => "Super moderators", "tag_moderator" => "Tag moderators", "trusted" => "Trusted members"
     }.freeze
@@ -134,6 +141,40 @@ module Admin
       marks + MARKS.slice(*award.signals.keys).values
     end
 
+    # Whom an entrant of a raffle looks like, see Giveaways::Raffle::Marks. Accounts
+    # deleted since are left out.
+    #
+    # @param others [Hash{Integer => Array<String>}, nil]
+    # @return [Array<String>] "same device as @olenka"
+    def giveaway_entry_marks(others, accounts)
+      others.to_h.filter_map do |user_id, kinds|
+        same = (Giveaways::Signals::KINDS & kinds).map { |kind| SAME[kind].first }.to_sentence
+        "#{same} as @#{accounts[user_id].username}" if accounts[user_id]
+      end
+    end
+
+    # Under the state of a raffle: what happened, or will, with the draw.
+    #
+    # @param left [Integer] prizes that can be won
+    # @param can_win [Integer] entrants without a prize
+    def giveaway_draw_news(giveaway, left:, can_win:)
+      case giveaway.phase
+      when :upcoming, :open
+        news = "The site draws the winners on #{giveaway_time(giveaway.closes_at)} (Kyiv time)."
+        news += " There is nothing to win now: add prizes before that." if left.zero?
+        news
+      when :drawing
+        if ::Settings::Giveaways.enabled
+          "Entries are closed. The site draws the winners within a few minutes."
+        else
+          "Entries are closed. The site draws the winners when giveaways are switched on again."
+        end
+      when :drawn
+        news = "The winners were drawn on #{giveaway_time(giveaway.drawn_at)}."
+        left.positive? ? "#{news} #{giveaway_left_prizes_news(left, can_win)}" : news
+      end
+    end
+
     # For the filter of the log.
     def giveaway_event_choices
       GiveawayEvent::ACTIONS.map { |action| [EVENT_LABELS.fetch(action) { action.humanize }, action] }.sort
@@ -165,6 +206,14 @@ module Admin
     end
 
     private
+
+    def giveaway_left_prizes_news(left, can_win)
+      later = "To let more members in, set a later draw time in the settings."
+      return "#{pluralize(left, 'prize')} left, but every entrant has had one. #{later}" if can_win.zero?
+
+      "#{pluralize(left, 'prize')} left. You can draw again among the #{pluralize(can_win, 'entrant')} " \
+        "who had no prize here. #{later}"
+    end
 
     def giveaway_revoked_news(award)
       news = "Taken back on #{giveaway_time(award.revoked_at)}"

@@ -4,16 +4,19 @@ class GiveawayParticipationsController < ApplicationController
   include GiveawayRequests
 
   POOL_ACTIONS = %i[offer reroll claim].freeze
+  RAFFLE_ACTIONS = %i[enter leave].freeze
+  MEMBER_ACTIONS = (POOL_ACTIONS + RAFFLE_ACTIONS).freeze
   STATUSES = { sign_in: :unauthorized, not_eligible: :forbidden, sold_out: :conflict }.freeze
 
   before_action :set_giveaway
-  limit_requests to: 30, only: POOL_ACTIONS
-  before_action :require_member, only: POOL_ACTIONS
+  limit_requests to: 30, only: MEMBER_ACTIONS
+  before_action :require_member, only: MEMBER_ACTIONS
   before_action -> { not_found unless @giveaway.pool? }, only: POOL_ACTIONS
+  before_action -> { not_found unless @giveaway.raffle? }, only: RAFFLE_ACTIONS
   # For Giveaways::Signals. The page asks for the state first, so the browser has its
   # number before the member does anything.
   before_action -> { Giveaways::Fingerprint.mark_device(request) if current_user }, only: :show
-  before_action :record_sighting, only: POOL_ACTIONS
+  before_action :record_sighting, only: MEMBER_ACTIONS
 
   # GET /giveaways/:slug/state
   def show
@@ -35,6 +38,17 @@ class GiveawayParticipationsController < ApplicationController
   def claim
     respond_with_result Giveaways::Pool::Claim.call(giveaway: @giveaway, user: current_user,
                                                     item_id: integer_param(:item_id), fingerprint: @fingerprint)
+  end
+
+  # POST /giveaways/:slug/entry
+  def enter
+    respond_with_result Giveaways::Raffle::Enter.call(giveaway: @giveaway, user: current_user,
+                                                      fingerprint: @fingerprint)
+  end
+
+  # DELETE /giveaways/:slug/entry
+  def leave
+    respond_with_result Giveaways::Raffle::Leave.call(giveaway: @giveaway, user: current_user)
   end
 
   private

@@ -22,6 +22,7 @@
   ul.giveaway-cards,
   ul.giveaway-awards,
   ul.giveaway-games,
+  ul.giveaway-prizes-list,
   ul.giveaway-winners,
   ul.giveaway-rules__notes {
     margin-top: var(--su-4);
@@ -341,6 +342,36 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     }
   }
 
+  // The same in a raffle: one ticket, with a stub to tear off.
+  &__ticket {
+    display: grid;
+    place-items: center;
+    width: 70vw;
+    max-width: 260px;
+    margin: var(--su-3) 0 var(--su-4);
+    aspect-ratio: 2 / 1;
+    border-radius: var(--giveaway-radius);
+    background:
+      radial-gradient(circle at 74% 0, var(--body-bg) 0 9px, transparent 10px),
+      radial-gradient(
+        circle at 74% 100%,
+        var(--body-bg) 0 9px,
+        transparent 10px
+      ),
+      linear-gradient(rgba(255, 255, 255, 0.6) 50%, transparent 50%) 74% 0 / 2px
+        12px repeat-y,
+      linear-gradient(150deg, hsl(248, 52%, 46%), hsl(282, 48%, 30%));
+    transform: rotate(-3deg);
+
+    span {
+      padding-inline-end: 26%;
+      font-size: 64px;
+      font-weight: var(--fw-heavy);
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.9);
+    }
+  }
+
   &__title {
     max-width: 34ch;
     font-size: var(--fs-xl);
@@ -360,7 +391,8 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     margin-top: var(--su-2);
   }
 
-  &--over &__cards span {
+  &--over &__cards span,
+  &--over &__ticket {
     filter: grayscale(1);
     opacity: 0.45;
   }
@@ -480,7 +512,8 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     }
   }
 
-  .giveaway-stage--busy .giveaway-stage__cards {
+  .giveaway-stage--busy .giveaway-stage__cards,
+  .giveaway-stage--busy .giveaway-stage__ticket {
     animation: giveaway-breathe 1.2s ease-in-out infinite alternate;
   }
 
@@ -675,6 +708,11 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     grid-template-columns: 3fr 2fr;
   }
 
+  // Without the table of a pool next to the steps.
+  &--single {
+    grid-template-columns: 1fr;
+  }
+
   &__steps {
     display: grid;
     align-content: start;
@@ -770,6 +808,46 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &__gone .giveaway-picture {
     filter: grayscale(1);
     opacity: 0.5;
+  }
+}
+
+// What a raffle is about: above the button, on cards like those of a pool.
+.giveaway-section--prizes {
+  margin-top: var(--su-6);
+}
+
+.giveaway-prizes-list {
+  display: grid;
+  gap: var(--su-4);
+
+  @media (min-width: $breakpoint-s) {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  // One prize: the picture next to the text. Several on a phone too, or the button
+  // to take part would be far below them.
+  &:not(.giveaway-prizes-list--one) .giveaway-card {
+    @media (max-width: ($breakpoint-s - 1px)) {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      align-items: center;
+
+      .giveaway-card__body {
+        padding-block: var(--su-2);
+      }
+    }
+  }
+
+  &--one {
+    @media (min-width: $breakpoint-s) {
+      grid-template-columns: 1fr;
+
+      .giveaway-card {
+        display: grid;
+        grid-template-columns: minmax(200px, 300px) 1fr;
+        align-items: center;
+      }
+    }
   }
 }
 

@@ -70,6 +70,34 @@ RSpec.describe Giveaways::Eligibility do
     expect(reason(participation: participation)).to be_nil
   end
 
+  it "selects members by the same rules, with the same number of queries for any number" do
+    enter = ->(user) { create(:giveaway_participation, giveaway: giveaway, user: user, entered_at: Time.current) }
+    enter.call(member)
+    %i[suspended admin].each do |role|
+      enter.call(create(:user, reputation_score: 10).tap { |user| user.add_role(role) })
+    end
+    enter.call(create(:user, reputation_score: 1))
+    enter.call(create(:user, reputation_score: 10).tap { |user| GiveawayBan.create!(user: user) })
+    enter.call(create(:user, reputation_score: 10)).update!(blocked_at: Time.current)
+    User.where.not(id: member.id).update_all(created_at: 1.year.ago)
+
+    all = giveaway.participations
+    one_by_one = all.includes(:user).filter_map { |one| one.user if reason(one.user, participation: one).nil? }
+    expect(described_class.select_members(giveaway, all)).to eq(one_by_one).and eq([member])
+
+    queries = lambda do
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        described_class.select_members(giveaway, all.reload)
+      end
+      count
+    end
+    few = queries.call
+    5.times { enter.call(create(:user, reputation_score: 10, created_at: 1.year.ago)) }
+    expect(queries.call).to eq(few)
+  end
+
   it "puts a ban from all giveaways before a block in this one" do
     participation = create(:giveaway_participation, giveaway: giveaway, user: member, blocked_at: Time.current)
     ban = GiveawayBan.create!(user: member)

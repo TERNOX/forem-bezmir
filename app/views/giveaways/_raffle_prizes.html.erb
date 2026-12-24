@@ -1,0 +1,23 @@
+<%# What can be won in a raffle. The same before and after the draw. locals: items %>
+<section class="giveaway-section giveaway-section--prizes" aria-labelledby="giveaway-prizes">
+  <h2 id="giveaway-prizes"><%= t("views.giveaways.show.raffle_prizes_title", count: items.size) %></h2>
+  <ul class="giveaway-prizes-list <%= "giveaway-prizes-list--one" if items.one? %>">
+    <% items.each do |item| %>
+      <li class="giveaway-card">
+        <%= render "giveaways/picture", item: item %>
+        <div class="giveaway-card__body">
+          <h3 class="giveaway-card__title"><%= item.title %></h3>
+          <% giveaway_prize_details(item, @stock[item.id]).each do |detail| %>
+            <p class="giveaway-card__note"><%= detail %></p>
+          <% end %>
+          <% if item.store_link %>
+            <a class="giveaway-card__store" href="<%= item.store_link %>" target="_blank" rel="noopener noreferrer">
+              <%= t("views.giveaways.app.store_link") %> <span aria-hidden="true">↗</span>
+              <span class="screen-reader-only">: <%= item.title %> (<%= t("views.giveaways.app.new_tab") %>)</span>
+            </a>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+</section>

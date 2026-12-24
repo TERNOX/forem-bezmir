@@ -1,6 +1,7 @@
 import { h, render } from 'preact';
 import { GiveawayApp } from '../giveaways/GiveawayApp';
 import { MyGames } from '../giveaways/MyGames';
+import { RaffleApp } from '../giveaways/RaffleApp';
 
 // Fork-only: the app on /giveaways/:slug and /giveaways/mine.
 //
@@ -8,7 +9,11 @@ import { MyGames } from '../giveaways/MyGames';
 // later, on "back" or on the next click. So the app is taken down with the page
 // (its timers stop and a shown key is forgotten) and starts anew, with a fresh
 // state, when the page returns.
-const APPS = { 'giveaway-app': GiveawayApp, 'my-giveaway-games': MyGames };
+const APPS = {
+  'giveaway-app': ({ giveaway }) =>
+    giveaway.kind === 'raffle' ? RaffleApp : GiveawayApp,
+  'my-giveaway-games': () => MyGames,
+};
 
 let mountedRoot = null;
 
@@ -23,9 +28,10 @@ function syncWithPage() {
   mountedRoot = root;
   if (!root) return;
 
-  const App = APPS[root.id];
+  const payload = JSON.parse(root.dataset.giveaway);
+  const App = APPS[root.id](payload);
   root.innerHTML = '';
-  render(<App payload={JSON.parse(root.dataset.giveaway)} />, root);
+  render(<App payload={payload} />, root);
 }
 
 // InstantClick runs the page's scripts again on every visit; the first copy

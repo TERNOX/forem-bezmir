@@ -14,13 +14,6 @@ module Giveaways
         refresh_offer
         Result.new
       end
-
-      # Two first requests at once: the second one waits here and finds the row.
-      def start
-        GiveawayParticipation.insert({ giveaway_id: giveaway.id, user_id: user.id },
-                                     unique_by: %i[giveaway_id user_id])
-        lock_participation
-      end
     end
   end
 end

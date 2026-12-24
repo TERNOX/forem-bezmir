@@ -5,17 +5,17 @@
     <a href="<%= app_url(giveaway_path(giveaway.slug)) %>" class="ltag__giveaway__link">
       <%= render "giveaways/cover", giveaway: giveaway, pictures: [] %>
       <span class="ltag__giveaway__body">
-        <span class="ltag__giveaway__eyebrow"><%= t("views.giveaways.show.eyebrow") %></span>
+        <span class="ltag__giveaway__eyebrow"><%= t("views.giveaways.show.eyebrow_#{giveaway.kind}") %></span>
         <span class="ltag__giveaway__title"><%= giveaway.title %></span>
-        <span class="ltag__giveaway__text"><%= t("liquid_tags.giveaway_tag.text") %></span>
-        <span class="crayons-btn ltag__giveaway__cta"><%= t("liquid_tags.giveaway_tag.open") %></span>
+        <span class="ltag__giveaway__text"><%= t("liquid_tags.giveaway_tag.text_#{giveaway.kind}") %></span>
+        <span class="crayons-btn ltag__giveaway__cta"><%= t("liquid_tags.giveaway_tag.open_#{giveaway.kind}") %></span>
       </span>
     </a>
   </div>
 <% else %>
   <div class="ltag__giveaway ltag__giveaway--gone crayons-card">
     <span class="ltag__giveaway__body">
-      <span class="ltag__giveaway__eyebrow"><%= t("views.giveaways.show.eyebrow") %></span>
+      <span class="ltag__giveaway__eyebrow"><%= t("views.giveaways.show.eyebrow_pool") %></span>
       <span class="ltag__giveaway__title"><%= t("liquid_tags.giveaway_tag.gone") %></span>
     </span>
   </div>

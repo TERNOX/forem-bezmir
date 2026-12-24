@@ -43,12 +43,18 @@
             <% if @to_send[giveaway.id] %>
               <%= link_to "To send: #{@to_send[giveaway.id]}", admin_giveaway_awards_path(giveaway_id: giveaway.id, state: "pending"), class: "c-indicator c-indicator--danger" %>
             <% end %>
+            <% if giveaway.raffle? && giveaway.published? && giveaway.winners_drawn? && stock.available.positive? %>
+              <span class="c-indicator c-indicator--warning"><%= pluralize(stock.available, "prize") %> not drawn</span>
+            <% end %>
             <% if policy(Giveaway).administer? %>
               <span class="fs-s color-base-60">by <%= giveaway.created_by ? "@#{giveaway.created_by.username}" : "a deleted account" %></span>
             <% end %>
           </p>
         </div>
         <dl class="giveaway-list__facts fs-s">
+          <% if giveaway.raffle? %>
+            <div><dt>Entrants</dt><dd><%= @entrants[giveaway.id].to_i %></dd></div>
+          <% end %>
           <div><dt>Left</dt><dd><%= stock.available + stock.paused %> of <%= stock.total - stock.void %></dd></div>
           <div><dt><%= giveaway.raffle? ? "Draw" : "Closes" %></dt><dd><%= giveaway_time(giveaway.closes_at) %></dd></div>
         </dl>

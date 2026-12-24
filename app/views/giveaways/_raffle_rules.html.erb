@@ -1,0 +1,18 @@
+<%# How a raffle works. locals: steps (only for pools) %>
+<div class="giveaway-rules giveaway-rules--single">
+  <ol class="giveaway-rules__steps">
+    <li>
+      <strong><%= t("views.giveaways.show.step_enter") %></strong>
+      <%= t("views.giveaways.show.step_enter_text") %>
+    </li>
+    <li>
+      <strong><%= t("views.giveaways.show.step_draw") %></strong>
+      <%= t("views.giveaways.show.step_draw_text") %>
+    </li>
+    <li>
+      <strong><%= t("views.giveaways.show.step_win") %></strong>
+      <%= t("views.giveaways.show.step_win_text") %>
+      <%= t("views.giveaways.show.key_in_email") if @payload[:keyInEmail] %>
+    </li>
+  </ol>
+</div>

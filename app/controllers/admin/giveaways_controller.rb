@@ -13,7 +13,7 @@ module Admin
       credit_award_cost credit_awards_max pool_visibility
     ].freeze
 
-    before_action :set_giveaway, only: %i[show edit update destroy publish cancel]
+    before_action :set_giveaway, only: %i[show edit update destroy publish cancel draw]
 
     def index
       @giveaways = policy_scope(Giveaway).includes(:created_by).order(created_at: :desc)
@@ -22,6 +22,8 @@ module Admin
       waiting = GiveawayAward.undelivered.where(giveaway_id: policy_scope(Giveaway).select(:id))
       @to_send = waiting.pending.group(:giveaway_id).count
       @to_check = waiting.held.group(:giveaway_id).count
+      raffle_ids = @giveaways.filter_map { |giveaway| giveaway.id if giveaway.raffle? }
+      @entrants = GiveawayParticipation.entrants.where(giveaway_id: raffle_ids).group(:giveaway_id).count
     end
 
     def show
@@ -31,6 +33,10 @@ module Admin
       @same_games = @giveaway.pool? ? Giveaways::SameGames.pairs(@items) : []
       @events = @giveaway.events.order(created_at: :desc, id: :desc).limit(5)
       @awards_count = @giveaway.awards.group(:status).count
+      return unless @giveaway.raffle?
+
+      @entrants_count = @giveaway.participations.entrants.count
+      @can_win_count = @giveaway.entrants_without_prize.count
     end
 
     # First the kind, then its short form.
@@ -92,6 +98,13 @@ module Admin
       respond_result(error, admin_giveaway_path(@giveaway), "Cancelled. Members can no longer take part.")
     end
 
+    # Prizes that are left after the draw, or the draw itself when the site is late.
+    def draw
+      result = Giveaways::Raffle::Draw.call(giveaway: @giveaway, actor: current_user,
+                                            expected_prizes: Integer(params[:prizes], exception: false))
+      respond_result(result.error, admin_giveaway_path(@giveaway), draw_notice(result))
+    end
+
     private
 
     def set_giveaway
@@ -102,6 +115,23 @@ module Admin
       allowed = COMMON_ATTRIBUTES
       allowed += POOL_ATTRIBUTES + [{ tiers: Giveaways::Tiers::FIELDS }] if kind == "pool"
       params.require(:giveaway).permit(*allowed)
+    end
+
+    def draw_notice(result)
+      winners = result.awards
+      if winners.empty?
+        return "Nobody won: there was no prize to give." if result.left.zero?
+
+        return "Nobody won: there is no entrant left who may take part."
+      end
+
+      held = winners.count(&:held?)
+      left = result.left
+      notice = "#{helpers.pluralize(winners.size, 'winner')}: #{winners.map(&:recipient_label).first(10).join(', ')}"
+      notice += " and #{winners.size - 10} more" if winners.size > 10
+      notice += ". #{helpers.pluralize(held, 'prize')} to check first" if held.positive?
+      notice += ". #{helpers.pluralize(left, 'prize')} left, because nobody else can win" if left.positive?
+      "#{notice}."
     end
 
     def save_errors

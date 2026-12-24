@@ -2,7 +2,7 @@
 #
 # - pool: many games; a member gets a few random ones to choose from, may reroll
 #   a limited number of times and takes one (or more, with bonus tiers);
-# - raffle: members enter, winners are drawn at closes_at.
+# - raffle: members enter, winners are drawn at closes_at (Giveaways::Raffle::Draw).
 #
 # Prizes are GiveawayItem, every single key or gift is a GiveawayUnit.
 # Who may manage a giveaway is decided in Giveaways::Access.
@@ -11,7 +11,7 @@ class Giveaway < ApplicationRecord
 
   KINDS = %w[pool raffle].freeze
   # Kinds that have a page for members. The list and the embed go by it too.
-  KINDS_WITH_PAGE = %w[pool].freeze
+  KINDS_WITH_PAGE = %w[pool raffle].freeze
   STATUSES = %w[draft published cancelled].freeze
   DUPLICATE_POLICIES = Settings::Giveaways::DUPLICATE_POLICIES
   REROLL_RESETS = %w[never daily].freeze
@@ -60,13 +60,24 @@ class Giveaway < ApplicationRecord
   # Checked only when one of their own fields changes, so that later saves of a
   # running giveaway (the draw, for one) can't fail on them.
   validate :ready_to_publish, if: -> { published? && will_save_change_to_status? }
-  validate :raffle_keeps_draw_time, if: -> { raffle? && published? && will_save_change_to_closes_at? }
+  validate :draw_time_can_change,
+           if: -> { raffle? && published? && !will_save_change_to_status? && will_save_change_to_closes_at? }
   validate :prizes_have_notification_address,
            if: -> { published? && (will_save_change_to_status? || will_save_change_to_notify_email?) }
 
   scope :with_page, -> { where(kind: KINDS_WITH_PAGE) }
   # Members have seen it, or could have. A cancelled one keeps its page.
   scope :ever_published, -> { where.not(published_at: nil) }
+  # Entries are closed, and the winners are not drawn yet. The same as #winners_drawn?.
+  scope :awaiting_draw, lambda {
+    raffle.published.where(closes_at: ..Time.current).where("drawn_at IS NULL OR drawn_at < closes_at")
+  }
+  # Raffles that were drawn without an email about it (Giveaways::RaffleSummaryWorker).
+  scope :waiting_for_summary, lambda {
+    told = GiveawayEvent.where(action: "raffle_summary_sent")
+      .where("giveaway_events.giveaway_id = giveaways.id AND giveaway_events.created_at >= giveaways.drawn_at")
+    raffle.published.where.not(drawn_at: nil).where.not(told.arel.exists)
+  }
 
   # An unsaved giveaway with the site-wide defaults filled in.
   def self.with_defaults(attributes = {})
@@ -98,8 +109,28 @@ class Giveaway < ApplicationRecord
     return :upcoming if opens_at.present? && opens_at > now
     return raffle_closed_phase if closes_at.present? && closes_at <= now
 
+    return :open unless pool?
+
     in_stock = in_stock? if in_stock.nil?
-    pool? && !in_stock ? :exhausted : :open
+    in_stock ? :open : :exhausted
+  end
+
+  # Has the raffle been drawn for the closing time it has now? Compared rather than
+  # only stored: moving the time to a later date opens the raffle again, and then the
+  # site draws once more, for what is left.
+  def winners_drawn?
+    drawn_at.present? && closes_at.present? && drawn_at >= closes_at
+  end
+
+  # Whom a draw chooses from. Nobody wins twice in one raffle, also not after their
+  # prize was taken back.
+  def entrants_without_prize
+    participations.entrants.where.not(user_id: awards.where.not(user_id: nil).select(:user_id))
+  end
+
+  # May everybody see the list of prizes? What a raffle is about is no secret.
+  def prizes_listed?
+    raffle? || pool_visibility == "titles"
   end
 
   def page?
@@ -147,7 +178,7 @@ class Giveaway < ApplicationRecord
   def raffle_closed_phase
     return :closed unless raffle?
 
-    drawn_at ? :drawn : :drawing
+    winners_drawn? ? :drawn : :drawing
   end
 
   # A slug typed by hand is kept as it is; one made from the title gets a
@@ -193,17 +224,34 @@ class Giveaway < ApplicationRecord
 
   def ready_to_publish
     errors.add(:base, I18n.t("models.giveaway.no_prizes")) unless in_stock?
-    if raffle? && closes_at.blank?
-      errors.add(:closes_at, I18n.t("models.giveaway.draw_time_required"))
+    if raffle?
+      draw_time_ahead
     elsif closes_at.present? && closes_at <= Time.current
       errors.add(:closes_at, I18n.t("models.giveaway.closes_in_past"))
     end
   end
 
-  def raffle_keeps_draw_time
-    return if closes_at.present? || errors.include?(:closes_at)
+  # Whole sentences, because the form doesn't call it "Closes at".
+  def draw_time_ahead
+    if closes_at.blank?
+      errors.add(:base, I18n.t("models.giveaway.draw_time_required"))
+    elsif closes_at <= Time.current
+      errors.add(:base, I18n.t("models.giveaway.draw_time_in_past"))
+    end
+  end
 
-    errors.add(:closes_at, I18n.t("models.giveaway.draw_time_required"))
+  # A time in the past would draw the winners at once, most likely by mistake. After
+  # the draw a later time opens the raffle again, so there must be something to win.
+  # The draw may be running at this moment: wait for it and look at what it has left.
+  def draw_time_can_change
+    draw_time_ahead
+    return if errors.include?(:base)
+
+    drawn_at, closes_at = self.class.lock.where(id: id).pick(:drawn_at, :closes_at)
+    return if drawn_at.nil? || closes_at.nil? || drawn_at < closes_at
+    return if self.class.uncached { in_stock? }
+
+    errors.add(:base, I18n.t("models.giveaway.nothing_to_draw"))
   end
 
   def prizes_have_notification_address

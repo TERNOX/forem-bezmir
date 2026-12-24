@@ -6,6 +6,9 @@ class GiveawayParticipation < ApplicationRecord
   belongs_to :user
   belongs_to :blocked_by, class_name: "User", optional: true
 
+  # Whom the draw of a raffle chooses from. Whether they may still win is decided then.
+  scope :entrants, -> { where.not(entered_at: nil).where(blocked_at: nil) }
+
   def blocked?
     blocked_at.present?
   end
