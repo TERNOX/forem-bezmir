@@ -3,17 +3,25 @@ module Giveaways
   # nothing. The prize is one game with pasted keys, or copies sent by hand; it
   # may be left out and added later.
   class RaffleCreator
+    DOUBTFUL_SHOWN = 20
+
     # @return [Array<String>] what to fix; empty when everything was saved
     def self.call(...)
       new(...).call
     end
 
-    def initialize(giveaway:, prize:, keys:, copies:, actor:)
+    # The question that goes with the errors when some keys don't look like keys, see
+    # KeyImporter. nil when there is nothing to ask.
+    attr_reader :doubtful_token
+
+    # @param doubtful [String, nil] the token, when the answer was "these are keys too"
+    def initialize(giveaway:, prize:, keys:, copies:, actor:, doubtful: nil)
       @giveaway = giveaway
       @prize = prize.to_s.strip
       @keys = keys.to_s
       @copies = copies.to_s.strip
       @actor = actor
+      @doubtful = doubtful
     end
 
     def call
@@ -30,7 +38,7 @@ module Giveaways
 
     private
 
-    attr_reader :giveaway, :prize, :keys, :copies, :actor
+    attr_reader :giveaway, :prize, :keys, :copies, :actor, :doubtful
 
     def input_errors
       return [] if [prize, keys, copies].all?(&:blank?)
@@ -68,8 +76,19 @@ module Giveaways
     # Unlike the big paste there is no preview here, so nothing is skipped silently.
     def import_keys
       text = KeyImporter.text_for_single_game(prize, keys)
-      result = KeyImporter.new(giveaway: giveaway, text: text, actor: actor).import
-      result.error ? [result.error_message] : result.problems
+      result = KeyImporter.new(giveaway: giveaway, text: text, actor: actor, doubtful: doubtful).import
+      result.error ? [result.error_message] : result.problems + questions(result)
+    end
+
+    # As errors: the form stays open, and nothing is saved before the answer.
+    def questions(result)
+      cells = result.left_out
+      @doubtful_token = result.doubtful_token if cells.any?(&:possible)
+      lines = cells.first(DOUBTFUL_SHOWN).map do |cell|
+        "Line #{cell.line}: “#{cell.text}” #{cell.possible ? "doesn't look like a key" : "can't be a key"}."
+      end
+      lines << "And #{cells.size - DOUBTFUL_SHOWN} more." if cells.size > DOUBTFUL_SHOWN
+      lines
     end
 
     def add_copies

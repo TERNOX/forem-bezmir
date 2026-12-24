@@ -12,11 +12,13 @@
   </p>
 </header>
 
+<%= render "email_failed", award: @award, user: user if @not_emailed && user %>
+
 <% if @award.held? && user %>
   <%= render "check", award: @award, review: @review %>
 <% elsif @award.pending? && user %>
   <%= render "send_gift", award: @award, user: user %>
-<% elsif @award.delivered? %>
+<% elsif @award.delivered? && (@award.item.manual? || !@not_emailed) %>
   <%= render "handed_over", award: @award, user: user %>
 <% end %>
 

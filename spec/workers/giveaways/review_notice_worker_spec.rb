@@ -78,6 +78,23 @@ RSpec.describe Giveaways::ReviewNoticeWorker do
     expect(GiveawayEvent.count).to eq(0)
   end
 
+  it "tries for another day when one more prize is held after it gave up" do
+    exhausted = described_class.sidekiq_retries_exhausted_block
+    give_up = -> { exhausted.call({ "args" => [giveaway.id] }, StandardError.new) }
+    failures = giveaway.events.where(action: "review_request_failed")
+    hold
+    Timecop.travel(25.hours.from_now) do
+      give_up.call
+      expect(failures.count).to eq(1)
+      hold
+      give_up.call
+      expect(failures.count).to eq(1)
+      expect(Giveaways::EmailFailures.about_reviews([giveaway])).to be_empty
+    end
+    Timecop.travel(50.hours.from_now) { give_up.call }
+    expect(failures.count).to eq(2)
+  end
+
   it "has nothing to say about prizes that are decided or belong to nobody" do
     hold(user: nil, recipient_label: "@deleted")
     hold.update!(status: "delivered")

@@ -97,6 +97,33 @@ RSpec.describe Giveaways::DeliverAwardWorker do
     end
   end
 
+  describe "after the last try" do
+    let(:failures) { GiveawayEvent.where(action: "winner_email_failed") }
+
+    def give_up(*args)
+      described_class.sidekiq_retries_exhausted_block.call({ "args" => args }, StandardError.new)
+    end
+
+    it "says nothing during the first day, when the email went out after all, or the prize is gone" do
+      give_up(award.id)
+      award.update_columns(created_at: 2.days.ago)
+      award.update!(delivery_emailed_at: Time.current)
+      give_up(award.id)
+      award.update!(delivery_emailed_at: nil, status: "revoked")
+      give_up(award.id)
+      give_up(0)
+      expect(failures).to be_empty
+    end
+
+    it "logs an email somebody asked for at once: the tick doesn't repeat it" do
+      run
+      give_up(award.id, award.reload.delivery_emailed_at.iso8601(6))
+      expect(failures.sole).to have_attributes(giveaway_award_id: award.id, user_id: award.user_id)
+      give_up(award.id, 1.day.ago.iso8601(6))
+      expect(failures.count).to eq(1)
+    end
+  end
+
   it "waits while giveaways or the mail server are switched off" do
     allow(ForemInstance).to receive(:smtp_enabled?).and_return(false)
     run
@@ -138,6 +165,19 @@ RSpec.describe Giveaways::DeliverAwardWorker do
       end
       giveaway.delete
       [award.user, giveaway.created_by].each(&:destroy!)
+    end
+
+    it "is given up once by two workers" do
+      award.update_columns(created_at: 2.days.ago, delivered_at: 2.days.ago)
+      threads = Array.new(2) do
+        Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do
+            described_class.sidekiq_retries_exhausted_block.call({ "args" => [award.id] }, StandardError.new)
+          end
+        end
+      end
+      threads.each(&:join)
+      expect(GiveawayEvent.where(giveaway_id: award.giveaway_id, action: "winner_email_failed").count).to eq(1)
     end
 
     it "sends one email from five workers" do

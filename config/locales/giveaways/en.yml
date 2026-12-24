@@ -74,7 +74,7 @@ en:
         more:
           one: "And %{count} more prize."
           other: "And %{count} more prizes."
-        decide: "The page of a prize shows both accounts side by side. There you can give the prize or refuse it."
+        decide: "The page of a prize shows the accounts side by side. There you can give the prize or refuse it."
         pause: "If there are new ones, the next email about this giveaway comes in an hour at the earliest."
       raffle_summary:
         subject: "The raffle “%{giveaway}” has been drawn"

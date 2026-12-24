@@ -15,6 +15,19 @@ RSpec.describe Giveaways::Raffle::Draw do
     user
   end
 
+  # Accounts of one person: every next one shares a device only with the one before.
+  def chain(*users)
+    users.each_cons(2).with_index { |pair, number| share_device(*pair, name: "pc#{number}") }
+  end
+
+  def blocked
+    giveaway.events.where(action: "claim_blocked").order(:user_id)
+  end
+
+  def reject(award)
+    Giveaways::Awards::Reject.call(award: award, actor: admin)
+  end
+
   def close(keys: 1)
     create_list(:giveaway_unit, keys, item: item)
     giveaway.publish || raise(giveaway.errors.full_messages.to_sentence)
@@ -26,8 +39,8 @@ RSpec.describe Giveaways::Raffle::Draw do
   end
 
   # Remembers a device for each of them.
-  def share_device(*users)
-    users.each { |user| Giveaways::Sightings.record(user, Giveaways::Fingerprint.new(device: "pc")) }
+  def share_device(*users, name: "pc")
+    users.each { |user| Giveaways::Sightings.record(user, Giveaways::Fingerprint.new(device: name)) }
   end
 
   it "gives every prize to another entrant" do
@@ -134,12 +147,113 @@ RSpec.describe Giveaways::Raffle::Draw do
 
     before { share_device(*accounts) }
 
-    it "holds the second prize" do
+    it "holds the only prize: two accounts had two chances" do
+      close
+      award = draw.awards.sole
+      rival = accounts.detect { |user| user.id != award.user_id }
+      expect(award).to have_attributes(status: "held", hold_reason: "device")
+      expect(award.signals["matches"])
+        .to eq([{ "user_id" => rival.id, "award_id" => nil, "by" => ["device"], "entrant" => true }])
+      expect(drawn.sole.data).to include("winners" => 1, "held" => 1)
+      expect(Giveaways::DuplicateReview.new(award).others.sole)
+        .to have_attributes(user: rival, awards: [], rival: true, entry: be_present)
+    end
+
+    it "holds both prizes when both win" do
       close(keys: 2)
+      expect(draw.awards.map(&:status)).to eq(%w[held held])
+      expect(giveaway.events.where(action: "award_held").count).to eq(2)
+    end
+
+    it "holds a win for the mailbox too, but not for an account that is out of the raffle" do
+      accounts.each { |user| GiveawaySighting.where(user: user).delete_all }
+      accounts.first.update_columns(email: "olha.k@gmail.com")
+      accounts.last.update_columns(email: "olhak+2@gmail.com")
+      close
+      Giveaway.transaction do
+        expect(draw.awards.sole).to have_attributes(status: "held", hold_reason: "email")
+        raise ActiveRecord::Rollback
+      end
+      giveaway.participations.find_by(user: accounts.first).update!(entered_at: nil)
+      expect(draw.awards.sole).to have_attributes(status: "delivered", user: accounts.last)
+    end
+
+    it "doesn't hold a win because another entrant has the same address" do
+      giveaway.update!(hold_on_ip_match: true)
+      GiveawaySighting.delete_all
+      close(keys: 2)
+      accounts.each do |user|
+        Giveaways::Sightings.record(user, Giveaways::Fingerprint.new(address: "198.51.100.23"))
+      end
       expect(draw.awards.map(&:status)).to eq(%w[delivered held])
-      expect(giveaway.awards.held.sole.hold_reason).to eq("device")
-      expect(drawn.sole.data).to include("winners" => 2, "held" => 1)
-      expect(giveaway.events.where(action: "award_held").count).to eq(1)
+    end
+
+    it "gives the prize to the other account after the first one was rejected" do
+      close
+      first = draw.awards.sole
+      expect(reject(first)).to be_nil
+      again = draw(actor: admin, expected_prizes: 1).awards.sole
+      expect(again).to have_attributes(status: "delivered", user_id: (accounts.map(&:id) - [first.user_id]).sole)
+    end
+
+    it "doesn't hold the accounts for each other again once a moderator has approved one" do
+      close
+      expect(Giveaways::Awards::Approve.call(award: draw.awards.sole, actor: admin)).to be_nil
+      create(:giveaway_unit, item: item)
+      expect(draw(actor: admin).awards.sole).to be_delivered
+      expect(winners).to match_array(accounts.map(&:id))
+    end
+
+    it "gives one person one chance when the giveaway refuses: to the account that entered first" do
+      giveaway.update!(duplicate_policy: "block")
+      third = entrant
+      chain(accounts.last, third)
+      stranger = entrant
+      giveaway.participations.find_by(user: third).update!(entered_at: 1.day.ago)
+      close(keys: 4)
+      expect(draw).to have_attributes(left: 2, awards: have_attributes(size: 2))
+      expect(winners).to contain_exactly(third.id, stranger.id)
+      expect(blocked.pluck(:user_id)).to eq(accounts.map(&:id).sort)
+      expect(blocked.map(&:data)).to all(include("same" => "device", "as" => "@#{third.username}"))
+      expect(drawn.sole.data).to include("eligible" => 2, "second_accounts" => 2)
+      expect(giveaway.awards.pluck(:status).uniq).to eq(["delivered"])
+
+      # The next draw knows who has won, and doesn't log the same again.
+      expect(draw(actor: admin).awards).to be_empty
+      expect(blocked.count).to eq(2)
+    end
+
+    it "lets the next account of a person in when the first one may not take part" do
+      giveaway.update!(duplicate_policy: "block")
+      giveaway.participations.find_by(user: accounts.first).update!(entered_at: 1.day.ago)
+      accounts.first.add_role(:suspended)
+      close
+      expect(draw.awards.sole.user).to eq(accounts.last)
+      expect(blocked).to be_empty
+    end
+
+    it "remembers the account a prize was given to, also when it is deleted" do
+      giveaway.update!(duplicate_policy: "block")
+      close
+      name = draw.awards.sole.recipient_label
+      Users::Delete.call(User.find_by(username: name.delete_prefix("@")))
+      create(:giveaway_unit, item: item)
+      expect(draw(actor: admin).awards).to be_empty
+      expect(blocked.sole.data).to include("as" => name)
+    end
+
+    it "treats accounts a moderator has told apart as two people, unless a third one joins them" do
+      close
+      Giveaways::Awards::Approve.call(award: draw.awards.sole, actor: admin)
+      giveaway.update!(duplicate_policy: "block")
+      create(:giveaway_unit, item: item)
+      Giveaway.transaction do
+        expect(draw(actor: admin).awards.size).to eq(1)
+        raise ActiveRecord::Rollback
+      end
+      share_device(entrant)
+      expect(draw(actor: admin).awards).to be_empty
+      expect(blocked.count).to eq(2)
     end
 
     it "takes the next entrant instead when the giveaway refuses" do
@@ -275,6 +389,26 @@ RSpec.describe Giveaways::Raffle::Draw do
     end
     expect(draw.awards.size).to eq(1)
     expect(giveaway.awards.count).to eq(1)
+  end
+
+  it "asks as many questions for many second accounts as for a few" do
+    giveaway.update!(duplicate_policy: "block")
+    count = lambda do
+      queries = 0
+      ActiveSupport::Notifications.subscribed(->(*) { queries += 1 }, "sql.active_record") do
+        Giveaway.transaction do
+          draw
+          raise ActiveRecord::Rollback
+        end
+      end
+      queries
+    end
+    share_device(entrant, entrant, entrant)
+    close
+    count.call
+    few = count.call
+    share_device(*Array.new(12) { entrant })
+    expect(count.call).to eq(few)
   end
 
   it "asks as many questions for many entrants as for a few" do

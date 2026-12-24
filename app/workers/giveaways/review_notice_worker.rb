@@ -4,6 +4,7 @@ module Giveaways
   class ReviewNoticeWorker
     include Sidekiq::Job
     include EmailClaim
+    include EmailGivesUp
 
     sidekiq_options queue: :mailers, retry: 3, dead: false
 
@@ -16,6 +17,19 @@ module Giveaways
 
       sent = send_once(awards, :fulfilment_notified_at) { GiveawayMailer.review_needed(giveaway.id) }
       Log.call("review_requested", giveaway: giveaway, prizes: awards.size) if sent
+    end
+
+    def give_up(giveaway_id)
+      return unless (found = Giveaway.find_by(id: giveaway_id))
+
+      Giveaways.exclusively(found) do |giveaway|
+        # The newest one, as in EmailFailures: another held prize means another day of tries.
+        newest = GiveawayAward.awaiting_review_notice.where(giveaway_id: giveaway_id).maximum(:created_at)
+        next unless newest && too_long?([newest, giveaway.updated_at].max)
+        next if EmailFailures.about_reviews([giveaway]).any?
+
+        Log.call(EmailFailures::REVIEW, giveaway: giveaway)
+      end
     end
   end
 end

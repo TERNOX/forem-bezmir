@@ -7,7 +7,9 @@ module Giveaways
     # runs the raffle can draw again for prizes that are left, came later or were
     # taken back.
     #
-    # Every entrant who may take part has the same chance.
+    # Every entrant who may take part has the same chance. When the giveaway refuses
+    # second accounts, that is one chance for a person (People); when it holds them, a
+    # win waits for a check as soon as another entrant looks like the winner (Signals).
     class Draw
       # error: why nothing was drawn, for the admin page. left: prizes nobody got.
       # final: it was the draw for the closing time, not one for prizes left after it.
@@ -61,15 +63,17 @@ module Giveaways
         # Before the prizes are given: then the winners are not among them any more.
         entrants = candidates.count
         eligible = Eligibility.select_members(giveaway, candidates)
+        eligible, second_accounts = People.new(giveaway).split(eligible) if giveaway.duplicate_policy == "block"
         awards = give_away(eligible.shuffle(random: random))
         # A later draw for the rest changes nothing about when the raffle ended. Without
         # validations, so that no other field can keep the winners waiting.
         final = !giveaway.winners_drawn?
         giveaway.update_columns(drawn_at: now, updated_at: now) if final
         left = prizes - awards.size
+        log_second_accounts(second_accounts) if second_accounts.present?
         Log.call("raffle_drawn", giveaway: giveaway, actor: actor, entrants: entrants,
-                                 eligible: eligible.size, winners: awards.size, held: awards.count(&:held?),
-                                 left: left)
+                                 eligible: eligible.size, second_accounts: second_accounts.to_a.size,
+                                 winners: awards.size, held: awards.count(&:held?), left: left)
         Result.new(awards: awards, left: left, final: final)
       end
 
@@ -99,7 +103,7 @@ module Giveaways
           break if units.empty?
 
           # Anew for everybody, so that a second account sees the prize of the first one.
-          signals = Signals.new(giveaway, member) if still_there?(member)
+          signals = signals_of(member) if still_there?(member)
           if signals.nil?
             next
           elsif signals.verdict == :refuse
@@ -112,12 +116,32 @@ module Giveaways
         awards
       end
 
+      # With "block" only one account of a person is left here, so just prizes count.
+      def signals_of(member)
+        Signals.new(giveaway, member, entrants: giveaway.duplicate_policy == "hold")
+      end
+
+      # Once for everybody, however often the raffle is drawn. There can be thousands.
+      def log_second_accounts(passed)
+        known = giveaway.events.where(action: "claim_blocked").pluck(:user_id).to_set
+        fresh = passed.reject { |one| known.include?(one.user.id) }
+        existing = lock_accounts(fresh.map { |one| one.user.id }).to_set
+        fresh.select! { |one| existing.include?(one.user.id) }
+        Log.many("claim_blocked", giveaway: giveaway, actor: actor, rows: fresh.map do |one|
+          { user: one.user, same: one.same.join(", "), as: one.as }
+        end)
+      end
+
       # Accounts come first in the lock order, but who wins is known only now, and
       # locking all entrants would hold up too many. NOWAIT never waits, so nobody can
       # wait for each other: when a winner's account is being deleted or changed, the
       # whole draw starts anew.
       def still_there?(member)
-        User.lock("FOR KEY SHARE NOWAIT").where(id: member.id).pick(:id).present?
+        lock_accounts(member.id).any?
+      end
+
+      def lock_accounts(ids)
+        User.lock("FOR KEY SHARE NOWAIT").where(id: ids).order(:id).ids
       end
 
       # The winners, and whoever runs the raffle. What gets lost here is repaired by

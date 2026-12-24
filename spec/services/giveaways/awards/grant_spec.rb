@@ -7,6 +7,8 @@ RSpec.describe Giveaways::Awards::Grant do
   let!(:item) { giveaway.items.sole }
   let(:member) { create(:user) }
 
+  before { create(:giveaway_participation, giveaway: giveaway, user: member, offer_drawn_at: Time.current) }
+
   def grant(actor: creator, username: "@#{member.username.upcase}", item_id: item.id)
     described_class.call(giveaway: giveaway, actor: actor, username: username, item_id: item_id)
   end
@@ -34,6 +36,32 @@ RSpec.describe Giveaways::Awards::Grant do
     card.add_manual_units!(1, created_by: creator)
     expect(grant(item_id: card.id).last).to include("Only admins")
     expect(grant(item_id: card.id, actor: admin).first).to be_pending
+  end
+
+  it "lets creators give only to members who took part, and admins to anybody" do
+    participation = giveaway.participations.find_by(user: member)
+    participation.update!(offer_drawn_at: nil)
+    expect(grant.last).to include("@#{member.username} hasn't taken part", "opened their games")
+    participation.destroy!
+    expect(grant.last).to include("hasn't taken part")
+    expect(GiveawayAward.count).to eq(0)
+
+    expect(grant(actor: admin).first).to be_delivered
+    raffle = create(:giveaway, :raffle, :published, created_by: creator)
+    entry = create(:giveaway_participation, giveaway: raffle, user: member)
+    give = lambda {
+      described_class.call(giveaway: raffle, actor: creator, username: member.username, item_id: raffle.items.sole.id)
+    }
+    expect(give.call.last).to include("entered the raffle")
+    entry.update!(entered_at: Time.current)
+    expect(give.call.first).to be_delivered
+  end
+
+  it "gives nothing from a cancelled giveaway" do
+    Giveaways::Cancel.call(giveaway: giveaway, actor: creator)
+    expect(grant.last).to include("is cancelled")
+    expect(grant(actor: admin).last).to include("is cancelled")
+    expect(GiveawayAward.count).to eq(0)
   end
 
   it "gives nothing to a member banned from giveaways" do

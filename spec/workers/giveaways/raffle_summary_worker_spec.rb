@@ -51,7 +51,7 @@ RSpec.describe Giveaways::RaffleSummaryWorker do
     card.add_manual_units!(1, created_by: nil)
     draw(keys: 3)
     perform
-    expect(text).to include("1 prize has to be checked", "1 prize has to be sent by hand", "2 prizes are left.",
+    expect(text).to include("2 prizes have to be checked", "2 prizes are left.",
                             "draw again for the rest")
     expect(text).not_to include("nothing else to do")
   end

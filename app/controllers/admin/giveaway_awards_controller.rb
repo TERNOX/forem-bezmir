@@ -22,6 +22,7 @@ module Admin
         format.html do
           @awards = @awards.page(params[:page]).per(PER_PAGE)
           @credits_returned = Giveaways::Credits.returned_ids(@awards)
+          @not_emailed = Giveaways::EmailFailures.to_winners(@awards)
         end
         format.csv { send_awards }
       end
@@ -32,6 +33,7 @@ module Admin
       @blocked = @giveaway.participations.where.not(blocked_at: nil).exists?(user_id: @award.user_id) if @award.user_id
       @review = Giveaways::DuplicateReview.new(@award)
       @credits_returned = Giveaways::Credits.returned_ids([@award])
+      @not_emailed = !@award.revoked? && Giveaways::EmailFailures.to_winners([@award]).any?
     end
 
     # Gives an unused prize to a member by hand.
@@ -142,10 +144,13 @@ module Admin
                 "Taken back because", "Marks", "Checked by", "Paid, credits", "Credits given back"]
       awards = @awards.includes(:reviewed_by).limit(CSV_LIMIT).to_a
       returned = Giveaways::Credits.returned_ids(awards)
+      not_emailed = Giveaways::EmailFailures.to_winners(awards)
       rows = awards.map do |award|
         [award.recipient_label.to_s.delete_prefix("@"), award.item.title, award.giveaway.title,
          csv_time(award.created_at), Admin::GiveawaysHelper::AWARD_SOURCES[award.source],
-         helpers.giveaway_award_state(award), csv_time(award.delivery_emailed_at), csv_time(award.revealed_at),
+         helpers.giveaway_award_state(award),
+         csv_time(award.delivery_emailed_at) || ("could not be sent" if not_emailed.include?(award.id)),
+         csv_time(award.revealed_at),
          award.fulfilled_by&.username, helpers.giveaway_revoke_reason(award),
          helpers.giveaway_marks(award).join(", "), award.reviewed_by&.username,
          (award.paid_credits if award.paid_credits.positive?), ("yes" if returned.include?(award.id))]

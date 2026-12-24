@@ -3,6 +3,7 @@ module Giveaways
   # line in the log is the claim: of two jobs only one writes it.
   class RaffleSummaryWorker
     include Sidekiq::Job
+    include EmailGivesUp
 
     sidekiq_options queue: :mailers, retry: 3, dead: false
 
@@ -22,6 +23,17 @@ module Giveaways
     ensure
       # Also when Sidekiq stops the job in the middle, which no rescue would see.
       GiveawayEvent.where(id: claim.id).delete_all if claim && !sent
+    end
+
+    def give_up(giveaway_id)
+      return unless (found = Giveaway.waiting_for_summary.find_by(id: giveaway_id))
+
+      Giveaways.exclusively(found) do |giveaway|
+        next unless Giveaway.waiting_for_summary.exists?(giveaway_id) && too_long?(giveaway.updated_at)
+        next if EmailFailures.about_raffles([giveaway]).any?
+
+        Log.call(EmailFailures::SUMMARY, giveaway: giveaway)
+      end
     end
 
     private

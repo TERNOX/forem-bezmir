@@ -50,7 +50,9 @@ module Admin
     def import
       result = importer.import
       return respond_invalid([result.error_message], admin_giveaway_path(@giveaway)) if result.error
-      return respond_invalid(["No new keys.", *result.problems], admin_giveaway_path(@giveaway)) if result.games.empty?
+      if result.games.empty?
+        return respond_invalid(["No new keys.", *left_out(result)], admin_giveaway_path(@giveaway))
+      end
 
       queue_lookups
       respond_saved(admin_giveaway_path(@giveaway), import_notice(result))
@@ -117,16 +119,23 @@ module Admin
 
     # The parameter with the keys is named secret_* so that logs filter it.
     def importer
-      input = params.require(:giveaway_import).permit(:secret_lines, :platform)
+      input = params.require(:giveaway_import).permit(:secret_lines, :platform, :doubtful)
       platform = input[:platform].presence_in(GiveawayItem::PLATFORMS) || "steam"
       Giveaways::KeyImporter.new(giveaway: @giveaway, text: input[:secret_lines], actor: current_user,
-                                 platform: platform)
+                                 platform: platform, doubtful: input[:doubtful])
+    end
+
+    # What was not added. The doubtful cells themselves were in the preview.
+    def left_out(result)
+      count = result.left_out.size
+      cells = ["#{helpers.pluralize(count, 'cell')} that didn't look like a key"] if count.positive?
+      [*cells, *result.problems]
     end
 
     def import_notice(result)
       notice = "Added #{helpers.pluralize(result.keys_count, 'key')} for " \
                "#{helpers.pluralize(result.games.size, 'game')}."
-      skipped = result.problems
+      skipped = left_out(result)
       return notice if skipped.empty?
 
       more = " And #{skipped.size - 5} more." if skipped.size > 5

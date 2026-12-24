@@ -128,6 +128,13 @@
   overflow-wrap: anywhere;
 }
 
+// A price column may have hundreds of different cells.
+.giveaway-doubtful {
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .giveaway-preview {
   display: flex;
   flex-direction: column;

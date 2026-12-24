@@ -23,7 +23,7 @@
       <p class="giveaway-note-text mb-3"><%= award.winner_note %></p>
     <% end %>
   <% end %>
-  <% if user %>
+  <% if user && !@not_emailed %>
     <% problem = email_problem(user) %>
     <div class="flex flex-wrap items-center gap-3">
       <p>

@@ -30,21 +30,46 @@ module Giveaways
 
     def repair
       UserRemoval.return_orphans
-      GiveawayAward.awaiting_email
-        .where("COALESCE(giveaway_awards.delivered_at, giveaway_awards.created_at) <= ?", EMAIL_OVERDUE.ago)
-        .ids.each { |id| DeliverAwardWorker.perform_async(id) }
-      GiveawayAward.awaiting_notice.where(updated_at: ..NOTE_PAUSE.ago)
-        .ids.each { |id| FulfilmentNoticeWorker.perform_async(id) }
+      # Emails that can't go out now wait, without a job every 5 minutes for each of
+      # them. The ones that failed for a whole day wait for a person (EmailFailures).
+      return unless ForemInstance.smtp_enabled?
+
+      awards_to_email.each { |id| DeliverAwardWorker.perform_async(id) }
+      gifts_to_ask_about.each { |id| FulfilmentNoticeWorker.perform_async(id) }
       giveaways_to_review.each { |id| ReviewNoticeWorker.perform_async(id) }
-      Giveaway.waiting_for_summary.where(drawn_at: SUMMARY_TOO_LATE.ago..EMAIL_OVERDUE.ago)
-        .ids.each { |id| RaffleSummaryWorker.perform_async(id) }
+      raffles_to_sum_up.each { |id| RaffleSummaryWorker.perform_async(id) }
+    end
+
+    def awards_to_email
+      awards = GiveawayAward.awaiting_email
+        .where("COALESCE(giveaway_awards.delivered_at, giveaway_awards.created_at) <= ?", EMAIL_OVERDUE.ago).to_a
+      awards.map(&:id) - EmailFailures.to_winners(awards).to_a
+    end
+
+    def gifts_to_ask_about
+      gifts = GiveawayAward.awaiting_notice.where(updated_at: ..NOTE_PAUSE.ago).includes(giveaway: :created_by).to_a
+      reachable = with_address(gifts.map(&:giveaway))
+      gifts.select! { |award| reachable.include?(award.giveaway) }
+      gifts.map(&:id) - EmailFailures.about_gifts(gifts).to_a
     end
 
     # By the log: the prizes of the last email may be decided by now.
     def giveaways_to_review
       told = GiveawayEvent.where(action: "review_requested", created_at: REVIEW_PAUSE.ago..).where.not(giveaway_id: nil)
-      GiveawayAward.awaiting_review_notice.where.not(giveaway_id: told.select(:giveaway_id))
-        .distinct.pluck(:giveaway_id)
+      held = GiveawayAward.awaiting_review_notice.where.not(giveaway_id: told.select(:giveaway_id))
+      giveaways = with_address(Giveaway.where(id: held.select(:giveaway_id)).includes(:created_by))
+      giveaways.map(&:id) - EmailFailures.about_reviews(giveaways).to_a
+    end
+
+    def raffles_to_sum_up
+      drawn = Giveaway.waiting_for_summary.where(drawn_at: SUMMARY_TOO_LATE.ago..EMAIL_OVERDUE.ago)
+      giveaways = with_address(drawn.includes(:created_by))
+      giveaways.map(&:id) - EmailFailures.about_raffles(giveaways).to_a
+    end
+
+    # Without an address there is nobody to write to; the admin pages say so.
+    def with_address(giveaways)
+      giveaways.uniq.select(&:notification_email)
     end
   end
 end

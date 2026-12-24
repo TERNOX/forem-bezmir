@@ -5,6 +5,9 @@
 class GiveawaysController < ApplicationController
   before_action :set_no_cache_header
 
+  # /giveaways/some-game.json
+  rescue_from(ActionController::UnknownFormat) { not_found }
+
   # GET /giveaways
   def index
     @preview = !Settings::Giveaways.enabled

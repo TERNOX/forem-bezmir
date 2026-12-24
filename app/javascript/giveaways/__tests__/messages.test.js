@@ -43,6 +43,21 @@ describe('giveaway messages', () => {
     expect(date('2026-12-31T18:00:00Z')).toMatch(/^31 грудня.*20:00$/);
   });
 
+  it('shows dates in a browser that knows Kyiv only by its old name', () => {
+    const Original = Intl.DateTimeFormat;
+    jest
+      .spyOn(Intl, 'DateTimeFormat')
+      .mockImplementation(function (locale, options) {
+        if (options?.timeZone === 'Europe/Kyiv') {
+          throw new RangeError('Invalid time zone specified: Europe/Kyiv');
+        }
+        return new Original(locale, options);
+      });
+    const { date } = createMessages({}, 'uk');
+    expect(date('2026-12-31T18:00:00Z')).toMatch(/^31 грудня.*20:00$/);
+    jest.restoreAllMocks();
+  });
+
   it('has a sentence for a code it does not know', () => {
     const { errorText } = createMessages(stringsOf('en'), 'en');
     expect(errorText('something_new')).toBe('Something went wrong. Try again.');

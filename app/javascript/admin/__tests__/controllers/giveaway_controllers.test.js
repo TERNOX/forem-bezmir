@@ -84,11 +84,73 @@ describe('giveaway admin controllers', () => {
       );
     });
 
+    it('makes the preview again, with the ticked box, for "these are keys too"', async () => {
+      const box =
+        '<input type="checkbox" id="odd" name="doubtful" value="abc" data-action="giveaway-form#preview">';
+      fetch.mockReturnValue(answer({ html: box }));
+      $('[data-giveaway-form-target=previewButton]').click();
+      await flush();
+      expect(fetch.mock.calls[0][1].body.get('doubtful')).toBeNull();
+
+      fetch.mockReturnValue(answer({ html: `${box} Add 2 keys` }));
+      $('#odd').click();
+      await flush();
+      expect(fetch.mock.calls[1][0]).toBe('/preview');
+      expect(fetch.mock.calls[1][1].body.get('doubtful')).toBe('abc');
+      expect($('[data-giveaway-form-target=preview]').textContent).toMatch(
+        /Add 2 keys/,
+      );
+      expect($('#odd')).toHaveFocus();
+    });
+
+    it('does not show a preview of a text that was changed meanwhile', async () => {
+      let respond;
+      fetch.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+      $('[data-giveaway-form-target=previewButton]').click();
+      $('textarea').dispatchEvent(new Event('input', { bubbles: true }));
+      respond({
+        ok: true,
+        json: () => Promise.resolve({ html: 'Add 1 key' }),
+      });
+      await flush();
+      expect($('[data-giveaway-form-target=preview]').textContent).toBe('');
+      expect($('[data-giveaway-form-target=previewButton]')).not.toHaveClass(
+        'hidden',
+      );
+    });
+
     it('opens the closed part of the form that holds a wrong field', () => {
       $('input').value = 'WRONG 1';
       expect($('form').checkValidity()).toBe(false);
       expect($('details').open).toBe(true);
     });
+  });
+
+  it('asks about odd keys where there is no preview, once for every text', async () => {
+    await start(`
+      <form action="/raffles" data-controller="giveaway-form" data-action="giveaway-form#submit">
+        <div class="hidden" tabindex="-1" data-giveaway-form-target="errors"></div>
+        <textarea name="keys" data-action="giveaway-form#clearPreview"></textarea>
+        <label class="hidden" data-giveaway-form-target="ask"><input type="checkbox" name="doubtful" data-giveaway-form-target="askBox"></label>
+      </form>`);
+    const submit = async () => {
+      $('form').dispatchEvent(new Event('submit', { cancelable: true }));
+      await flush();
+      return fetch.mock.lastCall[1].body.get('doubtful');
+    };
+    fetch.mockReturnValue(answer({ errors: ['Odd'], doubtful: 'abc' }, false));
+    expect(await submit()).toBeNull();
+    expect($('label')).not.toHaveClass('hidden');
+    expect($('input').checked).toBe(false);
+
+    $('input').checked = true;
+    $('textarea').dispatchEvent(new Event('input', { bubbles: true }));
+    expect($('label')).toHaveClass('hidden');
+    expect($('input').checked).toBe(false);
+
+    await submit();
+    $('input').checked = true;
+    expect(await submit()).toBe('abc');
   });
 
   describe('bonus lines', () => {

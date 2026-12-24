@@ -1,33 +1,37 @@
 module Giveaways
-  # Accounts a moderator has compared with this member in this giveaway and found to
-  # be other people: approving a held prize says so about every account it was held
+  # Pairs of accounts a moderator has compared in this giveaway and found to be
+  # different people: approving a held prize says so about every account it was held
   # for, and it is true in both directions.
   #
   # Read from the approved awards every time. When such a prize is taken back, so is
   # what the approval said.
   class ClearedPairs
-    def initialize(giveaway, user)
-      approved = giveaway.awards.current.where.not(reviewed_at: nil).select(:id, :user_id, :signals).to_a
-      own, others = approved.partition { |award| award.user_id == user.id }
-      own_award_ids = giveaway.awards.where(user_id: user.id).ids
-
-      compared = own.flat_map(&:suspected_matches)
-      about_member = others.select do |award|
-        award.suspected_matches.any? do |match|
-          match["user_id"] == user.id || own_award_ids.include?(match["award_id"])
-        end
+    def initialize(giveaway)
+      approved = giveaway.awards.current.where.not(reviewed_at: nil)
+        .select(:id, :user_id, :recipient_label, :signals).to_a
+      compared = approved.flat_map do |award|
+        award.suspected_matches.map { |match| [award.user_id || award.recipient_label, match] }
       end
       # Whose prizes they are now: accounts can be joined.
-      owners = giveaway.awards.where(id: compared.pluck("award_id")).pluck(:user_id, :recipient_label)
-      @user_ids = compared.pluck("user_id") + owners.map(&:first) + about_member.map(&:user_id)
-      @deleted = owners.filter_map { |user_id, label| label if user_id.nil? }
+      owners = giveaway.awards.where(id: compared.filter_map { |_, match| match["award_id"] })
+        .pluck(:id, :user_id, :recipient_label).to_h { |id, user_id, label| [id, user_id || label] }
+
+      @pairs = compared.flat_map do |one, match|
+        [match["user_id"], owners[match["award_id"]]].compact.map { |other| Set[one, other] }
+      end.to_set
     end
 
-    # @param match [Signals::Match]
-    def cover?(match)
-      return @user_ids.include?(match.user_id) if match.user_id
+    # @param one [Integer, String] the id of an account, or the label on its prize when
+    #   the account is deleted
+    def cover?(one, other)
+      @pairs.include?(Set[one, other])
+    end
 
-      @deleted.any? && @deleted.include?(GiveawayAward.where(id: match.award_id).pick(:recipient_label))
+    # Accounts that are in some pair, to skip the comparison for all the others.
+    #
+    # @return [Set]
+    def accounts
+      @accounts ||= @pairs.reduce(Set.new, :merge)
     end
   end
 end

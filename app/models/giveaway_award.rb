@@ -17,7 +17,8 @@ class GiveawayAward < ApplicationRecord
   REVOKE_REASON_LENGTH = 300
   # Reasons written by the site itself. Members read them translated
   # (views.giveaways.app.revoked_*); any other reason was typed by a person.
-  SITE_REASONS = %w[giveaway_cancelled account_removed not_approved].freeze
+  CANCELLED = "giveaway_cancelled".freeze
+  SITE_REASONS = [CANCELLED, "account_removed", "not_approved"].freeze
   # "Please send this gift" goes out again after the winner changes the note, but
   # nobody can flood the mailbox that way.
   MAX_NOTICES = 5
@@ -40,6 +41,12 @@ class GiveawayAward < ApplicationRecord
   validates :winner_note, length: { maximum: WINNER_NOTE_LENGTH }
 
   scope :current, -> { where.not(status: "revoked") }
+  # Whoever has one of these had their chance in a raffle, also when it was taken back.
+  # Not when that happened only because the raffle was cancelled: once it is published
+  # again, everybody can win.
+  scope :counted, lambda {
+    where("giveaway_awards.status <> 'revoked' OR giveaway_awards.revoke_reason IS DISTINCT FROM ?", CANCELLED)
+  }
   # Promised, but the member has not received anything yet.
   scope :undelivered, -> { where(status: %w[held pending]) }
   # The winner can be written to about these (GiveawayMailer.for_winner).
@@ -98,10 +105,11 @@ class GiveawayAward < ApplicationRecord
     giveaway.events.where(action: "fulfilment_requested", giveaway_award_id: id).count
   end
 
-  # Accounts that looked like the same person and had a prize already when this one
-  # was taken: [{ "user_id", "award_id", "by" }], see Giveaways::Signals.
+  # Accounts that looked like the same person when this prize was taken, and had one
+  # already or took part in the same draw: [{ "user_id", "award_id", "by", "entrant" }],
+  # see Giveaways::Signals.
   def suspected_matches
-    Array(signals["matches"]).select { |match| match["award_id"] }
+    Array(signals["matches"]).select { |match| match["award_id"] || match["entrant"] }
   end
 
   # Takes the prize back. Its key or copy goes to the unused ones, or is put aside

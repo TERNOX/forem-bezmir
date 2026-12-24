@@ -22,6 +22,9 @@ module Admin
     before_action :set_no_cache_header
     before_action :hide_admin_navigation
 
+    # A page asked for as .json or .xml.
+    rescue_from(ActionController::UnknownFormat) { not_found }
+
     # What was given to somebody once stays, even if it was taken back since.
     rescue_from ActiveRecord::RecordNotDestroyed do |error|
       given = error.record.errors.of_kind?(:base, :"restrict_dependent_destroy.has_many")
@@ -67,9 +70,10 @@ module Admin
       end
     end
 
-    def respond_invalid(errors, path)
+    # @param extra [Hash] more for giveaway_form_controller.js
+    def respond_invalid(errors, path, **extra)
       respond_to do |format|
-        format.json { render json: { errors: errors }, status: :unprocessable_entity }
+        format.json { render json: { errors: errors, **extra.compact }, status: :unprocessable_entity }
         format.html { redirect_to path, flash: { danger: errors.join(" ") } }
       end
     end

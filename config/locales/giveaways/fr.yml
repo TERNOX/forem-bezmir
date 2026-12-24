@@ -74,7 +74,7 @@ fr:
         more:
           one: "Et encore %{count} prix."
           other: "Et encore %{count} prix."
-        decide: "La page du prix montre les deux comptes côte à côte. Vous pouvez y accorder le prix ou le refuser."
+        decide: "La page du prix montre les comptes côte à côte. Vous pouvez y accorder le prix ou le refuser."
         pause: "S'il y en a de nouveaux, le prochain e-mail sur cette distribution arrivera au plus tôt dans une heure."
       raffle_summary:
         subject: "Le tirage au sort « %{giveaway} » a eu lieu"

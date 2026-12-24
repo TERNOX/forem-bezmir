@@ -1,7 +1,8 @@
 module Giveaways
   module Awards
     # Gives a prize to a member without a pick or a draw. It counts towards the
-    # number of games the member may take.
+    # number of games the member may take. Admins give to anybody, other creators only
+    # to members who took part.
     class Grant
       def self.call(...)
         new(...).call
@@ -51,7 +52,11 @@ module Giveaways
 
       # Members see their prizes from the moment the giveaway is published.
       def giveaway_problem
-        "Publish the giveaway first." unless giveaway.published_at
+        if giveaway.cancelled?
+          "This giveaway is cancelled, so nobody gets prizes from it. Publish it again first."
+        elsif giveaway.published_at.nil?
+          "Publish the giveaway first."
+        end
       end
 
       def member_problem
@@ -65,6 +70,10 @@ module Giveaways
           HeldPrize.member_problem(member)
         elsif giveaway.participations.where.not(blocked_at: nil).exists?(user_id: member.id)
           "This member is blocked in this giveaway. Unblock them first."
+        elsif !Access.full?(actor) && !took_part?
+          # Otherwise any creator could have the site write to any member.
+          "#{Log.label(member)} hasn't taken part in this giveaway. You can give prizes only to members who " \
+            "#{giveaway.raffle? ? 'entered the raffle' : 'opened their games'}; admins can give them to anybody."
         elsif own_awards.free_slot.nil?
           "This member already has #{GiveawayAward::SLOTS.max} prizes from this giveaway."
         end
@@ -79,6 +88,11 @@ module Giveaways
           # It would show the address of any member who never asked for the prize.
           "Only admins can give away prizes sent by hand, because that shows the member's email address."
         end
+      end
+
+      def took_part?
+        participations = giveaway.participations.where(user_id: member.id)
+        participations.where.not(offer_drawn_at: nil).or(participations.where.not(entered_at: nil)).exists?
       end
 
       def own_awards

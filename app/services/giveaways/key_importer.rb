@@ -8,11 +8,15 @@ module Giveaways
   #
   # Cells are separated by "|" or a tab (a paste from a spreadsheet). The first
   # one is the game, every other one is a key. Empty lines and lines starting
-  # with "#" are skipped.
+  # with "#" are skipped. A header row may tell otherwise (ImportHeader).
+  #
+  # Cells that don't look like a key (KeyShape), such as a store or a price, are left
+  # out and listed as doubtful, until somebody says that these are keys too. That
+  # answer is the doubtful_token of the list they saw, so it counts for nothing else.
   #
   # #preview only reads, #import writes; both return the same Result. A Result
   # never holds a key: problems are reported by line number, duplicates by the
-  # last characters.
+  # last characters, and in a doubtful cell whatever looks like a key is hidden.
   class KeyImporter
     MAX_LINES = 2000
     MAX_LENGTH = 1_000_000
@@ -32,13 +36,15 @@ module Giveaways
       key_first: "the first cell looks like it has a key in it: put only the game there",
       unknown_link: "the link is not a Steam game page: write the title instead",
       title_too_long: "the title is too long",
+      header: "this is the header of the table",
       several_keys_in_cell: "several keys in one cell: put “|” between them",
       bad_key: "a key must have #{CODE_LENGTH.min} to #{CODE_LENGTH.max} characters"
     }.freeze
     ERRORS = {
       empty: "Nothing to import: paste at least one line.",
       too_many_lines: "Too many lines: paste at most #{MAX_LINES} at a time.",
-      too_long: "The text is too long: paste it in parts."
+      too_long: "The text is too long: paste it in parts.",
+      changed: "The list is not the one you checked. Look at it again."
     }.freeze
 
     # item_id is nil in a preview of a game that is not in the giveaway yet.
@@ -55,9 +61,18 @@ module Giveaways
         PROBLEMS.fetch(problem)
       end
     end
-    Result = Struct.new(:games, :duplicates, :unreadable, :error, keyword_init: true) do
+    # A cell that doesn't look like a key. possible: can it be stored as one at all?
+    Doubtful = Struct.new(:line, :text, :possible, keyword_init: true)
+    # doubtful_taken: were the possible ones of them taken as keys?
+    Result = Struct.new(:games, :duplicates, :unreadable, :doubtful, :doubtful_token, :doubtful_taken, :error,
+                        keyword_init: true) do
       def keys_count
         games.sum(&:keys_count)
+      end
+
+      # Doubtful cells that are not among the keys.
+      def left_out
+        doubtful_taken ? doubtful.reject(&:possible) : doubtful
       end
 
       # Skipped lines and keys in the order of the paste: "Line 3: no key: …".
@@ -75,10 +90,20 @@ module Giveaways
     class Code
       attr_reader :line, :text, :digest
 
-      def initialize(line, text)
+      # @param doubtful [Boolean] true when it doesn't look like a key
+      def initialize(line, text, doubtful: false)
         @line = line
         @text = text
+        @doubtful = doubtful
         @digest = Cipher.digest(text)
+      end
+
+      def doubtful?
+        @doubtful
+      end
+
+      def possible?
+        CODE_LENGTH.cover?(text.length) && !text.match?(/[[:cntrl:]]/)
       end
 
       def hint
@@ -119,28 +144,28 @@ module Giveaways
     end
 
     # @param platform [String] the platform of games that are not in the giveaway yet
-    def initialize(giveaway:, text:, actor:, platform: "steam")
+    # @param doubtful [String, nil] doubtful_token of the list somebody said "these are keys too" about
+    def initialize(giveaway:, text:, actor:, platform: "steam", doubtful: nil)
       @giveaway = giveaway
       @text = text.to_s
       @actor = actor
       @platform = platform
+      @accepted_token = doubtful.presence
     end
 
     def preview
-      error = text_error
+      error = read
       return failure(error) if error
 
-      parse
       build_result
     end
 
     # All or nothing. The lock keeps two imports into the same giveaway from
     # creating the same game twice.
     def import
-      error = text_error
+      error = read
       return failure(error) if error
 
-      parse
       Giveaway.transaction do
         Giveaways.lock_users(actor)
         Giveaway.lock.find(giveaway.id)
@@ -157,10 +182,19 @@ module Giveaways
 
     private
 
-    attr_reader :giveaway, :text, :actor, :platform
+    attr_reader :giveaway, :text, :actor, :platform, :accepted_token
 
     def failure(error)
-      Result.new(games: [], duplicates: [], unreadable: [], error: error)
+      Result.new(games: [], duplicates: [], unreadable: [], doubtful: [], error: error)
+    end
+
+    # @return [Symbol, nil] what is wrong with the text as a whole
+    def read
+      error = text_error
+      return error if error
+
+      parse
+      :changed if accepted_token && accepted_token != doubtful_token
     end
 
     def text_error
@@ -181,17 +215,18 @@ module Giveaways
     def parse
       @lines = []
       @unreadable = []
+      @doubtful_codes = nil
+      header = nil
+      started = false
       text.lines(chomp: true).each.with_index(1) do |line, number|
-        next if skipped?(line)
+        cells = line.split(SEPARATOR, -1).map { |cell| clean(cell) }
+        # "#" alone may be the name of the first column: "#, Game, Code".
+        next if skipped?(line) && (started || cells.first != "#" || ImportHeader.of(cells).nil?)
 
-        first, *cells = line.split(SEPARATOR, -1).map { |cell| clean(cell) }
-        cells.reject!(&:empty?)
-        problem = problem_in(first, cells)
-        if problem
-          @unreadable << Unreadable.new(line: number, problem: problem)
-        else
-          @lines << [first, cells.map { |cell| Code.new(number, cell) }]
-        end
+        header = ImportHeader.of(cells) unless started
+        problem = header && !started ? :header : read_line(number, cells, header)
+        started = true
+        @unreadable << Unreadable.new(line: number, problem: problem) if problem
       end
     end
 
@@ -199,13 +234,44 @@ module Giveaways
       cell.gsub(Cipher::INVISIBLE, "").gsub(/\A[[:space:]]+|[[:space:]]+\z/, "")
     end
 
-    def problem_in(first, cells)
-      problem = self.class.game_problem(first)
-      return problem if problem
-      return :no_key if cells.empty?
-      return :several_keys_in_cell if cells.any? { |cell| cell.upcase.scan(KEY_SHAPE).size > 1 }
+    # @return [Symbol, nil] why nothing of the line can be read
+    def read_line(number, cells, header)
+      game_index = header&.game_index || 0
+      game = cells[game_index].to_s
+      codes = cells.each_with_index.filter_map do |cell, index|
+        next if index == game_index || cell.empty?
 
-      :bad_key unless cells.all? { |cell| CODE_LENGTH.cover?(cell.length) && !cell.match?(/[[:cntrl:]]/) }
+        Code.new(number, cell, doubtful: header&.no_keys?(index) || !KeyShape.key?(cell))
+      end
+      problem = problem_in(game, codes)
+      return problem if problem
+
+      @lines << [game, codes]
+      nil
+    end
+
+    def problem_in(game, codes)
+      problem = self.class.game_problem(game)
+      return problem if problem
+      return :no_key if codes.empty?
+      return :several_keys_in_cell if codes.any? { |code| code.text.upcase.scan(KEY_SHAPE).size > 1 }
+
+      :bad_key if codes.none?(&:possible?)
+    end
+
+    def doubtful_codes
+      @doubtful_codes ||= @lines.flat_map(&:last).select(&:doubtful?)
+    end
+
+    # Changes with every doubtful cell and its line.
+    def doubtful_token
+      return if doubtful_codes.empty?
+
+      Digest::SHA256.hexdigest(doubtful_codes.map { |code| [code.line, code.text] }.to_json).first(32)
+    end
+
+    def wanted?(code)
+      code.possible? && (!code.doubtful? || accepted_token.present?)
     end
 
     # Yields every game with its new keys when given a block (the import); the
@@ -218,18 +284,23 @@ module Giveaways
         refused.each { |code| duplicates << Duplicate.new(line: code.line, hint: code.hint, stored: true) }
       end
       Result.new(games: codes_by_game.map(&:first).select { |game| game.keys_count.positive? },
-                 duplicates: duplicates, unreadable: @unreadable)
+                 duplicates: duplicates, unreadable: @unreadable, doubtful_token: doubtful_token,
+                 doubtful_taken: accepted_token.present?,
+                 doubtful: doubtful_codes.map do |code|
+                   Doubtful.new(line: code.line, text: KeyShape.mask(code.text).truncate(80), possible: code.possible?)
+                 end)
     end
 
     # @return [Array] [[Game, [Code]], ...] without the duplicates, and [Duplicate]
     def split_duplicates
-      digests = @lines.flat_map { |_, codes| codes.map(&:digest) }
+      lines = @lines.map { |cell, codes| [cell, codes.select { |code| wanted?(code) }] }
+      digests = lines.flat_map { |_, codes| codes.map(&:digest) }
       stored = GiveawayUnit.where(code_digest: digests).pluck(:code_digest).to_set
       seen = Set.new
       games = {}
       duplicates = []
 
-      @lines.each do |cell, codes|
+      lines.each do |cell, codes|
         codes.each do |code|
           if stored.include?(code.digest) || !seen.add?(code.digest)
             duplicates << Duplicate.new(line: code.line, hint: code.hint, stored: stored.include?(code.digest))
@@ -287,7 +358,8 @@ module Giveaways
     def log(result)
       Log.call("keys_imported", giveaway: giveaway, actor: actor, keys: result.keys_count,
                                 games: result.games.size, new_games: result.games.count(&:new_item),
-                                duplicates: result.duplicates.size, unreadable: result.unreadable.size)
+                                duplicates: result.duplicates.size, unreadable: result.unreadable.size,
+                                left_out: result.left_out.size)
     end
   end
 end

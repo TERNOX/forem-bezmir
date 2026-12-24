@@ -38,6 +38,12 @@ RSpec.describe "Giveaways" do
       expect(response.body).not_to match(Regexp.union(secrets))
     end
 
+    it "exists only as a page" do
+      %w[/giveaways/winter.json /giveaways/winter.xml /giveaways.json /giveaways/mine.xml /giveaways.rss].each do |path|
+        expect { get path }.to raise_error(ActiveRecord::RecordNotFound), path
+      end
+    end
+
     it "gives the app the rules and the texts" do
       open_page
       expect(payload["giveaway"]).to include("slug" => "winter", "url" => "/giveaways/winter", "rerollsDaily" => false)

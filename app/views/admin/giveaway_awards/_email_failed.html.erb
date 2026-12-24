@@ -1,0 +1,18 @@
+<%# The site has stopped trying to email the winner (Giveaways::EmailFailures). locals: award, user %>
+<% problem = email_problem(user) %>
+<section class="crayons-notice crayons-notice--danger mb-4 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <p class="fw-bold">The email about this prize could not be sent.</p>
+    <p>
+      <% if award.delivery_emailed_at %>
+        The member got the first one on <%= giveaway_time(award.delivery_emailed_at) %>.
+      <% else %>
+        We tried for a day. Most likely the member's address is wrong. The prize is on their “My games” anyway.
+      <% end %>
+      <%= problem %>
+    </p>
+  </div>
+  <% if problem.nil? %>
+    <%= button_to "Email again", resend_admin_giveaway_award_path(award), class: "crayons-btn" %>
+  <% end %>
+</section>

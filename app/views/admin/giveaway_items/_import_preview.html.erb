@@ -1,4 +1,4 @@
-<%# Never put a key here: only titles, counts, line numbers and the last characters. %>
+<%# Never put a key here: only titles, counts, line numbers, the last characters, and cells that don't look like a key. %>
 <% numbers = @result.games.select(&:from_number).first(50) %>
 <div class="giveaway-preview">
   <% if @result.games.any? %>
@@ -37,6 +37,7 @@
       </ul>
     </div>
   <% end %>
+  <%= render "admin/giveaway_items/doubtful", result: @result if @result.doubtful.any? %>
   <% if @result.games.any? %>
     <button type="submit" class="crayons-btn">Add <%= pluralize(@result.keys_count, "key") %></button>
   <% else %>

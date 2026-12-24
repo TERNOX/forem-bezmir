@@ -74,7 +74,7 @@ pt:
         more:
           one: "E mais %{count} prêmio."
           other: "E mais %{count} prêmios."
-        decide: "A página do prêmio mostra as duas contas lado a lado. Lá você pode dar o prêmio ou recusar."
+        decide: "A página do prêmio mostra as contas lado a lado. Lá você pode dar o prêmio ou recusar."
         pause: "Se houver novos, o próximo e-mail sobre esta distribuição chega daqui a uma hora, no mínimo."
       raffle_summary:
         subject: "O sorteio “%{giveaway}” foi realizado"

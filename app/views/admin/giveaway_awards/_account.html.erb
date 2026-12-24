@@ -30,6 +30,9 @@
   <% else %>
     <p class="fs-s">This account is deleted.</p>
   <% end %>
+  <% if account.entry %>
+    <p class="fs-s">Entered the raffle on <%= giveaway_time(account.entry.entered_at) %><%= account.awards.any? ? "." : ", got nothing." %></p>
+  <% end %>
   <ul class="fs-s">
     <% account.awards.each do |award| %>
       <li class="mt-1">

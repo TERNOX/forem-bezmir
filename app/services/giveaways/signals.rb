@@ -8,6 +8,10 @@ module Giveaways
   # the moderator to know. Whoever was first is left alone, and so are two accounts
   # a moderator has already checked and approved.
   #
+  # In the draw of a raffle a strong match with another entrant counts as much as a
+  # prize (entrants: true): before the draw nobody has one, but every account has a
+  # chance of its own.
+  #
   # Call it under the locks described in Giveaways, after #lock! when members act in
   # parallel. A draw holds the giveaway FOR UPDATE and needs no #lock!; it has no
   # request either, so it leaves the fingerprint out.
@@ -19,8 +23,9 @@ module Giveaways
     MAX_MATCHES = 10
 
     # One account that looks like the same person. award_id: its first prize here,
-    # nil when it has none. user_id: nil when the account is deleted.
-    Match = Struct.new(:user_id, :award_id, :by, keyword_init: true) do
+    # nil when it has none. user_id: nil when the account is deleted, then label tells
+    # who it was. entrant: true when it counts because it takes part in the same draw.
+    Match = Struct.new(:user_id, :award_id, :by, :entrant, :label, keyword_init: true) do
       def strong?
         by.intersect?(STRONG)
       end
@@ -29,12 +34,18 @@ module Giveaways
       def rank
         [award_id ? 0 : 1, strong? ? 0 : 1, award_id || user_id]
       end
+
+      def to_h
+        super.except(:label, :entrant).merge({ entrant: entrant }.compact)
+      end
     end
 
     # @param fingerprint [Fingerprint, nil] of the request, if there is one
-    def initialize(giveaway, user, fingerprint = nil)
+    # @param entrants [Boolean] does another entrant count, also without a prize?
+    def initialize(giveaway, user, fingerprint = nil, entrants: false)
       @giveaway = giveaway
       @user = user
+      @entrants = entrants
       @own = {
         "device" => [fingerprint&.device_hash, *Sightings.of(user, "device")].compact.uniq,
         "email" => [Fingerprint.email_hash(user.email)].compact,
@@ -76,13 +87,14 @@ module Giveaways
 
     # "@first, @second", for the log.
     def accused_names
-      giveaway.awards.where(id: accused.map(&:award_id)).order(:id).pluck(:recipient_label).uniq.join(", ")
+      existing = User.where(id: accused.filter_map(&:user_id)).order(:id).map { |account| Log.label(account) }
+      (existing + accused.filter_map(&:label)).uniq.join(", ")
     end
 
     # Accounts the verdict is about.
     def suspects(kinds)
       matches.select do |match|
-        match.award_id && match.by.intersect?(kinds) && !first?(match) && !cleared.cover?(match)
+        (prize_counts?(match, kinds) || match.entrant) && !cleared.cover?(user.id, match.user_id || match.label)
       end
     end
 
@@ -96,9 +108,10 @@ module Giveaways
     def to_h
       # The ones it is held for come first: an approval clears only what is kept here.
       kept = matches.select { |match| match.strong? || match.award_id }
-        .min_by(MAX_MATCHES) { |match| [accused.include?(match) ? 0 : 1, *match.rank] }
+        .sort_by { |match| [accused.include?(match) ? 0 : 1, *match.rank] }
       {
-        matches: kept.map(&:to_h).presence,
+        matches: kept.first(MAX_MATCHES).map(&:to_h).presence,
+        more_matches: (accused.size - MAX_MATCHES if accused.size > MAX_MATCHES),
         same_ip: matches.count { |match| match.by.include?("ip") }.nonzero?,
         new_account: (true if user.created_at > ::Settings::Giveaways.new_account_days.days.ago),
         no_activity: (true if no_activity?),
@@ -112,7 +125,7 @@ module Giveaways
 
     private
 
-    attr_reader :giveaway, :user, :own
+    attr_reader :giveaway, :user, :own, :entrants
 
     def accused
       @accused ||= suspects(hold_on_ip? ? KINDS : STRONG)
@@ -126,13 +139,22 @@ module Giveaways
       with_prize, deleted = prizes(kinds.keys).partition(&:user_id)
       with_prize.each { |award| kinds[award.user_id].merge(kinds_on(award)) }
       first_prizes = with_prize.group_by(&:user_id).transform_values { |awards| awards.map(&:id).min }
+      in_the_draw = in_the_draw_among(kinds)
 
-      kinds.map { |user_id, by| match(user_id, first_prizes[user_id], by) } +
-        deleted.map { |award| match(nil, award.id, kinds_on(award)) }
+      kinds.map { |user_id, by| match(user_id, first_prizes[user_id], by, entrant: in_the_draw.include?(user_id)) } +
+        deleted.map { |award| match(nil, award.id, kinds_on(award), label: award.recipient_label) }
     end
 
-    def match(user_id, award_id, kinds)
-      Match.new(user_id: user_id, award_id: award_id, by: KINDS & kinds.to_a)
+    def match(user_id, award_id, kinds, entrant: false, label: nil)
+      Match.new(user_id: user_id, award_id: award_id, by: KINDS & kinds.to_a, entrant: entrant.presence, label: label)
+    end
+
+    # An address alone proves little, so it doesn't count here.
+    def in_the_draw_among(kinds)
+      return [] unless entrants
+
+      strong = kinds.select { |_, by| by.intersect?(STRONG) }.keys
+      giveaway.participations.entrants.where(user_id: strong).pluck(:user_id)
     end
 
     # Other participants, with a prize or without.
@@ -169,6 +191,10 @@ module Giveaways
       own.filter_map { |kind, hashes| kind if hashes.include?(award["#{kind}_hash"]) }
     end
 
+    def prize_counts?(match, kinds)
+      match.award_id && match.by.intersect?(kinds) && !first?(match)
+    end
+
     # The member had a prize before the other account did. One that is still being
     # checked doesn't count: nobody has said yet that it is theirs.
     def first?(match)
@@ -182,7 +208,7 @@ module Giveaways
     end
 
     def cleared
-      @cleared ||= ClearedPairs.new(giveaway, user)
+      @cleared ||= ClearedPairs.new(giveaway)
     end
 
     def hold_on_ip?
