@@ -463,6 +463,26 @@ RSpec.describe ApplicationHelper do
     end
   end
 
+  describe "#social_media_constructed_url" do
+    it "makes an address from a username" do
+      urls = { twitter: "https://x.com/kutok", facebook: "https://facebook.com/kutok", telegram: "https://t.me/kutok",
+               youtube: "https://www.youtube.com/@kutok", bluesky: "https://bsky.app/profile/kutok",
+               linkedin: "https://www.linkedin.com/in/kutok" }
+      urls.each do |type, url|
+        expect(helper.social_media_constructed_url(type, "kutok")).to eq(url)
+        expect(helper.social_media_constructed_url(type.to_s, " @kutok ")).to eq(url)
+      end
+    end
+
+    it "leaves a whole address alone" do
+      { telegram: "https://t.me/kutok", youtube: "https://www.youtube.com/channel/UC123",
+        facebook: "https://www.facebook.com/kutok", twitter: "https://twitter.com/kutok",
+        mastodon: "https://fosstodon.org/@kutok" }.each do |type, url|
+        expect(helper.social_media_constructed_url(type, url)).to eq(url)
+      end
+    end
+  end
+
   describe "#tag_colors" do
     context "when given a Tag object with color attributes" do
       let(:tag) { create(:tag, bg_color_hex: "#ff0000", text_color_hex: "#ffffff") }
