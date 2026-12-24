@@ -219,9 +219,10 @@ module Giveaways
       header = nil
       started = false
       text.lines(chomp: true).each.with_index(1) do |line, number|
-        next if skipped?(line)
-
         cells = line.split(SEPARATOR, -1).map { |cell| clean(cell) }
+        # "#" alone may be the name of the first column: "#, Game, Code".
+        next if skipped?(line) && (started || cells.first != "#" || ImportHeader.of(cells).nil?)
+
         header = ImportHeader.of(cells) unless started
         problem = header && !started ? :header : read_line(number, cells, header)
         started = true

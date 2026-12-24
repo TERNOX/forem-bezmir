@@ -164,6 +164,16 @@ RSpec.describe Giveaways::KeyImporter do
       expect(stored_codes).to eq(keys)
     end
 
+    it "knows a header that begins with the column of row numbers" do
+      importer("#\tGame\tCode\n1\tHades\tAAAAA-BBBBB-CCCC1\n#\tCeleste\tAAAAA-BBBBB-CCCC2").import
+      expect(stored_codes).to eq("AAAAA-BBBBB-CCCC1" => "Hades")
+    end
+
+    it "still skips a comment above the table" do
+      importer("# Game | Code\n#\tHades\tAAAAA-BBBBB-CCCC2\nHades | AAAAA-BBBBB-CCCC1").import
+      expect(stored_codes).to eq("AAAAA-BBBBB-CCCC1" => "Hades")
+    end
+
     it "takes them as keys when somebody says so about this very list" do
       token = importer(table).preview.doubtful_token
       preview = importer(table, doubtful: token).preview
