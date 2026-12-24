@@ -1,0 +1,43 @@
+<%# Fork-only: the list of giveaways, the same for every visitor: no current_user here.
+    What is only for some people is shown by CSS or, for the link to the admin pages, by applyApplicationPolicyToggles. %>
+<% title = t("views.giveaways.list.title") %>
+<% content_for :title, title %>
+<%= render "giveaways/meta", title: title, description: t("views.giveaways.list.description"), path: giveaways_path,
+                             image: Settings::General.main_social_image, hidden: @preview %>
+
+<main class="giveaway-page crayons-layout crayons-layout--limited-l mx-auto" id="main-content">
+  <% if @preview %>
+    <p class="crayons-notice crayons-notice--warning giveaway-preview"><%= t("views.giveaways.show.preview_disabled") %></p>
+  <% end %>
+
+  <header class="giveaway-heading giveaway-heading--list">
+    <div>
+      <h1><%= title %></h1>
+      <p><%= t("views.giveaways.list.description") %></p>
+    </div>
+    <div class="giveaway-heading__links">
+      <a href="<%= my_giveaway_awards_path %>" class="crayons-btn crayons-btn--secondary giveaway-for-members" data-no-instant><%= t("views.giveaways.app.my_games") %></a>
+      <%= application_policy_content_tag("span", record: Giveaway, query: :create?) do %>
+        <a href="<%= admin_giveaways_path %>" class="crayons-btn crayons-btn--ghost" data-no-instant><%= t("views.main.nav.manage_giveaways") %></a>
+      <% end %>
+    </div>
+  </header>
+
+  <% if @list.open.empty? && @list.upcoming.empty? %>
+    <div class="giveaway-stage giveaway-stage--over">
+      <div class="giveaway-stage__cards" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2 class="giveaway-stage__title"><%= t("views.giveaways.list.empty_title") %></h2>
+      <p><%= t("views.giveaways.list.empty_text") %></p>
+    </div>
+  <% end %>
+
+  <% { open: @list.open, upcoming: @list.upcoming, finished: @list.finished }.each do |section, cards| %>
+    <% next if cards.empty? %>
+    <section class="giveaway-section" aria-labelledby="giveaways-<%= section %>">
+      <h2 id="giveaways-<%= section %>"><%= t("views.giveaways.list.#{section}") %></h2>
+      <ul class="giveaway-list <%= "giveaway-list--finished" if section == :finished %>">
+        <%= render partial: "giveaways/card", collection: cards, as: :card %>
+      </ul>
+    </section>
+  <% end %>
+</main>

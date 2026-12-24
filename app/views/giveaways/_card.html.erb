@@ -1,0 +1,12 @@
+<%# One giveaway in the list. locals: card (Giveaways::List::Card) %>
+<li class="giveaway-list__card">
+  <%= render "giveaways/cover", giveaway: card.giveaway, pictures: card.pictures %>
+  <div class="giveaway-list__body">
+    <h3><a href="<%= giveaway_path(card.giveaway.slug) %>"><%= card.giveaway.title %></a></h3>
+    <ul class="giveaway-facts">
+      <% giveaway_facts(card.giveaway, phase: card.phase, stock: card.stock).each do |fact| %>
+        <li><%= fact %></li>
+      <% end %>
+    </ul>
+  </div>
+</li>

@@ -1,0 +1,30 @@
+<%# Fork-only: see Notifications::GiveawayAwards. While giveaways are switched off their pages don't exist, so there are no links. %>
+<% data = notification.json_data %>
+<% enabled = Settings::Giveaways.enabled %>
+<% action = notification.action %>
+<% title = data.dig("giveaway", "title") %>
+<% giveaway = enabled ? link_to(title, giveaway_path(data.dig("giveaway", "slug")), class: "crayons-link fw-bold") : tag.strong(title) %>
+<% reason = Giveaways::Cards.revoke_reason(data["revoke_reason"]) if action == "revoked" %>
+<div class="crayons-card notification">
+  <%= render "notifications/shared/profile_pic", json_data: data if data["user"] %>
+
+  <div class="notification__content">
+    <header class="mb-2">
+      <h2 class="fs-base fw-normal">
+        <%= t("views.giveaways.notification.#{action}_html", giveaway: giveaway, game: tag.strong(data.dig("item", "title"))) %>
+      </h2>
+      <p class="lh-tight"><small class="fs-s color-base-60"><%= time_ago_in_words notification.created_at, scope: :"datetime.distance_in_words_ago" %></small></p>
+    </header>
+
+    <% if action == "revoked" %>
+      <% if reason.present? %>
+        <p class="color-base-70"><%= t("views.giveaways.app.revoke_reason", reason: reason) %></p>
+      <% end %>
+    <% else %>
+      <p class="mb-3 color-base-70"><%= giveaway_notification_hint(action, data) %></p>
+      <% if enabled %>
+        <a href="<%= my_giveaway_awards_path %>" class="crayons-btn crayons-btn--secondary" data-no-instant><%= t("views.giveaways.app.my_games") %></a>
+      <% end %>
+    <% end %>
+  </div>
+</div>

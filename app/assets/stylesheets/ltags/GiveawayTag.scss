@@ -1,0 +1,88 @@
+// Fork-only: {% giveaway %} card. The picture is components/giveaway-cover.scss.
+.ltag__giveaway {
+  overflow: hidden;
+  margin: var(--su-4) 0;
+  padding: 0;
+
+  &__link {
+    display: flex;
+    flex-direction: column;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover .ltag__giveaway__title {
+      color: var(--link-color-hover, var(--accent-brand));
+    }
+
+    @media (min-width: 640px) {
+      flex-direction: row;
+      align-items: stretch;
+    }
+
+    .giveaway-cover {
+      flex-shrink: 0;
+
+      // Against the rules for pictures of a post (.text-styles img).
+      img {
+        height: 100%;
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+        object-fit: cover;
+      }
+
+      @media (min-width: 640px) {
+        width: 44%;
+        aspect-ratio: auto;
+        min-height: 200px;
+
+        // The text sets the height of the card, not a tall picture.
+        img {
+          position: absolute;
+          inset: 0;
+        }
+      }
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-width: 0;
+    padding: var(--su-4);
+
+    @media (min-width: 640px) {
+      padding: var(--su-5);
+    }
+  }
+
+  &__eyebrow {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-base);
+    color: var(--base-70);
+  }
+
+  &__title {
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--base-100);
+  }
+
+  &__text {
+    margin-top: var(--su-2);
+    font-size: var(--fs-base);
+    line-height: var(--lh-base);
+    color: var(--base-80);
+  }
+
+  &__cta {
+    margin-top: var(--su-4);
+  }
+}

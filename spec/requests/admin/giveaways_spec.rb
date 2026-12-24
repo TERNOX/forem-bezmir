@@ -141,6 +141,18 @@ RSpec.describe "Admin::Giveaways" do
     end
   end
 
+  it "offers the tag for a post once the giveaway is published" do
+    sign_in admin
+    draft = create(:giveaway, :with_key, slug: "winter")
+    get admin_giveaway_path(draft)
+    expect(response.body).not_to include("{% giveaway")
+    draft.publish
+    get admin_giveaway_path(draft)
+    expect(Nokogiri::HTML(response.body).at_css(".giveaway-embed-code").text).to eq("{% giveaway winter %}")
+    get admin_giveaway_path(create(:giveaway, :raffle, :published))
+    expect(response.body).not_to include("{% giveaway")
+  end
+
   it "leads to the page members see, for pools only" do
     sign_in create(:user, :super_admin)
     pool = create(:giveaway)

@@ -21,11 +21,17 @@ module GiveawaysHelper
     url.start_with?("http") ? url : app_url(url)
   end
 
-  # The first line under the title: when, how many are left, for whom.
-  def giveaway_facts(giveaway, stock)
-    [giveaway_time_fact(giveaway), giveaway_stock_fact(giveaway, stock),
-     (t("views.giveaways.show.from_reputation", count: giveaway.min_reputation) if giveaway.min_reputation.positive?)]
-      .compact
+  # Under the title: when, how many are left, for whom.
+  #
+  # @param phase [Symbol] Giveaway#phase
+  # @param stock [Giveaways::Stock::Counts] of the whole giveaway
+  def giveaway_facts(giveaway, phase:, stock:)
+    facts = [giveaway_time_fact(giveaway, phase), giveaway_stock_fact(giveaway, phase, stock)]
+    # Only while somebody can still meet it.
+    if phase.in?(%i[draft upcoming open]) && giveaway.min_reputation.positive?
+      facts << t("views.giveaways.show.from_reputation", count: giveaway.min_reputation)
+    end
+    facts.compact
   end
 
   # Prizes of the public list: the ones that are, or were, really there.
@@ -38,10 +44,21 @@ module GiveawaysHelper
     end
   end
 
+  # Under "you got a prize" and "your prize was sent": where it is.
+  def giveaway_notification_hint(action, data)
+    if action == "sent"
+      data["has_message"] ? t("views.giveaways.notification.message") : t("views.giveaways.notification.separately")
+    elsif data.dig("item", "delivery") == "manual"
+      t("views.giveaways.notification.by_hand")
+    else
+      t("views.giveaways.notification.key")
+    end
+  end
+
   private
 
-  def giveaway_time_fact(giveaway)
-    case giveaway.phase
+  def giveaway_time_fact(giveaway, phase)
+    case phase
     when :upcoming then t("views.giveaways.show.opens", date: giveaway_date(giveaway.opens_at))
     when :closed then t("views.giveaways.show.closed", date: giveaway_date(giveaway.closes_at))
     when :cancelled then t("views.giveaways.show.cancelled")
@@ -49,12 +66,13 @@ module GiveawaysHelper
     end
   end
 
-  def giveaway_stock_fact(giveaway, stock)
+  def giveaway_stock_fact(giveaway, phase, stock)
     return if giveaway.pool_visibility == "hidden" || giveaway.cancelled?
 
-    left = stock.values.sum(&:available)
-    total = left + stock.values.sum(&:assigned)
+    left = stock.available
+    total = left + stock.assigned
     return if total.zero?
+    return t("views.giveaways.app.games", count: total) if phase == :upcoming
 
     left.zero? ? t("views.giveaways.show.none_left") : t("views.giveaways.show.left", left: left, count: total)
   end

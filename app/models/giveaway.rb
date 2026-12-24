@@ -10,6 +10,8 @@ class Giveaway < ApplicationRecord
   resourcify
 
   KINDS = %w[pool raffle].freeze
+  # Kinds that have a page for members. The list and the embed go by it too.
+  KINDS_WITH_PAGE = %w[pool].freeze
   STATUSES = %w[draft published cancelled].freeze
   DUPLICATE_POLICIES = Settings::Giveaways::DUPLICATE_POLICIES
   REROLL_RESETS = %w[never daily].freeze
@@ -36,6 +38,7 @@ class Giveaway < ApplicationRecord
   before_validation :stamp_status_dates
   before_save :render_description
   before_destroy :refuse_with_given_prizes, prepend: true
+  after_update_commit :refresh_embeds, if: -> { saved_change_to_title? || saved_change_to_banner_image? }
 
   validates :title, presence: true, length: { maximum: 150 }
   validates :slug, presence: true, length: { maximum: SLUG_LENGTH }, format: { with: SLUG_FORMAT },
@@ -60,6 +63,10 @@ class Giveaway < ApplicationRecord
   validate :raffle_keeps_draw_time, if: -> { raffle? && published? && will_save_change_to_closes_at? }
   validate :prizes_have_notification_address,
            if: -> { published? && (will_save_change_to_status? || will_save_change_to_notify_email?) }
+
+  scope :with_page, -> { where(kind: KINDS_WITH_PAGE) }
+  # Members have seen it, or could have. A cancelled one keeps its page.
+  scope :ever_published, -> { where.not(published_at: nil) }
 
   # An unsaved giveaway with the site-wide defaults filled in.
   def self.with_defaults(attributes = {})
@@ -93,6 +100,10 @@ class Giveaway < ApplicationRecord
 
     in_stock = in_stock? if in_stock.nil?
     pool? && !in_stock ? :exhausted : :open
+  end
+
+  def page?
+    kind.in?(KINDS_WITH_PAGE)
   end
 
   # The moment members could first take part; nil for a draft.
@@ -199,6 +210,10 @@ class Giveaway < ApplicationRecord
     return if notification_email.present? || !items.exists?(delivery: "manual")
 
     errors.add(:base, I18n.t("models.giveaway.notify_email_required"))
+  end
+
+  def refresh_embeds
+    Giveaways::RefreshEmbedsWorker.perform_async(id)
   end
 
   # Prizes already given must stay in the log and on "My games": cancel instead.

@@ -13,7 +13,7 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
-    <% if @giveaway.pool? %>
+    <% if @giveaway.page? %>
       <%= link_to "View page", giveaway_path(@giveaway.slug), class: "crayons-btn crayons-btn--secondary", target: "_blank", rel: "noopener" %>
     <% end %>
     <%= link_to "Who got what", admin_giveaway_awards_path(giveaway_id: @giveaway.id), class: "crayons-btn crayons-btn--secondary" %>
@@ -38,6 +38,8 @@
 <% end %>
 
 <%= render "status", undelivered: @awards_count.slice("held", "pending").values.sum %>
+
+<%= render "embed_code" if @giveaway.page? && @giveaway.published_at %>
 
 <section id="giveaway-prizes" class="crayons-card p-4 mb-4" data-controller="giveaway-prizes"
          data-giveaway-prizes-pending-value="<%= @items.any?(&:looking_for_metadata?) %>">

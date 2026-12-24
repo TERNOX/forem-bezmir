@@ -88,7 +88,7 @@
         <% if @giveaway.banner_image.present? %>
           <%= giveaway_checkbox(f, :remove_banner_image, "Remove the picture") %>
         <% end %>
-        <%= giveaway_field(f, :slug, "Address", "The end of the page address: /giveaways/… Latin letters, digits and dashes. Empty: made from the title.") do %>
+        <%= giveaway_field(f, :slug, "Address", "The end of the page address: /giveaways/… Latin letters, digits and dashes. Empty: made from the title.#{' Links to the old address stop working, also the ones in posts.' if @giveaway.published_at}") do %>
           <%= f.text_field :slug, class: "crayons-textfield", maxlength: Giveaway::SLUG_LENGTH, pattern: "[0-9A-Za-z_\\-]+" %>
         <% end %>
         <% if pool %>

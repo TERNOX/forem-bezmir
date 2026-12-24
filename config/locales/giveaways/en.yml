@@ -1,5 +1,13 @@
 ---
 en:
+  liquid_tags:
+    giveaway_tag:
+      not_found: Giveaway not found or not published yet.
+      not_published: This giveaway isn't published yet. Publish it first, then add it to a post.
+      raffle: Raffles can't be added to a post yet.
+      text: Three random games for everybody to choose from.
+      open: Go to the giveaway
+      gone: This giveaway no longer exists
   mailers:
     giveaway_mailer:
       award_delivered:
@@ -65,6 +73,23 @@ en:
       assigned: Somebody already got this one, so it can't be deleted
   views:
     giveaways:
+      list:
+        title: Game giveaways
+        description: Game keys and other gifts for members of the community.
+        all: All giveaways
+        open: Open now
+        upcoming: Coming soon
+        finished: Finished
+        empty_title: No giveaways are open right now
+        empty_text: A new one will appear on this page as soon as there is one.
+      notification:
+        granted_html: "The organizer of the giveaway “%{giveaway}” gives you “%{game}”."
+        sent_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was sent."
+        revoked_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was cancelled."
+        key: Your key is waiting on the “My games” page.
+        by_hand: This prize is sent by hand, so it won't come at once.
+        message: The organizer left you a message. It is waiting on the “My games” page.
+        separately: Look for it in your email or among your gifts in a store such as Steam. If you can't find the email, check your spam folder.
       show:
         date_format: "%B %-d, %H:%M"
         eyebrow: Game giveaway

@@ -7,7 +7,8 @@ module Giveaways
     # @return [String, nil] why it was not done
     def call(giveaway:, actor:)
       winners = User.where(id: giveaway.awards.undelivered.select(:user_id))
-      Giveaways.exclusively(giveaway, actor, *winners) do |current|
+      returned = []
+      error = Giveaways.exclusively(giveaway, actor, *winners) do |current|
         next if current.cancelled?
         next current.errors.full_messages.to_sentence unless current.cancel
 
@@ -15,6 +16,8 @@ module Giveaways
         Log.call("giveaway_cancelled", giveaway: current, actor: actor, taken_back: returned.size)
         nil
       end
+      returned.each { |award| Notifications::GiveawayAwardWorker.queue(award, "revoked") }
+      error
     end
 
     def take_back(award, giveaway, actor)

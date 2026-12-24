@@ -5,10 +5,11 @@ module Giveaways
       # @param to_stock [Boolean] may somebody else get this key or copy?
       # @param known_handed_over [Boolean] did the person see on the page that the
       #   winner has the gift, or may know the key?
-      # @param reason [String, nil] shown to the member on "My games"
+      # @param reason [String, nil] shown to the member on "My games" and in the notification
       # @return [String, nil] why it was not done
       def self.call(award:, actor:, to_stock:, known_handed_over:, reason: nil)
-        Giveaways.exclusively(award.giveaway, award.user, actor) do |giveaway|
+        taken_back = nil
+        error = Giveaways.exclusively(award.giveaway, award.user, actor) do |giveaway|
           current = giveaway.awards.lock.find(award.id)
           if current.revoked?
             next "It was already taken back#{" by #{Log.label(current.revoked_by)}" if current.revoked_by}."
@@ -25,8 +26,11 @@ module Giveaways
           Log.call("award_revoked", giveaway: giveaway, user: current.user, actor: actor, award: current,
                                     item: current.item, reason: current.revoke_reason,
                                     prize: to_stock ? "can be given again" : "put aside")
+          taken_back = current
           nil
         end
+        Notifications::GiveawayAwardWorker.queue(taken_back, "revoked") if taken_back
+        error
       end
     end
   end

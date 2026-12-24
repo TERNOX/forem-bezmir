@@ -1,0 +1,18 @@
+<%# Description and link preview. locals: title, description, path, image, hidden (true: search engines stay away) %>
+<%= content_for :page_meta do %>
+  <link rel="canonical" href="<%= app_url(path) %>" />
+  <meta name="description" content="<%= description %>">
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="<%= app_url(path) %>" />
+  <meta property="og:title" content="<%= title %>" />
+  <meta property="og:description" content="<%= description %>" />
+  <meta property="og:site_name" content="<%= community_name %>" />
+  <meta property="og:image" content="<%= image %>" />
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= title %>">
+  <meta name="twitter:description" content="<%= description %>">
+  <meta name="twitter:image:src" content="<%= image %>">
+  <% if hidden %>
+    <meta name="robots" content="noindex">
+  <% end %>
+<% end %>

@@ -13,12 +13,11 @@ module Giveaways
       item = award.item
       prize(item).merge(id: award.id, status: award.status, winnerPrompt: item.winner_prompt,
                         winnerNote: award.winner_note, hasMessage: award.encrypted_admin_message.present?,
-                        revokeReason: revoke_reason(award))
+                        revokeReason: revoke_reason(award.revoke_reason))
     end
 
     # The site's own reasons are translated, the others are shown as somebody wrote them.
-    def revoke_reason(award)
-      reason = award.revoke_reason
+    def revoke_reason(reason)
       reason.in?(GiveawayAward::SITE_REASONS) ? I18n.t("views.giveaways.app.revoked_#{reason}") : reason
     end
   end

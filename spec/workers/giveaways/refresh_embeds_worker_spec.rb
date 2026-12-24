@@ -1,0 +1,38 @@
+require "rails_helper"
+
+RSpec.describe Giveaways::RefreshEmbedsWorker do
+  let(:giveaway) { create(:giveaway, :published, title: "Old title", slug: "winter") }
+  let(:address) { "https://#{Settings::General.app_domain}/giveaways/winter" }
+  let(:article) do
+    create(:article, body_markdown: "---\ntitle: A post\npublished: true\n---\n\nLook {% giveaway winter %}")
+  end
+  let(:comment) { create(:comment, commentable: article, body_markdown: "Here {% embed #{address} %}") }
+
+  before do
+    allow(Settings::Giveaways).to receive(:enabled).and_return(true)
+    giveaway
+    [article, comment].each { |record| SyncLiquidEmbedReferencesWorker.new.perform(record.class.name, record.id) }
+  end
+
+  it "shows the new title in posts and comments" do
+    giveaway.update!(title: "New title")
+    expect(described_class.jobs.pluck("args")).to eq([[giveaway.id]])
+    described_class.drain
+    [article, comment].each do |record|
+      expect(record.reload.processed_html).to include("New title")
+      expect(record.processed_html).not_to include("Old title")
+    end
+  end
+
+  it "is not needed for changes the card doesn't show" do
+    giveaway.update!(min_reputation: 50, closes_at: 1.day.from_now, description_markdown: "Hello")
+    expect(described_class.jobs).to be_empty
+  end
+
+  it "survives what was deleted meanwhile" do
+    giveaway.update!(title: "New title")
+    comment.delete
+    expect { described_class.drain }.not_to raise_error
+    expect { described_class.new.perform(0) }.not_to raise_error
+  end
+end
