@@ -326,11 +326,14 @@ module ApplicationHelper
     admin_action.respond_to?(:rfc3339) ? admin_action.rfc3339 : admin_action.to_s
   end
 
+  # @param handle [String] a username, or the whole address of the account
   def social_media_constructed_url(social_media_type, handle)
-    if social_media_type.to_s == "mastodon"
-      handle
-    elsif social_media_type.to_s == "twitter"
-      handle
+    handle = handle.to_s.strip
+    return handle if handle.match?(%r{\Ahttps?://}i) || social_media_type.to_s == "mastodon"
+
+    handle = handle.delete_prefix("@")
+    if social_media_type.to_s == "twitter"
+      "https://x.com/#{handle}"
     elsif social_media_type.to_s == "bluesky"
       "https://bsky.app/profile/#{handle}"
     elsif social_media_type.to_s == "linkedin"

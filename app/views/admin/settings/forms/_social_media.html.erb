@@ -18,7 +18,7 @@
             <div class="crayons-field">
               <%= admin_config_label platform %>
               <p class="crayons-field__description">
-              <%= platform == "mastodon" ? "Mastodon complete URL including \"https://\"" : "#{platform.capitalize} username" %>
+              <%= platform == "mastodon" ? "Mastodon complete URL including \"https://\"" : "#{platform.capitalize} username or complete URL including \"https://\"" %>
               </p>
               <%= social_media_field.text_field platform,
                                                 class: "crayons-textfield",
