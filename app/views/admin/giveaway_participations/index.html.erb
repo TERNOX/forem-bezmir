@@ -1,8 +1,13 @@
 <% content_for :h1, "Giveaways" %>
 <header class="admin__header mb-4">
   <p class="fs-s mb-1"><%= link_to "← #{@giveaway.title}", admin_giveaway_path(@giveaway) %></p>
-  <h1 class="fs-3xl fw-bold">Members</h1>
-  <p class="color-base-60">Everybody who opened this giveaway, and everybody you blocked.</p>
+  <% if @giveaway.raffle? %>
+    <h1 class="fs-3xl fw-bold">Entrants: <%= @entrants_count %></h1>
+    <p class="color-base-60">Everybody who entered this raffle, also those who left it or can't take part any more, and everybody you blocked.</p>
+  <% else %>
+    <h1 class="fs-3xl fw-bold">Members</h1>
+    <p class="color-base-60">Everybody who opened this giveaway, and everybody you blocked.</p>
+  <% end %>
 </header>
 
 <%= form_with local: true, url: admin_giveaway_giveaway_participations_path(@giveaway), method: :get, class: "giveaway-filters mb-4" do |f| %>
@@ -12,10 +17,15 @@
   </label>
   <div class="giveaway-filters__buttons">
     <button type="submit" class="crayons-btn">Show</button>
-    <% if params[:blocked] || params[:q].present? %>
+    <% if params[:blocked] || params[:marked] || params[:q].present? %>
       <%= link_to "Show all", admin_giveaway_giveaway_participations_path(@giveaway), class: "crayons-btn crayons-btn--ghost" %>
-    <% elsif @blocked_count.positive? %>
-      <%= link_to "Blocked: #{@blocked_count}", admin_giveaway_giveaway_participations_path(@giveaway, blocked: 1), class: "crayons-btn crayons-btn--ghost" %>
+    <% else %>
+      <% if @blocked_count.positive? %>
+        <%= link_to "Blocked: #{@blocked_count}", admin_giveaway_giveaway_participations_path(@giveaway, blocked: 1), class: "crayons-btn crayons-btn--ghost" %>
+      <% end %>
+      <% if @pairs.present? %>
+        <%= link_to "Maybe one person: #{@pairs.size}", admin_giveaway_giveaway_participations_path(@giveaway, marked: 1), class: "crayons-btn crayons-btn--ghost" %>
+      <% end %>
     <% end %>
   </div>
 <% end %>
@@ -32,10 +42,15 @@
               <% if participation.blocked? %><span class="c-indicator c-indicator--danger">Blocked</span><% end %>
             </p>
             <p class="fs-s color-base-70">
+              <% if @giveaway.raffle? %><%= participation.entered_at ? "entered on #{giveaway_time(participation.entered_at)}" : "doesn't take part" %> ·<% end %>
               reputation <%= user.reputation_score %>
               <% if participation.offer_drawn_at %>· last cards <%= giveaway_time(participation.offer_drawn_at) %> · <%= pluralize(participation.rerolls_used, "reroll") %><% end %>
               · <%= link_to pluralize(@prizes[user.id].to_i, "prize"), admin_giveaway_awards_path(giveaway_id: @giveaway.id, q: user.username) %>
             </p>
+            <% marks = giveaway_entry_marks(@pairs[user.id], @accounts) if @pairs&.key?(user.id) %>
+            <% if marks.present? %>
+              <p class="fs-s">Maybe one person: <%= marks.join(" · ") %></p>
+            <% end %>
             <% if participation.blocked? %>
               <p class="fs-s">
                 Blocked on <%= giveaway_time(participation.blocked_at) %><%= " by @#{participation.blocked_by.username}" if participation.blocked_by %><%= ": #{participation.blocked_reason}" if participation.blocked_reason.present? %>
@@ -61,7 +76,7 @@
 
 <section class="crayons-card p-4 mb-4">
   <h2 class="fs-xl fw-bold mb-2">Block a member</h2>
-  <p class="color-base-70 mb-3">They can't take anything from this giveaway any more. Prizes they already have stay theirs until you take them back.</p>
+  <p class="color-base-70 mb-3">They can't take <%= @giveaway.raffle? ? "part in this raffle" : "anything from this giveaway" %> any more. Prizes they already have stay theirs until you take them back.</p>
   <%= form_with local: true, url: block_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, class: "giveaway-form",
                 data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
     <%= render "admin/giveaways/form_errors" %>

@@ -8,14 +8,15 @@
 #    to write, also in the log. An account can't be deleted in the middle: that
 #    would wait for the giveaway it created. Nobody else waits.
 # 2. The giveaway:
-#    - FOR SHARE when a member acts (Pool::MemberAction). Members don't wait for
+#    - FOR SHARE when a member acts (MemberAction). Members don't wait for
 #      each other, only for the changes below, and what they read stays true
 #      until they are done: status, dates, tiers, prizes;
 #    - FOR UPDATE for changes to its prizes or awards as a whole: key import,
 #      joining two prizes, deleting a prize or the giveaway, removing or merging
-#      an account, and for everything an admin does with a member's prize
-#      (.exclusively). No member is in the middle of something then. A plain UPDATE of
-#      the giveaway (saving the form, cancelling) waits for members just the same;
+#      an account, the draw of a raffle, and for everything an admin does with a
+#      member's prize (.exclusively). No member is in the middle of something then.
+#      A plain UPDATE of the giveaway (saving the form, cancelling) waits for
+#      members just the same;
 #    - FOR KEY SHARE for a change of one prize or one key. Such a change writes
 #      the log at the end, and that needs the giveaway row.
 # 3. The member's participation FOR UPDATE: one request of a member at a time.
@@ -25,7 +26,9 @@
 #    not need them: no member is taking anything then.
 # 5. Prizes by id, then awards, then units.
 #
-# Sightings are written before all this, in a transaction of their own.
+# Sightings are written before all this, in a transaction of their own. Raffle::Draw
+# learns who wins only after step 2, so it locks the winners' accounts with NOWAIT:
+# whoever never waits can't be waited for in a circle.
 #
 # After waiting for a lock read again whatever the decision depends on.
 module Giveaways

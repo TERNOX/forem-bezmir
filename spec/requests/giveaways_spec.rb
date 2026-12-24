@@ -147,10 +147,78 @@ RSpec.describe "Giveaways" do
     end
   end
 
-  it "has no page for a raffle and an unknown address" do
-    create(:giveaway, :raffle, :published, slug: "raffle")
-    expect { get "/giveaways/raffle" }.to raise_error(ActiveRecord::RecordNotFound)
+  it "has no page at an unknown address" do
     expect { get "/giveaways/nothing-here" }.to raise_error(ActiveRecord::RecordNotFound)
+  end
+
+  describe "a raffle" do
+    let(:raffle) do
+      create(:giveaway, :raffle, title: "Big draw", slug: "big-draw", closes_at: Time.utc(2030, 1, 5, 18))
+    end
+    let(:hades) { create(:giveaway_item, giveaway: raffle, title: "Hades", steam_app_id: 1_145_360) }
+    let(:main) { Nokogiri::HTML(response.body).at_css("main") }
+    let(:payload) { JSON.parse(main.at_css("#giveaway-app")["data-giveaway"]) }
+
+    before do
+      create_list(:giveaway_unit, 2, item: hades)
+      card = create(:giveaway_item, :manual, giveaway: raffle, title: "Steam card", note: "For any game")
+      card.add_manual_units!(1, created_by: nil)
+      raffle.publish
+    end
+
+    it "shows the prizes, the time of the draw in Kyiv and its own rules" do
+      get "/giveaways/big-draw"
+      expect(main.at_css(".giveaway-hero__eyebrow").text).to eq("Raffle")
+      expect(main.css(".giveaway-facts li").map(&:text))
+        .to eq(["Draw on January 5, 20:00", "3 prizes", "Reputation from 10"])
+      prizes = main.css(".giveaway-prizes-list li").map { |prize| prize.text.squish }
+      expect(prizes).to match([include("Hades", "2 copies", "Store page"),
+                               include("Steam card", "For any game", "Sent by hand")])
+      expect(main.text).to include("Enter the raffle.", "The site draws the winners.", "who won what")
+      expect(main.text).not_to match(/reroll|three (random )?games/i)
+      expect(payload["giveaway"]).to include("kind" => "raffle", "closesAt" => raffle.closes_at.iso8601)
+      expect(response.body).not_to include(*raffle.units.filter_map(&:code))
+      expect(Nokogiri::HTML(response.body).at_css("meta[property='og:description']")["content"])
+        .to include("Raffle “Big draw”")
+    end
+
+    it "is the same page after the draw: the winners come with the state" do
+      get "/giveaways/big-draw"
+      before = main.to_html
+      winner = create(:user)
+      create(:giveaway_award, unit: hades.units.first, user: winner, source: "draw")
+      raffle.update_columns(drawn_at: raffle.closes_at)
+      Timecop.travel(raffle.closes_at + 1.hour) { get "/giveaways/big-draw" }
+      after = Nokogiri::HTML(response.body).at_css("main")
+      expect(after.to_html).not_to include(winner.username)
+      prizes = [Nokogiri::HTML(before), after].map { |html| html.at_css(".giveaway-prizes-list").to_html }
+      expect(prizes.uniq.size).to eq(1)
+    end
+
+    it "is a preview for its managers before it is published" do
+      raffle.update_columns(status: "draft", published_at: nil)
+      expect { get "/giveaways/big-draw" }.to raise_error(ActiveRecord::RecordNotFound)
+      sign_in raffle.created_by
+      get "/giveaways/big-draw"
+      expect(main.text).to include("Preview", "Hades")
+      expect(payload["preview"]).to eq([])
+    end
+
+    def section(name)
+      Nokogiri::HTML(response.body).at_css("section[aria-labelledby='giveaways-#{name}']")
+    end
+
+    it "is on the list before, during and after the draw" do
+      get "/giveaways"
+      expect(section(:open).text).to include("Big draw", "Draw on January 5, 20:00")
+      raffle.update_columns(closes_at: 1.minute.ago)
+      get "/giveaways"
+      expect(section(:drawing).text).to include("Big draw", "Drawing the winners")
+      expect(response.body).not_to include("No giveaways are open right now")
+      raffle.update_columns(drawn_at: Time.current)
+      get "/giveaways"
+      expect(section(:finished).text).to include("Big draw")
+    end
   end
 
   describe "the list" do
@@ -276,8 +344,15 @@ RSpec.describe "Giveaways" do
       expect(app.keys).to include(*reasons.map { |reason| :"reason_#{reason}" })
       codes = %i[error_sign_in error_not_eligible error_limit_reached error_not_offered error_no_rerolls
                  error_no_offer error_rate_limited error_try_again error_not_ready error_unreadable
-                 sold_out extra_wait no_other_games]
+                 sold_out extra_wait no_other_games error_already_won]
       expect(app.keys).to include(*codes)
+    end
+
+    it "are in the app wherever it asks for one" do
+      sources = Rails.root.glob("app/javascript/giveaways/*.{js,jsx}").map(&:read).join
+      used = sources.scan(/'(raffle_[a-z_]+)'/).flatten.uniq
+      expect(used.size).to be > 20
+      expect(I18n.t("views.giveaways.app").keys).to include(*used.map(&:to_sym))
     end
   end
 end

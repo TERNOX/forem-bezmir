@@ -1,7 +1,7 @@
 module Giveaways
   # What the giveaway page knows about its visitor, as JSON. Only reads. Holds
-  # nothing about other members and no number of keys left, and never a key: an
-  # award says only that there is one.
+  # nothing about other members except the public winners of a raffle, no number of
+  # keys left, and never a key: an award says only that there is one.
   class MemberState
     def self.call(...)
       new(...).call
@@ -24,6 +24,7 @@ module Giveaways
         minReputation: giveaway.min_reputation,
         phase: giveaway.phase,
         pool: (pool if user && giveaway.pool?),
+        raffle: (Raffle::State.call(giveaway, user, participation) if giveaway.raffle?),
         awards: user ? awards : []
       }
     end

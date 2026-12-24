@@ -1,11 +1,11 @@
-<% in_stock = @items.any? { |item| @stock[item.id].available.positive? } %>
+<% left = @items.sum { |item| @stock[item.id].available } %>
 <% given = @items.sum { |item| @stock[item.id].assigned } %>
 <header class="admin__header mb-4 flex flex-wrap items-start justify-between gap-4">
   <div>
     <p class="fs-s mb-1"><%= link_to "← Giveaways", admin_giveaways_path %></p>
     <h1 class="fs-3xl fw-bold"><%= @giveaway.title %></h1>
     <p class="flex flex-wrap items-center gap-2 mt-1">
-      <%= giveaway_phase_badge(@giveaway, in_stock: in_stock) %>
+      <%= giveaway_phase_badge(@giveaway, in_stock: left.positive?) %>
       <span class="c-indicator"><%= Admin::GiveawaysHelper::KIND_LABELS[@giveaway.kind] %></span>
       <span class="fs-s color-base-60">
         from reputation <%= @giveaway.min_reputation %><% if @giveaway.closes_at %> · <%= @giveaway.raffle? ? "draw" : "closes" %> <%= giveaway_time(@giveaway.closes_at) %><% end %>
@@ -17,7 +17,7 @@
       <%= link_to "View page", giveaway_path(@giveaway.slug), class: "crayons-btn crayons-btn--secondary", target: "_blank", rel: "noopener" %>
     <% end %>
     <%= link_to "Who got what", admin_giveaway_awards_path(giveaway_id: @giveaway.id), class: "crayons-btn crayons-btn--secondary" %>
-    <%= link_to "Members", admin_giveaway_giveaway_participations_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to @entrants_count ? "Entrants: #{@entrants_count}" : "Members", admin_giveaway_giveaway_participations_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Keys", admin_giveaway_giveaway_units_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Settings", edit_admin_giveaway_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Log", admin_giveaway_giveaway_events_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
@@ -51,7 +51,7 @@
   </section>
 <% end %>
 
-<%= render "status", undelivered: @awards_count.slice("held", "pending").values.sum %>
+<%= render "status", undelivered: @awards_count.slice("held", "pending").values.sum, left: left %>
 
 <%= render "embed_code" if @giveaway.page? && @giveaway.published_at %>
 

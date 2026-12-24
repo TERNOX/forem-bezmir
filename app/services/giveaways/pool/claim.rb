@@ -40,28 +40,14 @@ module Giveaways
         unit = take_unit
         return sold_out unless unit
 
-        award = give(unit, signals)
+        award = Awards::Give.call(unit: unit, user: user, source: "pick", signals: signals, actor: user)
         allowance.limit_reached? ? Offer.new(giveaway, participation).clear! : refresh_offer
         Result.new(award: award)
       end
 
-      # A held prize is the member's like any other: it takes a slot and nobody else
-      # can get the key. Only the key itself has to wait for a moderator.
-      def give(unit, signals)
-        held = signals.verdict == :hold
-        details = held ? { status: "held", hold_reason: signals.grounds.join(", ") } : {}
-        award = unit.give_to!(user, source: "pick", **signals.evidence, **details)
-        log("award_created", item: unit.item, award: award, status: award.status, slot: award.slot)
-        log("award_held", item: unit.item, award: award, same: award.hold_reason) if held
-        award
-      end
-
-      # Logged once, however often the button is pressed.
       def refuse_duplicate(signals)
-        unless giveaway.events.exists?(action: "claim_blocked", user_id: user.id)
-          log("claim_blocked", item: giveaway.items.find_by(id: item_id), same: signals.grounds.join(", "),
-                               as: signals.accused_names)
-        end
+        Awards::Give.refuse(giveaway: giveaway, user: user, signals: signals, actor: user,
+                            item: giveaway.items.find_by(id: item_id))
         refuse(:duplicate_suspected)
       end
 

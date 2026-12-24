@@ -1,4 +1,6 @@
-<%# What members see now and the button that changes it. locals: undelivered (prizes promised but not handed over) %>
+<%# What members see now and the buttons that change it.
+    locals: undelivered (prizes promised but not handed over), left (prizes that can still be given) %>
+<% phase = @giveaway.phase if @giveaway.raffle? %>
 <section class="crayons-card p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
   <div class="giveaway-status__text">
     <% if @giveaway.draft? %>
@@ -6,7 +8,11 @@
       <p class="color-base-70"><%= @items.any? ? "Check the prizes and publish." : "Add prizes, then publish." %></p>
     <% elsif @giveaway.published? %>
       <p class="fw-bold">Published on <%= giveaway_time(@giveaway.published_at) %>.</p>
-      <p class="color-base-70">You can still add prizes and change the settings.</p>
+      <% if @giveaway.raffle? %>
+        <p class="color-base-70">Entrants: <%= @entrants_count %>. <%= giveaway_draw_news(@giveaway, left: left, can_win: @can_win_count) %></p>
+      <% else %>
+        <p class="color-base-70">You can still add prizes and change the settings.</p>
+      <% end %>
     <% else %>
       <p class="fw-bold">Cancelled on <%= giveaway_time(@giveaway.cancelled_at) %>. Members can't take part.</p>
       <p class="color-base-70">
@@ -23,6 +29,15 @@
     <% end %>
   </div>
   <div class="flex flex-wrap gap-2">
+    <% if Settings::Giveaways.enabled %>
+      <% if phase == :drawing %>
+        <%= button_to "Draw now", draw_admin_giveaway_path(@giveaway), params: { prizes: left }, class: "crayons-btn",
+                                                                       form: { data: { confirm: "Draw #{pluralize(left, 'prize')} now? This can't be undone." } } %>
+      <% elsif phase == :drawn && left.positive? && @can_win_count.positive? %>
+        <%= button_to "Draw for the remaining #{pluralize(left, 'prize')}", draw_admin_giveaway_path(@giveaway), params: { prizes: left }, class: "crayons-btn",
+                                                                                                                 form: { data: { confirm: "Draw #{pluralize(left, 'prize')} among the #{pluralize(@can_win_count, 'entrant')} who had no prize here? The winners get their emails at once." } } %>
+      <% end %>
+    <% end %>
     <% unless @giveaway.cancelled? %>
       <% ask = "Cancel this giveaway? Members won't be able to take part. Unused keys stay here." %>
       <% ask += " #{pluralize(undelivered, 'prize')} not sent yet will be taken back from the winners. If you still want to send them, do it first." if undelivered.positive? %>

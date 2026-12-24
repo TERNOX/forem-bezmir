@@ -21,6 +21,7 @@ class GiveawaysController < ApplicationController
 
     @payload = Giveaways::PagePayload.call(@giveaway)
     @stock = Giveaways::Stock.by_item(@giveaway)
-    @winners = Giveaways::Winners.call(@giveaway)
+    # Winners of a raffle come with the member's state: they appear while the page is open.
+    @winners = @giveaway.pool? ? Giveaways::Winners.call(@giveaway) : []
   end
 end

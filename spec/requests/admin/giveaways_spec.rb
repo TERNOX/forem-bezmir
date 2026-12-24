@@ -149,18 +149,160 @@ RSpec.describe "Admin::Giveaways" do
     draft.publish
     get admin_giveaway_path(draft)
     expect(Nokogiri::HTML(response.body).at_css(".giveaway-embed-code").text).to eq("{% giveaway winter %}")
-    get admin_giveaway_path(create(:giveaway, :raffle, :published))
-    expect(response.body).not_to include("{% giveaway")
+    get admin_giveaway_path(create(:giveaway, :raffle, :published, slug: "draw"))
+    expect(response.body).to include("{% giveaway draw %}")
   end
 
-  it "leads to the page members see, for pools only" do
+  it "leads to the page members see" do
     sign_in create(:user, :super_admin)
-    pool = create(:giveaway)
-    raffle = create(:giveaway, :raffle)
-    get admin_giveaway_path(pool)
-    expect(response.body).to include(%(href="/giveaways/#{pool.slug}"))
-    get admin_giveaway_path(raffle)
-    expect(response.body).not_to include(%(href="/giveaways/#{raffle.slug}"))
+    [create(:giveaway), create(:giveaway, :raffle)].each do |giveaway|
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include(%(href="/giveaways/#{giveaway.slug}"))
+    end
+  end
+
+  describe "a raffle" do
+    let(:raffle) { create(:giveaway, :raffle, :published, title: "Big draw", created_by: moderator) }
+
+    before do
+      allow(Settings::Giveaways).to receive(:enabled).and_return(true)
+      sign_in moderator
+    end
+
+    def main
+      Nokogiri::HTML(response.body).at_css("main")
+    end
+
+    def text
+      main.text.squish
+    end
+
+    def draw_form
+      main.at_css("form[action='#{draw_admin_giveaway_path(raffle)}']")
+    end
+
+    def entrant(**attributes)
+      user = create(:user, reputation_score: 10, created_at: 1.year.ago)
+      create(:giveaway_participation, giveaway: raffle, user: user, entered_at: Time.current, **attributes)
+      user
+    end
+
+    it "says how many take part and what happens with the draw" do
+      2.times { entrant }
+      get admin_giveaway_path(raffle)
+      expect(text).to include("Entrants: 2", "The site draws the winners on", "Kyiv time")
+      expect(draw_form).to be_nil
+
+      raffle.update_columns(closes_at: 1.minute.ago)
+      get admin_giveaway_path(raffle)
+      expect(text).to include("draws the winners within a few minutes")
+      expect(draw_form.at_css("button").text).to eq("Draw now")
+      expect(draw_form["data-confirm"]).to include("Draw 1 prize now?")
+
+      Giveaways::Raffle::Draw.call(giveaway: raffle)
+      get admin_giveaway_path(raffle)
+      expect(text).to include("The winners were drawn on")
+      expect(draw_form).to be_nil
+    end
+
+    it "is on the list with the number of entrants" do
+      2.times { entrant }
+      get admin_giveaways_path
+      expect(text).to match(/Big draw.*Entrants ?2/)
+      expect(text).not_to include("not drawn")
+    end
+
+    it "draws again for prizes that are left" do
+      2.times { entrant }
+      raffle.update_columns(closes_at: 1.minute.ago)
+      first = Giveaways::Raffle::Draw.call(giveaway: raffle).awards.sole
+      create(:giveaway_unit, item: raffle.items.sole)
+      get admin_giveaways_path
+      expect(text).to include("1 prize not drawn")
+      get admin_giveaway_path(raffle)
+      expect(draw_form.at_css("button").text).to eq("Draw for the remaining 1 prize")
+      expect(draw_form["data-confirm"]).to include("among the 1 entrant who had no prize")
+
+      prizes = draw_form.at_css("input[name=prizes]")["value"]
+      post draw_admin_giveaway_path(raffle), params: { prizes: prizes }
+      second = raffle.awards.order(:id).last
+      expect(second.user).not_to eq(first.user)
+      expect(flash[:success]).to eq("1 winner: @#{second.user.username}.")
+      # Pressed twice.
+      post draw_admin_giveaway_path(raffle), params: { prizes: prizes }
+      expect(raffle.awards.count).to eq(2)
+
+      create(:giveaway_unit, item: raffle.items.sole)
+      get admin_giveaway_path(raffle)
+      expect(text).to include("every entrant has had one")
+      expect(draw_form).to be_nil
+    end
+
+    it "doesn't promise a draw while giveaways are switched off" do
+      raffle.update_columns(closes_at: 1.minute.ago)
+      allow(Settings::Giveaways).to receive(:enabled).and_return(false)
+      get admin_giveaway_path(raffle)
+      expect(text).to include("when giveaways are switched on again")
+      expect(draw_form).to be_nil
+    end
+
+    it "says when nobody could win" do
+      raffle.update_columns(closes_at: 1.minute.ago)
+      post draw_admin_giveaway_path(raffle), params: { prizes: 1 }
+      expect(flash[:success]).to eq("Nobody won: there is no entrant left who may take part.")
+      expect(raffle.reload.phase).to eq(:drawn)
+    end
+
+    it "lets only people who manage the raffle draw" do
+      entrant
+      raffle.update_columns(closes_at: 1.minute.ago)
+      sign_in create(:user, :tag_moderator)
+      expect { post draw_admin_giveaway_path(raffle) }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(raffle.awards).to be_empty
+    end
+
+    it "lists the entrants with marks on both accounts of a pair, and filters them" do
+      first = entrant
+      second = entrant(flags: { "matches" => [{ "user_id" => first.id, "by" => %w[device email] }] })
+      left = entrant(entered_at: nil)
+      get admin_giveaway_giveaway_participations_path(raffle)
+      expect(text).to include("Entrants: 2", "Maybe one person: 2", "@#{left.username}", "doesn't take part",
+                              "same device and same mailbox as @#{first.username}",
+                              "same device and same mailbox as @#{second.username}")
+      get admin_giveaway_giveaway_participations_path(raffle, marked: 1)
+      expect(text).to include("@#{first.username}", "@#{second.username}")
+      expect(text).not_to include("@#{left.username}")
+
+      # Marks don't outlive the account they are about.
+      second.destroy!
+      get admin_giveaway_giveaway_participations_path(raffle)
+      expect(text).not_to include("Maybe one person", "@#{second.username}")
+    end
+
+    it "has a form without the settings of a pool, and explains the draw time after the draw" do
+      get edit_admin_giveaway_path(raffle)
+      expect(text).to include("Draw winners at", "Kyiv time", "takes the next entrant instead")
+      expect(text).not_to match(/reroll/i)
+      raffle.update_columns(closes_at: 1.hour.ago, drawn_at: 1.minute.ago)
+      get edit_admin_giveaway_path(raffle)
+      expect(text).to include("A later time opens the raffle again")
+      get edit_admin_giveaway_path(create(:giveaway, created_by: moderator))
+      expect(text).not_to include("Draw winners at")
+    end
+
+    it "says in clear words why it can't be published" do
+      draft = create(:giveaway, :raffle, created_by: moderator, closes_at: nil)
+      problems = lambda do
+        patch publish_admin_giveaway_path(draft)
+        expect(draft.reload).to be_draft
+        flash[:danger]
+      end
+      expect(problems.call).to include("Add at least one prize before publishing")
+      create(:giveaway_unit, item: create(:giveaway_item, giveaway: draft))
+      expect(problems.call).to include("Set the time of the draw")
+      draft.update_columns(closes_at: 1.minute.ago)
+      expect(problems.call).to include("The time of the draw must be in the future. It is in Kyiv time")
+    end
   end
 
   describe "creating and changing" do

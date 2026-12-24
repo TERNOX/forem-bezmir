@@ -160,11 +160,11 @@ RSpec.describe Giveaway do
     it "needs a future draw time for a raffle" do
       raffle = create(:giveaway, :raffle, :with_key, closes_at: nil)
       expect(raffle.publish).to be(false)
-      expect(raffle.errors[:closes_at]).to eq([I18n.t("models.giveaway.draw_time_required")])
+      expect(raffle.errors.full_messages).to eq([I18n.t("models.giveaway.draw_time_required")])
 
       raffle.update!(closes_at: 1.minute.ago)
       expect(raffle.publish).to be(false)
-      expect(raffle.errors[:closes_at]).to eq([I18n.t("models.giveaway.closes_in_past")])
+      expect(raffle.errors.full_messages).to eq([I18n.t("models.giveaway.draw_time_in_past")])
 
       raffle.update!(closes_at: 1.day.from_now)
       expect(raffle.publish).to be(true)
@@ -176,6 +176,25 @@ RSpec.describe Giveaway do
       raffle.units.update_all(status: "assigned")
       raffle.update_columns(closes_at: 1.hour.ago)
       expect(raffle.reload.update(drawn_at: Time.current)).to be(true)
+      expect(raffle.update(title: "New title")).to be(true)
+    end
+
+    it "moves the draw only into the future, and after it only while there is something to win" do
+      raffle = create(:giveaway, :raffle, :published)
+      expect(raffle.update(closes_at: 1.minute.ago)).to be(false)
+      expect(raffle.errors.full_messages).to eq([I18n.t("models.giveaway.draw_time_in_past")])
+      # Closed, but not drawn yet: it opens again.
+      raffle.reload.update_columns(closes_at: 1.minute.ago)
+      expect(raffle.update(closes_at: 1.day.from_now)).to be(true)
+
+      raffle.update_columns(closes_at: 1.hour.ago, drawn_at: 1.hour.ago)
+      expect(raffle.update(closes_at: 1.day.from_now)).to be(true)
+      expect(raffle.phase).to eq(:open)
+
+      raffle.update_columns(closes_at: 1.hour.ago, drawn_at: 1.minute.ago)
+      raffle.units.update_all(status: "assigned")
+      expect(raffle.update(closes_at: 1.day.from_now)).to be(false)
+      expect(raffle.errors.full_messages).to eq([I18n.t("models.giveaway.nothing_to_draw")])
     end
   end
 
@@ -235,8 +254,29 @@ RSpec.describe Giveaway do
       raffle = create(:giveaway, :raffle, :published)
       expect(raffle.phase).to eq(:open)
       expect(raffle.phase(8.days.from_now)).to eq(:drawing)
-      raffle.update!(drawn_at: Time.current)
+      raffle.update!(drawn_at: raffle.closes_at + 2.minutes)
       expect(raffle.phase(8.days.from_now)).to eq(:drawn)
+      # A new draw time after the draw: it was drawn, but not for this time.
+      raffle.closes_at = 9.days.from_now
+      expect(raffle.phase(8.days.from_now)).to eq(:open)
+      expect(raffle.phase(10.days.from_now)).to eq(:drawing)
+    end
+
+    it "finds the raffles that wait for their draw by the same rule" do
+      waiting = create(:giveaway, :raffle, :published, closes_at: 1.hour.from_now)
+      again = create(:giveaway, :raffle, :published, closes_at: 1.hour.from_now)
+      again.update_columns(drawn_at: 1.day.ago)
+      create(:giveaway, :raffle, :published, closes_at: 1.hour.from_now)
+        .update_columns(drawn_at: 61.minutes.from_now)
+      create(:giveaway, :raffle, :published, closes_at: 1.hour.from_now).cancel
+      create(:giveaway, :raffle, :with_key, closes_at: 1.hour.from_now)
+      create(:giveaway, :published, closes_at: 1.hour.from_now)
+      create(:giveaway, :raffle, :published)
+      Timecop.travel(2.hours.from_now) do
+        expect(described_class.awaiting_draw).to contain_exactly(waiting, again)
+        drawing = described_class.all.select { |giveaway| giveaway.phase == :drawing }
+        expect(drawing).to contain_exactly(waiting, again)
+      end
     end
 
     it "starts at the later of opening and publication" do

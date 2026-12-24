@@ -4,9 +4,10 @@ en:
     giveaway_tag:
       not_found: Giveaway not found or not published yet.
       not_published: This giveaway isn't published yet. Publish it first, then add it to a post.
-      raffle: Raffles can't be added to a post yet.
-      text: Three random games for everybody to choose from.
-      open: Go to the giveaway
+      text_pool: "Three random games for everybody to choose from."
+      text_raffle: "Enter the raffle: the prizes go to random entrants."
+      open_pool: "Go to the giveaway"
+      open_raffle: "Go to the raffle"
       gone: This giveaway no longer exists
   mailers:
     giveaway_mailer:
@@ -20,6 +21,7 @@ en:
         greeting: "Hi, %{name}!"
         taken: "You took “%{game}” in the giveaway “%{giveaway}”."
         granted: "The organizer of the giveaway “%{giveaway}” gives you “%{game}”."
+        won: "You won “%{game}” in the raffle “%{giveaway}”!"
         my_games: My games
       award_pending:
         subject: "Your prize: %{game}"
@@ -74,15 +76,36 @@ en:
           other: "And %{count} more prizes."
         decide: "The page of a prize shows both accounts side by side. There you can give the prize or refuse it."
         pause: "If there are new ones, the next email about this giveaway comes in an hour at the earliest."
+      raffle_summary:
+        subject: "The raffle “%{giveaway}” has been drawn"
+        intro: "The site has drawn the winners of the raffle “%{giveaway}”."
+        entrants: "Entrants: %{count}."
+        winners: "Winners: %{count}."
+        line: "@%{username}: “%{game}”"
+        more: "And %{count} more."
+        to_check:
+          one: "%{count} prize has to be checked: it looks like the winner takes part with several accounts."
+          other: "%{count} prizes have to be checked: it looks like the winners take part with several accounts."
+        to_send:
+          one: "%{count} prize has to be sent by hand. You get a separate email about it."
+          other: "%{count} prizes have to be sent by hand. You get a separate email about each one."
+        left:
+          one: "%{count} prize is left."
+          other: "%{count} prizes are left."
+        left_hint: On the giveaway's page you can draw again for the rest, or move the draw to a later time so that more people can enter.
+        nothing_to_do: There is nothing else to do.
+        open: Open the raffle on the site
   models:
     giveaway:
       closes_before_opens: must be later than the opening time
       closes_in_past: must be in the future
-      draw_time_required: "is required for a raffle: winners are drawn at that time"
+      draw_time_in_past: "The time of the draw must be in the future. It is in Kyiv time"
+      draw_time_required: "Set the time of the draw: that is when the site picks the winners"
       has_awards: Prizes from this giveaway have already been given. Cancel it instead of deleting
       kind_locked: can't be changed
       no_prizes: Add at least one prize before publishing
       notify_email_required: "An email address is required for prizes sent by hand: that is where the request to send them goes"
+      nothing_to_draw: "The winners are already drawn and no prizes are left. Add prizes first, then change the time of the draw"
       tiers_invalid: Bonus tiers must have whole numbers, different reputation values, 0 to 20 rerolls and 1 to 5 games; at most 8 tiers
     giveaway_item:
       delivery_locked: can't be changed once the prize has keys or copies
@@ -97,15 +120,18 @@ en:
         all: All giveaways
         open: Open now
         upcoming: Coming soon
+        drawing: "Drawing the winners"
         finished: Finished
         empty_title: No giveaways are open right now
         empty_text: A new one will appear on this page as soon as there is one.
       notification:
         granted_html: "The organizer of the giveaway “%{giveaway}” gives you “%{game}”."
+        won_html: "You won “%{game}” in the raffle “%{giveaway}”!"
         sent_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was sent."
         revoked_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was cancelled."
         approved_html: "A moderator has checked your prize “%{game}” from the giveaway “%{giveaway}”. All is well, it is yours!"
         rejected_html: "A moderator has checked your prize “%{game}” from the giveaway “%{giveaway}” and did not approve it."
+        held: "A moderator will check the prize first, and then you will get another notification."
         mistake: "If this is a mistake, write to the site's team."
         key: Your key is waiting on the “My games” page.
         by_hand: This prize is sent by hand, so it won't come at once.
@@ -113,8 +139,10 @@ en:
         separately: Look for it in your email or among your gifts in a store such as Steam. If you can't find the email, check your spam folder.
       show:
         date_format: "%B %-d, %H:%M"
-        eyebrow: Game giveaway
-        meta_description: "Game giveaway “%{title}”. Open three random games and take one."
+        eyebrow_pool: Game giveaway
+        eyebrow_raffle: "Raffle"
+        meta_description_pool: "Game giveaway “%{title}”. Open three random games and take one."
+        meta_description_raffle: "Raffle “%{title}”. Enter, and the site picks random winners."
         preview_draft: "Preview: the giveaway isn't published, so members don't see this page."
         preview_disabled: "Preview: giveaways are switched off on this site, so members don't see this page."
         noscript: Turn on JavaScript to take part.
@@ -126,6 +154,16 @@ en:
           one: "%{left} of %{count} game left"
           other: "%{left} of %{count} games left"
         none_left: All games are taken
+        draw: "Draw on %{date}"
+        prizes:
+          one: "%{count} prize"
+          other: "%{count} prizes"
+        copies:
+          one: "%{count} copy"
+          other: "%{count} copies"
+        raffle_prizes_title:
+          one: The prize
+          other: The prizes
         from_reputation: "Reputation from %{count}"
         rules_title: How it works
         step_open: Open three games.
@@ -138,6 +176,12 @@ en:
           other: "No more than %{count} rerolls a day."
         step_take: Take a game.
         step_take_text: The choice is final, you can't return or swap the game. Your prizes are always on the “My games” page.
+        step_enter: Enter the raffle.
+        step_enter_text: One press of the button is enough. You can change your mind until the draw.
+        step_draw: The site draws the winners.
+        step_draw_text: At random and by itself, as soon as it is time. Everybody has the same chance.
+        step_win: Get your prize.
+        step_win_text: If you win, you get a notification, and the prize waits on the “My games” page.
         key_in_email: The key also comes by email.
         tiers_title: What reputation gives you
         tier_reputation: Reputation
@@ -150,12 +194,13 @@ en:
           other: "The second and later games open %{count} hours after the start."
         account_cutoff: "Open to accounts created before %{date}."
         manual_prizes: Prizes marked “Sent by hand” are sent by the organizer of the giveaway, who will see your email address.
-        winners_public: Everyone can see on this page who took which game.
+        winners_public_pool: Everyone can see on this page who took which game.
+        winners_public_raffle: "Everyone will see on this page who won what."
         games_title: What's inside
         game_gone: All taken
         winners_title: Who got what
       mine:
-        description: Everything you took in giveaways. Only you can see the keys.
+        description: "Everything you took or won in giveaways. Only you can see the keys."
         noscript: Turn on JavaScript to see your games.
       app:
         loading: Loading…
@@ -245,7 +290,7 @@ en:
         note_saving: Saving…
         note_saved: Saved.
         from_giveaway: Giveaway
-        mine_empty: Nothing here yet. A game you take in a giveaway will show up here.
+        mine_empty: "Nothing here yet. A game you take or win in a giveaway will show up here."
         mine_sign_in: Sign in to see your games.
         reason_preview: This is how the cards will look. Have a look around, but nothing can be taken here.
         reason_preview_empty: Add prizes in the admin area to see example cards here.
@@ -265,6 +310,7 @@ en:
         error_sign_in: You are signed out. Sign in again, your cards and games are safe.
         error_not_offered: This game is no longer among your cards. Choose one of those on the screen.
         error_limit_reached: You have already taken all you can from this giveaway.
+        error_already_won: "You already had a prize in this raffle, and nobody wins twice."
         error_duplicate_suspected: "This account can't take a game in this giveaway. If this is a mistake, write to the site's team."
         error_no_rerolls: You have no rerolls right now.
         error_no_offer: Open your three games first.
@@ -277,3 +323,32 @@ en:
         error_not_ready: Something has changed about this prize. Reload the page.
         error_unreadable: We couldn't read the key or the message. The prize stays yours, write to the site's team.
         error_generic: Something went wrong. Try again.
+        raffle_invitation: "Enter the raffle"
+        raffle_enter: "Enter"
+        raffle_entering: "Entering…"
+        raffle_you_are_in: "You are in"
+        raffle_entered_notice: "Done, you take part in the raffle."
+        raffle_left_notice: "You no longer take part. You can come back while the raffle is open."
+        raffle_leave: "Leave the raffle"
+        raffle_leaving: "One moment…"
+        raffle_not_now: "You stay on the list, but you can win only if this changes before the draw."
+        raffle_draw_at: "Draw on %{date}, Kyiv time."
+        raffle_entrants: "Entrants: %{count}."
+        raffle_drawing: "Drawing the winners"
+        raffle_drawing_text: "This usually takes a few minutes. The result will appear here by itself."
+        raffle_won: "You won!"
+        raffle_prize: "Your prize"
+        raffle_open_again: "You can't win here a second time."
+        raffle_taken_back: "Your prize in this raffle was cancelled"
+        raffle_lost: "No luck this time"
+        raffle_lost_text: "Thank you for taking part. Come to the next giveaway!"
+        raffle_over: "The winners are drawn"
+        raffle_winners: "Winners"
+        raffle_winners_more: "And %{count} more."
+        raffle_preview: "Members will enter the raffle here"
+        raffle_reason_upcoming: "You can enter from %{date}, Kyiv time."
+        raffle_reason_closed: "The raffle is over."
+        raffle_reason_cancelled: "This raffle was cancelled."
+        raffle_reason_sign_in: "Sign in to enter the raffle."
+        raffle_reason_own_giveaway: "This is your own raffle, so you can't enter it."
+        raffle_error_sign_in: "You are signed out. Sign in again to take part."

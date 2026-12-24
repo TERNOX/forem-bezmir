@@ -1,6 +1,6 @@
 // Fork-only: the picture of a giveaway (giveaways/_cover.html.erb) in the list and
 // in the card of {% giveaway %}: a banner, up to four pictures of prizes, or three
-// closed cards like the ones on the giveaway's page.
+// closed cards (a raffle: a ticket) like on the giveaway's page.
 .giveaway-cover {
   container-type: inline-size;
   position: relative;
@@ -33,7 +33,8 @@
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 
-  &--closed {
+  &--closed,
+  &--ticket {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -42,7 +43,31 @@
       hsl(262, 45%, 34%),
       hsl(248, 45%, 17%) 75%
     );
+  }
 
+  &--ticket > span {
+    display: grid;
+    place-items: center;
+    width: 46cqi;
+    padding-inline-end: 12cqi;
+    aspect-ratio: 2 / 1;
+    border-radius: 2.6cqi;
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.7) 50%, transparent 50%) 74% 0 /
+        0.5cqi 2.875cqi repeat-y,
+      linear-gradient(150deg, hsl(248, 52%, 52%), hsl(282, 48%, 34%));
+    box-shadow: 0 1.5cqi 5cqi rgba(0, 0, 0, 0.35);
+    transform: rotate(-6deg);
+
+    &::after {
+      content: '★';
+      font-size: 13cqi;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.9);
+    }
+  }
+
+  &--closed {
     > span {
       display: grid;
       place-items: center;

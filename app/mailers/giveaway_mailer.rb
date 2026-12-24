@@ -69,6 +69,24 @@ class GiveawayMailer < ApplicationMailer
     mail(to: to, subject: t("mailers.giveaway_mailer.review_needed.subject", count: @count))
   end
 
+  # To whoever runs a raffle: how the draw went and what is left to do. Names, but no
+  # keys and no addresses; for a gift to send there is #fulfilment_needed.
+  def raffle_summary(giveaway_id)
+    @giveaway = Giveaway.find_by(id: giveaway_id)
+    to = @giveaway&.notification_email
+    return unless to && @giveaway.drawn_at
+
+    draw = @giveaway.events.where(action: "raffle_drawn", created_at: @giveaway.drawn_at..).order(:id).first
+    @entrants = draw ? draw.data["entrants"].to_i : 0
+    # What became of the prizes since is what the person will find on the site.
+    won = @giveaway.awards.current.where(source: "draw", created_at: @giveaway.drawn_at..)
+    @winners_count = won.count
+    @to_check, @to_send = won.group(:status).count.values_at("held", "pending").map(&:to_i)
+    @winners = won.includes(:item).order(:id).limit(LISTED).to_a
+    @left = @giveaway.available_units.count
+    mail(to: to, subject: t("mailers.giveaway_mailer.raffle_summary.subject", giveaway: @giveaway.title))
+  end
+
   # What has been waiting for days: gifts to send and held prizes to check. Sent
   # directly, never through the queue.
   def fulfilment_reminder(address, award_ids)
@@ -91,7 +109,7 @@ class GiveawayMailer < ApplicationMailer
   end
 
   def mail_to_winner(name)
-    @got = @award.source == "grant" ? "granted" : "taken"
+    @got = { "grant" => "granted", "draw" => "won" }.fetch(@award.source, "taken")
     mail(to: @user.email, subject: t("mailers.giveaway_mailer.#{name}.subject", game: @award.item.title))
   end
 

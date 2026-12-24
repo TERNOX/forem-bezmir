@@ -216,6 +216,7 @@ namespace :admin do
       member do
         patch :publish
         patch :cancel
+        post :draw
       end
       resources :giveaway_events, path: "log", only: %i[index]
       resources :giveaway_awards, path: "awards", only: %i[create]

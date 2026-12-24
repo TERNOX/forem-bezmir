@@ -1,0 +1,50 @@
+<%# How a pool works. locals: steps (Giveaways::Tiers.steps) %>
+<div class="giveaway-rules">
+  <ol class="giveaway-rules__steps">
+    <li>
+      <strong><%= t("views.giveaways.show.step_open") %></strong>
+      <%= t("views.giveaways.show.step_open_text") %>
+    </li>
+    <% if steps.any? { |step| step[:rerolls].positive? } %>
+      <li>
+        <strong><%= t("views.giveaways.show.step_reroll") %></strong>
+        <%= t("views.giveaways.show.step_reroll_text") %>
+        <% if @giveaway.reroll_reset == "daily" %>
+          <%= t("views.giveaways.show.rerolls_daily") %>
+        <% elsif @giveaway.reroll_daily_cap %>
+          <%= t("views.giveaways.show.rerolls_cap", count: @giveaway.reroll_daily_cap) %>
+        <% end %>
+      </li>
+    <% end %>
+    <li>
+      <strong><%= t("views.giveaways.show.step_take") %></strong>
+      <%= t("views.giveaways.show.step_take_text") %>
+      <%= t("views.giveaways.show.key_in_email") if @payload[:keyInEmail] %>
+    </li>
+  </ol>
+
+  <% if steps.many? %>
+    <div class="giveaway-rules__tiers">
+      <table>
+        <caption><%= t("views.giveaways.show.tiers_title") %></caption>
+        <thead>
+          <tr>
+            <th scope="col"><%= t("views.giveaways.show.tier_reputation") %></th>
+            <th scope="col"><%= t("views.giveaways.show.tier_rerolls") %></th>
+            <th scope="col"><%= t("views.giveaways.show.tier_games") %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% steps.each do |step| %>
+            <tr>
+              <th scope="row"><%= t("views.giveaways.show.tier_from", value: step[:reputation]) %></th>
+              <td><%= step[:rerolls] %></td>
+              <td><%= step[:awards] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <p><%= t("views.giveaways.show.reputation_hint") %></p>
+    </div>
+  <% end %>
+</div>

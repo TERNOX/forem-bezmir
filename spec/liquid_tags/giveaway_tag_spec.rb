@@ -45,12 +45,21 @@ RSpec.describe GiveawayTag, type: :liquid_tag do
     expect(render_tag("{% giveaway winter-2026 %}", user: creator)).to eq(before)
   end
 
+  it "has words for a raffle that stay true after the draw" do
+    raffle = create(:giveaway, :raffle, :published, slug: "raffle", created_by: creator)
+    before = render_tag("{% giveaway raffle %}")
+    expect(before).to include("Raffle", "random entrants", "Go to the raffle", "giveaway-cover--ticket")
+    expect(before).not_to include("Three random games", raffle.items.sole.title)
+    raffle.update_columns(closes_at: 1.minute.ago)
+    expect(Giveaways::Raffle::Draw.call(giveaway: raffle).error).to be_nil
+    expect(render_tag("{% giveaway raffle %}")).to eq(before)
+  end
+
   it "tells the author what is wrong" do
     create(:giveaway, :with_key, slug: "draft", created_by: creator)
-    create(:giveaway, :raffle, :published, slug: "raffle", created_by: creator)
     not_found = "Giveaway not found or not published yet."
-    { "nothing" => [not_found, not_found], "" => [not_found, not_found], "draft" => [not_found, /Publish it first/],
-      "raffle" => [not_found, /Raffles can't/] }.each do |slug, (for_member, for_creator)|
+    { "nothing" => [not_found, not_found], "" => [not_found, not_found],
+      "draft" => [not_found, /Publish it first/] }.each do |slug, (for_member, for_creator)|
       expect { render_tag("{% giveaway #{slug} %}") }.to raise_error(StandardError, for_member)
       expect { render_tag("{% giveaway #{slug} %}", user: creator) }.to raise_error(StandardError, for_creator)
     end

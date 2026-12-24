@@ -34,7 +34,7 @@ RSpec.describe "GiveawayParticipations" do
     state
     expect(response).to have_http_status(:ok)
     expect(json).to eq("signedIn" => false, "eligible" => false, "reason" => "sign_in", "reputation" => nil,
-                       "minReputation" => 10, "phase" => "open", "pool" => nil, "awards" => [])
+                       "minReputation" => 10, "phase" => "open", "pool" => nil, "raffle" => nil, "awards" => [])
     expect(response.headers["Cache-Control"]).to include("no-store")
     send_action(:offer)
     expect(response).to have_http_status(:unauthorized)
@@ -254,11 +254,82 @@ RSpec.describe "GiveawayParticipations" do
       expect(json).to eq("error" => "try_again")
     end
 
-    it "has no pool actions in a raffle" do
+    it "has no pool actions in a raffle, and the other way round" do
+      expect { send_action(:entry) }.to raise_error(ActiveRecord::RecordNotFound)
       raffle = create(:giveaway, :raffle, :published)
       get giveaway_state_path(raffle.slug), headers: headers
       expect(json).to include("eligible" => true, "pool" => nil)
       expect { post giveaway_offer_path(raffle.slug), headers: headers }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "a raffle" do
+    let(:raffle) { create(:giveaway, :raffle, :published) }
+
+    def entry(method = :post)
+      public_send(method, giveaway_entry_path(raffle.slug), headers: headers)
+    end
+
+    it "shows a visitor how many take part, and asks to sign in" do
+      get giveaway_state_path(raffle.slug), headers: headers
+      expect(json["raffle"]).to include("entered" => false, "entrantsCount" => 0, "winners" => [])
+      %i[post delete].each do |method|
+        entry(method)
+        expect(response).to have_http_status(:unauthorized)
+        expect(json).to include("error" => "sign_in")
+      end
+      expect(raffle.participations).to be_empty
+    end
+
+    it "enters and leaves, and remembers the device" do
+      sign_in member
+      get giveaway_state_path(raffle.slug), headers: headers
+      entry
+      expect(response).to have_http_status(:ok)
+      expect(json["raffle"]).to include("entered" => true, "entrantsCount" => 1)
+      expect(GiveawaySighting.where(user: member, kind: "device")).to exist
+      entry(:delete)
+      expect(json["raffle"]).to include("entered" => false, "entrantsCount" => 0)
+    end
+
+    it "refuses after a prize and when the member may not take part" do
+      sign_in member
+      create(:giveaway_award, unit: raffle.units.sole, user: member, source: "grant")
+      entry
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json).to include("error" => "already_won", "raffle" => include("result" => "given"))
+      member.update_columns(reputation_score: 1)
+      entry
+      expect(response).to have_http_status(:forbidden)
+      expect(json).to include("error" => "not_eligible", "reason" => "low_reputation")
+    end
+
+    it "shows the prize to the winner and only to them" do
+      winner = create(:user)
+      create(:giveaway_participation, giveaway: raffle, user: member, entered_at: Time.current)
+      prize = create(:giveaway_award, unit: raffle.units.sole, user: winner, source: "draw")
+      raffle.update_columns(closes_at: 2.minutes.ago, drawn_at: 1.minute.ago)
+      { winner => ["won", [prize.id]], member => ["lost", []] }.each do |user, (result, ids)|
+        sign_in user
+        get giveaway_state_path(raffle.slug), headers: headers
+        expect(json["phase"]).to eq("drawn")
+        expect(json["raffle"]).to include("result" => result, "winners" => [include("username" => winner.username)])
+        expect(json["awards"].pluck("id")).to eq(ids)
+        expect(response.body).not_to include(prize.unit.code, winner.email)
+      end
+    end
+
+    it "limits how often one member may ask" do
+      sign_in member
+      store = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }
+      statuses = Timecop.freeze do
+        Array.new(31) do |number|
+          entry(number.even? ? :post : :delete)
+          response.status
+        end
+      end
+      expect(statuses.tally).to eq(200 => 30, 429 => 1)
     end
   end
 

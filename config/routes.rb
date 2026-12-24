@@ -209,6 +209,8 @@ Rails.application.routes.draw do
     post "giveaways/:slug/offer", to: "giveaway_participations#offer", as: :giveaway_offer
     post "giveaways/:slug/reroll", to: "giveaway_participations#reroll", as: :giveaway_reroll
     post "giveaways/:slug/claim", to: "giveaway_participations#claim", as: :giveaway_claim
+    post "giveaways/:slug/entry", to: "giveaway_participations#enter", as: :giveaway_entry
+    delete "giveaways/:slug/entry", to: "giveaway_participations#leave"
     resources :article_mutes, only: %i[update]
     resources :comments, only: %i[create update destroy] do
       patch "/hide", to: "comments#hide"

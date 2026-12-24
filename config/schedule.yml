@@ -231,7 +231,7 @@ agent_session_raw_file_cleanup:
   cron: "15 4 * * *"
   class: "AgentSessions::CleanupExpiredRawFilesWorker"
 giveaways_tick:
-  description: "Asks people to send giveaway gifts and to check held prizes, sends giveaway emails that were missed and returns prizes of deleted accounts (runs every 5 minutes)"
+  description: "Draws the winners of giveaway raffles, asks people to send giveaway gifts and to check held prizes, sends giveaway emails that were missed and returns prizes of deleted accounts (runs every 5 minutes)"
   cron: "*/5 * * * *"
   class: "Giveaways::TickWorker"
 giveaways_remind_fulfilment:

@@ -35,6 +35,7 @@ module Giveaways
     def giveaway_json
       {
         slug: giveaway.slug,
+        kind: giveaway.kind,
         url: giveaway_path(giveaway.slug),
         opensAt: giveaway.opens_at&.iso8601,
         closesAt: giveaway.closes_at&.iso8601,
@@ -47,6 +48,8 @@ module Giveaways
     # they are not an offer, and the server refuses to give anything (Eligibility).
     def preview_cards
       return if Access.public?(giveaway)
+      # The prizes of a raffle are on the page anyway.
+      return [] if giveaway.raffle?
 
       giveaway.items.active.includes(:game).first(PREVIEW_CARDS).map { |item| Cards.prize(item) }
     end

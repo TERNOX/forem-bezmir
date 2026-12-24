@@ -4,9 +4,10 @@ pt:
     giveaway_tag:
       not_found: Distribuição não encontrada ou ainda não publicada.
       not_published: Esta distribuição ainda não foi publicada. Publique primeiro e depois adicione a um post.
-      raffle: Ainda não dá para adicionar um sorteio a um post.
-      text: Três jogos aleatórios para cada um escolher.
-      open: Ver a distribuição
+      text_pool: "Três jogos aleatórios para cada um escolher."
+      text_raffle: "Participe do sorteio: os prêmios vão para participantes escolhidos ao acaso."
+      open_pool: "Ver a distribuição"
+      open_raffle: "Ver o sorteio"
       gone: Esta distribuição não existe mais
   mailers:
     giveaway_mailer:
@@ -20,6 +21,7 @@ pt:
         greeting: "Olá, %{name}!"
         taken: "Você pegou “%{game}” na distribuição “%{giveaway}”."
         granted: "O organizador da distribuição “%{giveaway}” dá a você “%{game}”."
+        won: "Você ganhou “%{game}” no sorteio “%{giveaway}”!"
         my_games: Meus jogos
       award_pending:
         subject: "Seu prêmio: %{game}"
@@ -74,15 +76,36 @@ pt:
           other: "E mais %{count} prêmios."
         decide: "A página do prêmio mostra as duas contas lado a lado. Lá você pode dar o prêmio ou recusar."
         pause: "Se houver novos, o próximo e-mail sobre esta distribuição chega daqui a uma hora, no mínimo."
+      raffle_summary:
+        subject: "O sorteio “%{giveaway}” foi realizado"
+        intro: "O site sorteou os ganhadores do sorteio “%{giveaway}”."
+        entrants: "Participantes: %{count}."
+        winners: "Ganhadores: %{count}."
+        line: "@%{username}: “%{game}”"
+        more: "E mais %{count}."
+        to_check:
+          one: "%{count} prêmio precisa ser verificado: parece que o ganhador participa com várias contas."
+          other: "%{count} prêmios precisam ser verificados: parece que os ganhadores participam com várias contas."
+        to_send:
+          one: "%{count} prêmio precisa ser enviado à mão. Você receberá um e-mail separado sobre ele."
+          other: "%{count} prêmios precisam ser enviados à mão. Você receberá um e-mail separado sobre cada um."
+        left:
+          one: "Sobrou %{count} prêmio."
+          other: "Sobraram %{count} prêmios."
+        left_hint: Na página da distribuição você pode sortear o restante de novo ou adiar o sorteio para que mais pessoas participem.
+        nothing_to_do: Não há mais nada a fazer.
+        open: Abrir o sorteio no site
   models:
     giveaway:
       closes_before_opens: deve ser posterior à abertura
       closes_in_past: deve estar no futuro
-      draw_time_required: "é obrigatório em um sorteio: os vencedores são sorteados nesse momento"
+      draw_time_in_past: "O horário do sorteio deve estar no futuro. Ele é no horário de Kyiv"
+      draw_time_required: "Informe o horário do sorteio: é quando o site escolhe os ganhadores"
       has_awards: Prêmios deste sorteio já foram entregues. Cancele-o em vez de excluir
       kind_locked: não pode ser alterado
       no_prizes: Adicione pelo menos um prêmio antes de publicar
       notify_email_required: "É necessário um endereço de e-mail para prêmios enviados manualmente: o pedido de envio vai para ele"
+      nothing_to_draw: "Os ganhadores já foram sorteados e não há mais prêmios. Adicione prêmios primeiro e depois mude o horário do sorteio"
       tiers_invalid: Os níveis de bônus devem ter números inteiros, reputações diferentes, de 0 a 20 novas tentativas e de 1 a 5 jogos; no máximo 8 níveis
     giveaway_item:
       delivery_locked: não pode ser alterado depois que o prêmio tem chaves ou cópias
@@ -97,15 +120,18 @@ pt:
         all: Todas as distribuições
         open: Abertas agora
         upcoming: Em breve
+        drawing: "Sorteando os ganhadores"
         finished: Encerradas
         empty_title: Nenhuma distribuição aberta no momento
         empty_text: Assim que houver uma nova, ela aparecerá nesta página.
       notification:
         granted_html: "O organizador da distribuição “%{giveaway}” dá a você “%{game}”."
+        won_html: "Você ganhou “%{game}” no sorteio “%{giveaway}”!"
         sent_html: "Seu prêmio “%{game}” da distribuição “%{giveaway}” foi enviado."
         revoked_html: "Seu prêmio “%{game}” da distribuição “%{giveaway}” foi cancelado."
         approved_html: "Um moderador verificou seu prêmio “%{game}” da distribuição “%{giveaway}”. Está tudo certo, ele é seu!"
         rejected_html: "Um moderador verificou seu prêmio “%{game}” da distribuição “%{giveaway}” e não o aprovou."
+        held: "Um moderador vai verificar o prêmio primeiro, e depois você receberá outra notificação."
         mistake: "Se for um engano, escreva para a equipe do site."
         key: Sua chave está esperando na página “Meus jogos”.
         by_hand: Este prêmio é enviado à mão, então não chega na hora.
@@ -113,8 +139,10 @@ pt:
         separately: Procure no seu e-mail ou entre os presentes em uma loja como a Steam. Se não encontrar o e-mail, verifique o spam.
       show:
         date_format: "%-d de %B, %H:%M"
-        eyebrow: Distribuição de jogos
-        meta_description: "Distribuição de jogos “%{title}”. Abra três jogos aleatórios e pegue um."
+        eyebrow_pool: Distribuição de jogos
+        eyebrow_raffle: "Sorteio"
+        meta_description_pool: "Distribuição de jogos “%{title}”. Abra três jogos aleatórios e pegue um."
+        meta_description_raffle: "Sorteio “%{title}”. Participe, e o site escolhe os ganhadores ao acaso."
         preview_draft: "Prévia: a distribuição ainda não foi publicada, os membros não veem esta página."
         preview_disabled: "Prévia: as distribuições estão desligadas no site, os membros não veem esta página."
         noscript: Ative o JavaScript para participar.
@@ -126,6 +154,16 @@ pt:
           one: "Resta %{left} de %{count} jogo"
           other: "Restam %{left} de %{count} jogos"
         none_left: Todos os jogos já foram
+        draw: "Sorteio em %{date}"
+        prizes:
+          one: "%{count} prêmio"
+          other: "%{count} prêmios"
+        copies:
+          one: "%{count} cópia"
+          other: "%{count} cópias"
+        raffle_prizes_title:
+          one: O prêmio
+          other: Os prêmios
         from_reputation: "Reputação a partir de %{count}"
         rules_title: Como funciona
         step_open: Abra três jogos.
@@ -138,6 +176,12 @@ pt:
           other: "No máximo %{count} trocas por dia."
         step_take: Pegue um jogo.
         step_take_text: A escolha é final, não dá para devolver nem trocar o jogo. Seus prêmios ficam sempre na página “Meus jogos”.
+        step_enter: Participe.
+        step_enter_text: Basta apertar o botão. Até o sorteio, você pode mudar de ideia.
+        step_draw: O site sorteia os ganhadores.
+        step_draw_text: Ao acaso e sozinho, assim que chega a hora. Todos têm a mesma chance.
+        step_win: Receba o prêmio.
+        step_win_text: Se ganhar, você recebe uma notificação, e o prêmio fica esperando na página “Meus jogos”.
         key_in_email: A chave também chega por e-mail.
         tiers_title: O que a reputação dá
         tier_reputation: Reputação
@@ -150,12 +194,13 @@ pt:
           other: "O segundo jogo e os seguintes abrem %{count} horas depois do início."
         account_cutoff: "Participam contas criadas antes de %{date}."
         manual_prizes: Os prêmios marcados “Enviado à mão” são enviados pelo organizador da distribuição, que verá o seu endereço de e-mail.
-        winners_public: Todos veem nesta página quem pegou qual jogo.
+        winners_public_pool: Todos veem nesta página quem pegou qual jogo.
+        winners_public_raffle: "Todos verão nesta página quem ganhou o quê."
         games_title: O que tem aqui
         game_gone: Já foi
         winners_title: Quem pegou o quê
       mine:
-        description: Tudo o que você pegou nas distribuições. Só você vê as chaves.
+        description: "Tudo o que você pegou ou ganhou nas distribuições. Só você vê as chaves."
         noscript: Ative o JavaScript para ver seus jogos.
       app:
         loading: Carregando…
@@ -245,7 +290,7 @@ pt:
         note_saving: Salvando…
         note_saved: Salvo.
         from_giveaway: Distribuição
-        mine_empty: Nada por aqui ainda. Um jogo que você pegar em uma distribuição vai aparecer aqui.
+        mine_empty: "Nada por aqui ainda. Um jogo que você pegar ou ganhar em uma distribuição vai aparecer aqui."
         mine_sign_in: Entre para ver seus jogos.
         reason_preview: As cartas vão ficar assim. Pode olhar tudo, mas aqui não dá para pegar nada.
         reason_preview_empty: Adicione prêmios na administração para ver exemplos de cartas aqui.
@@ -265,6 +310,7 @@ pt:
         error_sign_in: Você saiu da conta. Entre de novo, suas cartas e jogos continuam aqui.
         error_not_offered: Este jogo não está mais entre suas cartas. Escolha um dos que estão na tela.
         error_limit_reached: Você já pegou tudo o que podia nesta distribuição.
+        error_already_won: "Você já teve um prêmio neste sorteio, e ninguém ganha duas vezes."
         error_duplicate_suspected: "Esta conta não pode pegar um jogo nesta distribuição. Se for um engano, escreva para a equipe do site."
         error_no_rerolls: Você não tem trocas no momento.
         error_no_offer: Abra primeiro seus três jogos.
@@ -277,3 +323,32 @@ pt:
         error_not_ready: Algo mudou neste prêmio. Recarregue a página.
         error_unreadable: Não foi possível ler a chave ou a mensagem. O prêmio continua seu, escreva para a equipe do site.
         error_generic: Algo deu errado. Tente de novo.
+        raffle_invitation: "Participe do sorteio"
+        raffle_enter: "Participar"
+        raffle_entering: "Inscrevendo…"
+        raffle_you_are_in: "Você está participando"
+        raffle_entered_notice: "Pronto, você está participando do sorteio."
+        raffle_left_notice: "Você não participa mais. Enquanto o sorteio estiver aberto, dá para voltar."
+        raffle_leave: "Sair do sorteio"
+        raffle_leaving: "Um momento…"
+        raffle_not_now: "Você continua na lista, mas só poderá ganhar se isso mudar antes do sorteio."
+        raffle_draw_at: "Sorteio em %{date}, horário de Kyiv."
+        raffle_entrants: "Participantes: %{count}."
+        raffle_drawing: "Sorteando os ganhadores"
+        raffle_drawing_text: "Normalmente leva alguns minutos. O resultado vai aparecer aqui sozinho."
+        raffle_won: "Você ganhou!"
+        raffle_prize: "Seu prêmio"
+        raffle_open_again: "Não dá para ganhar aqui de novo."
+        raffle_taken_back: "Seu prêmio neste sorteio foi cancelado"
+        raffle_lost: "Não foi desta vez"
+        raffle_lost_text: "Obrigado por participar. Venha na próxima distribuição!"
+        raffle_over: "Os ganhadores foram sorteados"
+        raffle_winners: "Ganhadores"
+        raffle_winners_more: "E mais %{count}."
+        raffle_preview: "Aqui os membros vão se inscrever no sorteio"
+        raffle_reason_upcoming: "Você poderá participar a partir de %{date}, horário de Kyiv."
+        raffle_reason_closed: "O sorteio terminou."
+        raffle_reason_cancelled: "Este sorteio foi cancelado."
+        raffle_reason_sign_in: "Entre para participar do sorteio."
+        raffle_reason_own_giveaway: "Este sorteio é seu, então você não pode participar."
+        raffle_error_sign_in: "Você saiu da conta. Entre de novo para participar."

@@ -1,24 +1,42 @@
 import { h } from 'preact';
 import PropTypes from 'prop-types';
 
-/** Three cards face down with a message, and maybe a button, under them. */
+/**
+ * Three cards face down, or the ticket of a raffle with a sign on it, and under
+ * them a message and maybe a button.
+ */
 export const Invitation = ({
+  ticket,
   title,
+  titleRef,
   text = [],
   over,
   button,
   busy,
   onClick,
+  children,
 }) => (
   <section
     className={`giveaway-stage${over ? ' giveaway-stage--over' : ''}${busy ? ' giveaway-stage--busy' : ''}`}
   >
-    <div className="giveaway-stage__cards" aria-hidden="true">
-      <span />
-      <span />
-      <span />
-    </div>
-    <h2 className="giveaway-stage__title">{title}</h2>
+    {ticket ? (
+      <div className="giveaway-stage__ticket" aria-hidden="true">
+        <span>{ticket}</span>
+      </div>
+    ) : (
+      <div className="giveaway-stage__cards" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+    )}
+    <h2
+      className="giveaway-stage__title"
+      ref={titleRef}
+      tabIndex={titleRef && -1}
+    >
+      {title}
+    </h2>
     {text.filter(Boolean).map((line) => (
       <p key={line}>{line}</p>
     ))}
@@ -32,10 +50,14 @@ export const Invitation = ({
         {button}
       </button>
     )}
+    {children}
   </section>
 );
 
 Invitation.propTypes = {
+  ticket: PropTypes.string,
+  titleRef: PropTypes.object,
+  children: PropTypes.node,
   title: PropTypes.string.isRequired,
   text: PropTypes.array,
   over: PropTypes.bool,

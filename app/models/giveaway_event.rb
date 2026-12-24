@@ -8,7 +8,7 @@ class GiveawayEvent < ApplicationRecord
     award_delivered winner_email_sent
     key_revealed fulfilment_requested gift_sent gift_text_seen_by_admin winner_email_requested award_revoked
     credits_spent credits_refunded
-    raffle_entered raffle_left raffle_drawn
+    raffle_entered raffle_left raffle_drawn raffle_summary_sent
     claim_blocked member_blocked member_unblocked member_banned member_unbanned user_removed user_merged
   ].freeze
 

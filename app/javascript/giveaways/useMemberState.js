@@ -3,6 +3,11 @@ import { send } from './api';
 
 const STALE_AFTER = 15000;
 const LONGEST_TIMER = 2 ** 31 - 1;
+// While a raffle waits for its draw, which normally takes up to five minutes. After
+// some ten minutes something is wrong, and the page asks only now and then.
+const DRAW_CHECK = 30000;
+const QUICK_CHECKS = 20;
+const SLOW_DRAW_CHECK = 5 * 60000;
 
 /**
  * What the server knows about this member (Giveaways::MemberState). Every
@@ -41,14 +46,14 @@ export function useMemberState(url, dates) {
 
   /** @returns {Promise<{state: object|null, error: string|null}|null>} null: not sent */
   const act = useCallback(
-    async (name, body) => {
+    async (name, body, method = 'POST') => {
       const action = actionRef.current;
       if (action.running) return null;
       action.running = true;
       action.count += 1;
       setBusy(name);
       const { data, error } = await send(`${url}/${name}`, {
-        method: 'POST',
+        method,
         body,
       });
       action.count += 1;
@@ -94,7 +99,13 @@ export function useMemberState(url, dates) {
   // The giveaway opens or closes while the page is on the screen. Not everybody
   // in the same second.
   const next = Math.min(
-    ...[...dates, state?.pool?.extraOpensAt]
+    ...[
+      ...dates,
+      state?.pool?.extraOpensAt,
+      // They may have been moved since the page was opened.
+      state?.raffle?.opensAt,
+      state?.raffle?.closesAt,
+    ]
       .map((iso) => Date.parse(iso) - Date.now())
       .filter((wait) => wait > 0),
   );
@@ -105,6 +116,40 @@ export function useMemberState(url, dates) {
     // Counted anew with every state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, reload]);
+
+  // Also when this computer's clock is fast and the server still says "open".
+  const awaitingDraw =
+    state?.phase === 'drawing' ||
+    (state?.phase === 'open' &&
+      Date.parse(state.raffle?.closesAt) <= Date.now());
+  useEffect(() => {
+    if (!awaitingDraw) return undefined;
+    let timer;
+    let checks = 0;
+    let stopped = false;
+    const wait = () => {
+      const pause = checks < QUICK_CHECKS ? DRAW_CHECK : SLOW_DRAW_CHECK;
+      timer = setTimeout(
+        async () => {
+          checks += 1;
+          // A tab in the background asks when somebody comes back to it.
+          if (
+            document.visibilityState === 'visible' &&
+            !actionRef.current.running
+          ) {
+            await reload();
+          }
+          if (!stopped) wait();
+        },
+        pause * (1 + Math.random() / 2),
+      );
+    };
+    wait();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [awaitingDraw, reload]);
 
   return { state, loadError, busy, act, reload };
 }

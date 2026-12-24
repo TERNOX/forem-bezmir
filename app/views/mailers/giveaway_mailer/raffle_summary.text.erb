@@ -1,0 +1,29 @@
+<% scope = "mailers.giveaway_mailer.raffle_summary" -%>
+<%= t("#{scope}.intro", giveaway: @giveaway.title) %>
+
+<%= t("#{scope}.entrants", count: @entrants) %> <%= t("#{scope}.winners", count: @winners_count) %>
+
+<% @winners.each do |award| -%>
+- <%= t("#{scope}.line", username: award.recipient_label.to_s.delete_prefix("@"), game: award.item.title) %>
+<% end -%>
+<% if @winners_count > @winners.size -%>
+<%= t("#{scope}.more", count: @winners_count - @winners.size) %>
+<% end -%>
+
+<% if @to_check.positive? -%>
+<%= t("#{scope}.to_check", count: @to_check) %>
+
+<% end -%>
+<% if @to_send.positive? -%>
+<%= t("#{scope}.to_send", count: @to_send) %>
+
+<% end -%>
+<% if @left.positive? -%>
+<%= t("#{scope}.left", count: @left) %> <%= t("#{scope}.left_hint") %>
+
+<% end -%>
+<% if [@to_check, @to_send, @left].all?(&:zero?) -%>
+<%= t("#{scope}.nothing_to_do") %>
+
+<% end -%>
+<%= t("#{scope}.open") %>: <%= app_url(admin_giveaway_path(@giveaway)) %>

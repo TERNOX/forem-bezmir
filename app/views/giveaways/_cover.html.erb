@@ -1,4 +1,5 @@
-<%# The picture of a giveaway in the list and in a post: its banner, else pictures of prizes, else three closed cards.
+<%# The picture of a giveaway in the list and in a post: its banner, else pictures of prizes, else three closed cards,
+    or a ticket for a raffle.
     Decoration: the title is next to it. Only spans and no empty lines, because in a post Markdown reads it once more.
     Styles: components/giveaway-cover.scss. locals: giveaway, pictures (addresses, may be empty) %>
 <% if giveaway.banner_image? %>
@@ -9,6 +10,8 @@
       <img src="<%= url %>" alt="" loading="lazy">
     <% end %>
   </span>
+<% elsif giveaway.raffle? %>
+  <span class="giveaway-cover giveaway-cover--ticket" aria-hidden="true"><span></span></span>
 <% else %>
   <span class="giveaway-cover giveaway-cover--closed" aria-hidden="true"><span></span><span></span><span></span></span>
 <% end %>

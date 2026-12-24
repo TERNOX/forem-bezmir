@@ -16,7 +16,11 @@
   <% end %>
 
   <% unless pool %>
-    <%= giveaway_field(f, :closes_at, "Draw winners at", "Kyiv time. Entries close at this moment.") do %>
+    <% hint = "Kyiv time. Entries close at this moment, and the site draws the winners within a few minutes." %>
+    <% if @giveaway.published? && @giveaway.winners_drawn? %>
+      <% hint = "Kyiv time. The winners are drawn already. A later time opens the raffle again for the prizes that are left. Members who had a prize here keep it and can't win again." %>
+    <% end %>
+    <%= giveaway_field(f, :closes_at, "Draw winners at", hint) do %>
       <%= f.datetime_local_field :closes_at, include_seconds: false, class: "crayons-textfield giveaway-form__short" %>
     <% end %>
   <% end %>
@@ -96,7 +100,7 @@
             <%= f.select :pool_visibility, [["Only how many are left", "counts"], ["The full list of games", "titles"], ["Nothing", "hidden"]], {}, class: "crayons-select" %>
           <% end %>
         <% end %>
-        <%= giveaway_checkbox(f, :show_winners, "Show who got what", "A public list of members and their prizes.") %>
+        <%= giveaway_checkbox(f, :show_winners, pool ? "Show who got what" : "Show who won", "A public list of members and their prizes.") %>
       </fieldset>
 
       <fieldset>
@@ -118,7 +122,7 @@
 
       <fieldset>
         <legend class="fs-l fw-bold">Second accounts</legend>
-        <%= giveaway_field(f, :duplicate_policy, "If a member looks like a second account of somebody who already has a prize", Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT) do %>
+        <%= giveaway_field(f, :duplicate_policy, "If a member looks like a second account of somebody who already has a prize", pool ? Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT : Admin::GiveawaysHelper::RAFFLE_DUPLICATE_POLICY_HINT) do %>
           <%= f.select :duplicate_policy, Admin::GiveawaysHelper::DUPLICATE_POLICIES, {}, class: "crayons-select" %>
         <% end %>
         <%= giveaway_checkbox(f, :hold_on_ip_match, "Also hold when the two only share an internet address",

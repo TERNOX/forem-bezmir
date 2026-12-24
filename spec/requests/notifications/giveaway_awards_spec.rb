@@ -127,12 +127,41 @@ RSpec.describe "Notifications about giveaway prizes" do
     expect(cards.css("a[href^='/giveaways']")).to be_empty
   end
 
-  it "doesn't link to a giveaway without a page" do
-    giveaway.update_columns(kind: "raffle")
-    grant
-    deliver
-    expect(texts.sole).to include("Winter <b>giveaway</b>", "gives you “Hades”")
-    expect(cards.css("a[href^='/giveaways']").pluck("href")).to eq(["/giveaways/mine"])
+  describe "a win in a raffle" do
+    let(:giveaway) { create(:giveaway, :raffle, title: "Winter <b>raffle</b>", slug: "winter") }
+
+    def win(manual: false, held: false)
+      item = create(:giveaway_item, *(:manual if manual), giveaway: giveaway, title: "Hades")
+      manual ? item.add_manual_units!(1, created_by: admin) : create(:giveaway_unit, item: item, code: "SECRE-TCODE-1")
+      if held
+        create(:giveaway_award, unit: item.units.first, user: create(:user, email: "me@gmail.com"))
+        create(:giveaway_unit, item: item)
+      end
+      member.update_columns(reputation_score: 10, created_at: 1.year.ago)
+      member.update_columns(email: "m.e@gmail.com") if held
+      giveaway.publish
+      create(:giveaway_participation, giveaway: giveaway, user: member, entered_at: Time.current)
+      giveaway.update_columns(closes_at: 1.minute.ago)
+      expect(Giveaways::Raffle::Draw.call(giveaway: giveaway).awards.sole.user).to eq(member)
+      deliver
+    end
+
+    it "tells the winner, with links to the raffle and to My games" do
+      win
+      expect(texts.sole).to include("You won “Hades” in the raffle “Winter <b>raffle</b>”!", "Your key is waiting")
+      expect(cards.css("a[href^='/giveaways']").pluck("href")).to eq(["/giveaways/winter", "/giveaways/mine"])
+    end
+
+    it "says when the prize is sent by hand" do
+      win(manual: true)
+      expect(texts.sole).to include("sent by hand")
+    end
+
+    it "says that a moderator checks it first" do
+      win(held: true)
+      expect(texts.sole).to include("You won", "A moderator will check the prize first")
+      expect(texts.sole).not_to include("Your key is waiting")
+    end
   end
 
   it "is not among comments and posts" do

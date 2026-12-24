@@ -2,7 +2,8 @@
 # giveaway's page) puts a card that leads to the giveaway into a post or a comment.
 #
 # The card becomes part of saved HTML that nobody renders again, so it says nothing
-# that changes: no dates, no number of games, no status, nothing about the reader.
+# that changes: no dates, no number of games, no status, nothing about the reader. A
+# raffle has its own words, which are as true after the draw as before it.
 # Giveaways::RefreshEmbedsWorker renders it anew when the title, the picture or the
 # address changes and when the giveaway is deleted.
 class GiveawayTag < LiquidTagBase
@@ -76,10 +77,8 @@ class GiveawayTag < LiquidTagBase
   def problem(giveaway)
     if giveaway.nil? || !Giveaways::Access.manage?(user, giveaway)
       I18n.t("liquid_tags.giveaway_tag.not_found")
-    elsif giveaway.page?
-      I18n.t("liquid_tags.giveaway_tag.not_published")
     else
-      I18n.t("liquid_tags.giveaway_tag.raffle")
+      I18n.t("liquid_tags.giveaway_tag.not_published")
     end
   end
 end
