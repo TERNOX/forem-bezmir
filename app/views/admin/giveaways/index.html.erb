@@ -9,11 +9,15 @@
   <div class="flex flex-wrap gap-2">
     <% to_check = @to_check.values.sum %>
     <% if to_check.positive? %>
-      <%= link_to "Prizes to check: #{to_check}", admin_giveaway_awards_path(state: "held"), class: "crayons-btn crayons-btn--danger" %>
+      <%= link_to admin_giveaway_awards_path(state: "held"), class: "crayons-btn crayons-btn--secondary" do %>
+        Prizes to check <span class="c-indicator c-indicator--danger ml-1"><%= to_check %></span>
+      <% end %>
     <% end %>
     <% waiting = @to_send.values.sum %>
     <% if waiting.positive? %>
-      <%= link_to "Gifts to send: #{waiting}", admin_giveaway_awards_path(state: "pending"), class: "crayons-btn crayons-btn--danger" %>
+      <%= link_to admin_giveaway_awards_path(state: "pending"), class: "crayons-btn crayons-btn--secondary" do %>
+        Gifts to send <span class="c-indicator c-indicator--danger ml-1"><%= waiting %></span>
+      <% end %>
     <% end %>
     <%= link_to "Who got what", admin_giveaway_awards_path, class: "crayons-btn crayons-btn--secondary" %>
     <% if policy(Giveaway).administer? %>

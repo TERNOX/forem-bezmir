@@ -13,7 +13,7 @@
     <h1><%= t("views.giveaways.app.my_games") %></h1>
     <p><%= t("views.giveaways.mine.description") %></p>
   </header>
-  <div id="my-giveaway-games" class="giveaway-app"
+  <div id="my-giveaway-games" class="giveaway-app giveaway-app--loading"
        data-giveaway="<%= { url: my_giveaway_awards_path(format: :json), locale: I18n.locale, strings: t("views.giveaways.app") }.to_json %>">
     <noscript><p class="p-4"><%= t("views.giveaways.mine.noscript") %></p></noscript>
   </div>

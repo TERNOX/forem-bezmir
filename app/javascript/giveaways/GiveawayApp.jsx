@@ -193,6 +193,7 @@ export function GiveawayApp({ payload }) {
       <Invitation
         title={loadError ? errorText(loadError) : msg('loading')}
         busy={!loadError}
+        loading
         button={loadError && msg('retry')}
         onClick={reload}
       />

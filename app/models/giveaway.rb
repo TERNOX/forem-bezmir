@@ -18,6 +18,8 @@ class Giveaway < ApplicationRecord
   POOL_VISIBILITIES = %w[counts titles hidden].freeze
   SLUG_FORMAT = /\A[0-9a-z\-_]+\z/
   SLUG_LENGTH = 100
+  # Backgrounds of the drawn picture, see components/giveaway-cover.scss.
+  COVER_TONES = 5
   # Addresses under /giveaways/ that are pages of their own.
   RESERVED_SLUGS = %w[mine awards new].freeze
 
@@ -131,6 +133,12 @@ class Giveaway < ApplicationRecord
   # May everybody see the list of prizes? What a raffle is about is no secret.
   def prizes_listed?
     raffle? || pool_visibility == "titles"
+  end
+
+  # For a giveaway without a picture of its own. From the id, because the picture stays
+  # in the saved HTML of posts.
+  def cover_tone
+    id % COVER_TONES
   end
 
   def page?

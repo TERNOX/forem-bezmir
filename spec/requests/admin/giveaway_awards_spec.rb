@@ -87,7 +87,8 @@ RSpec.describe "Admin::GiveawayAwards" do
     it "is linked with the number of gifts to send" do
       sign_in moderator
       get admin_giveaways_path
-      expect(response.body).to include("Gifts to send: 1", "To send: 1")
+      expect(response.body).to include("To send: 1")
+      expect(response.body).to match(%r{Gifts to send <span class="[^"]+">1</span>})
       get admin_giveaway_path(giveaway)
       expect(response.body).to include("1 gift to send by hand", "1 prize not sent yet will be taken back")
     end
@@ -228,7 +229,8 @@ RSpec.describe "Admin::GiveawayAwards" do
     it "is on the list of giveaways and has a tab, for whoever runs the giveaway" do
       sign_in moderator
       get admin_giveaways_path
-      expect(response.body).to include("Prizes to check: 1", "To check: 1")
+      expect(response.body).to include("To check: 1")
+      expect(response.body).to match(%r{Prizes to check <span class="[^"]+">1</span>})
       get admin_giveaway_path(giveaway)
       expect(response.body).to include("1 prize to check")
       get admin_giveaway_awards_path(state: "held")

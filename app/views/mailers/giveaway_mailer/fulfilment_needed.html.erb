@@ -14,6 +14,4 @@
 <% else %>
   <p><strong><%= t("#{scope}.no_address") %></strong></p>
 <% end %>
-<p style="padding:8px 0">
-  <a href="<%= app_url(admin_giveaway_award_path(@award)) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("#{scope}.open") %></a>
-</p>
+<%= giveaway_email_button t("#{scope}.open"), app_url(admin_giveaway_award_path(@award)) %>

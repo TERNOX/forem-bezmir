@@ -7,7 +7,5 @@
 </ul>
 <% if @count > @awards.size %><p><%= t("#{scope}.more", count: @count - @awards.size) %></p><% end %>
 <p><%= t("#{scope}.decide") %></p>
-<p style="padding:8px 0">
-  <a href="<%= app_url(admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "held")) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("mailers.giveaway_mailer.fulfilment_reminder.open_held") %></a>
-</p>
+<%= giveaway_email_button t("mailers.giveaway_mailer.fulfilment_reminder.open_held"), app_url(admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "held")) %>
 <p><%= t("#{scope}.pause") %></p>

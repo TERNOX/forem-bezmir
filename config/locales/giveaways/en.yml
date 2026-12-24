@@ -176,12 +176,9 @@ en:
           other: "No more than %{count} rerolls a day."
         step_take: Take a game.
         step_take_text: The choice is final, you can't return or swap the game. Your prizes are always on the “My games” page.
-        step_enter: Enter the raffle.
-        step_enter_text: One press of the button is enough. You can change your mind until the draw.
-        step_draw: The site draws the winners.
-        step_draw_text: At random and by itself, as soon as it is time. Everybody has the same chance.
-        step_win: Get your prize.
-        step_win_text: If you win, you get a notification, and the prize waits on the “My games” page.
+        raffle_how_draw: "The site draws the winners at random, as soon as it is time (Kyiv time). Everybody has the same chance."
+        raffle_how_leave: "You can change your mind and leave until the draw."
+        raffle_how_win: "If you win, you get a notification, and the prize waits on the “My games” page."
         key_in_email: The key also comes by email.
         step_buy: "Want one more?"
         step_buy_text:
@@ -261,7 +258,7 @@ en:
         sold_out: "Somebody else has just taken “%{title}”. No reroll was spent, choose another game."
         sold_out_last: "Somebody else has just taken “%{title}”."
         taken: "Done! You took “%{title}”."
-        taken_held: "“%{title}” is set aside for you. A moderator will check it, and then you will get a notification."
+        taken_held: "“%{title}” is set aside for you."
         award_title: Your game
         awards_title: Your games
         done: That's all you can take from this giveaway.
@@ -332,7 +329,7 @@ en:
         confirm_credits: "You have %{balance}, after this it will be %{left}."
         confirm_last_free: "This is the last game you can take for free. The next one costs %{credits}."
         taken_paid: "Done! You took “%{title}” for %{credits}. Now you have %{balance}."
-        taken_held_paid: "“%{title}” is set aside for you, and %{credits} were charged. A moderator will check the prize, and then you will get a notification. If it is not approved, the credits come back."
+        taken_held_paid: "“%{title}” is set aside for you, and %{credits} were charged. If a moderator does not approve the prize, the credits come back."
         price_changed: "The price has just changed: the game now costs %{credits}. Nothing was charged."
         free_used_up: "You have already taken your free games from this giveaway. Nothing was charged, and you can get this game for %{credits}."
         paid: "Taken for %{credits}."
@@ -364,7 +361,6 @@ en:
         raffle_leave: "Leave the raffle"
         raffle_leaving: "One moment…"
         raffle_not_now: "You stay on the list, but you can win only if this changes before the draw."
-        raffle_draw_at: "Draw on %{date}, Kyiv time."
         raffle_entrants: "Entrants: %{count}."
         raffle_drawing: "Drawing the winners"
         raffle_drawing_text: "This usually takes a few minutes. The result will appear here by itself."
@@ -376,6 +372,7 @@ en:
         raffle_lost_text: "Thank you for taking part. Come to the next giveaway!"
         raffle_over: "The winners are drawn"
         raffle_winners: "Winners"
+        winners_public: "Everyone can see this list."
         raffle_winners_more: "And %{count} more."
         raffle_preview: "Members will enter the raffle here"
         raffle_reason_upcoming: "You can enter from %{date}, Kyiv time."

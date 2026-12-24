@@ -24,7 +24,7 @@ export function MyGames({ payload }) {
     load();
   }, [load]);
 
-  if (!answer) return <Invitation title={msg('loading')} busy />;
+  if (!answer) return <Invitation title={msg('loading')} busy loading />;
   if (answer.error) {
     return (
       <Invitation

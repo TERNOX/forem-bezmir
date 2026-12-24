@@ -62,6 +62,10 @@
 
 <%= render "embed_code" if @giveaway.page? && @giveaway.published_at %>
 
+<%# Before the prizes: there can be fifty of them. %>
+<%= render "admin/giveaway_items/import_form" %>
+<%= render "admin/giveaway_items/manual_form" %>
+
 <section id="giveaway-prizes" class="crayons-card p-4 mb-4" data-controller="giveaway-prizes"
          data-giveaway-prizes-pending-value="<%= @items.any?(&:looking_for_metadata?) %>">
   <h2 class="fs-xl fw-bold mb-3">Prizes</h2>
@@ -73,12 +77,10 @@
       <% end %>
     </ul>
   <% else %>
-    <p class="color-base-60">Nothing here yet. Paste keys below, or add a prize you will send by hand.</p>
+    <p class="color-base-60">Nothing here yet. Paste keys above, or add a prize you will send by hand.</p>
   <% end %>
 </section>
 
-<%= render "admin/giveaway_items/import_form" %>
-<%= render "admin/giveaway_items/manual_form" %>
 <%= render "admin/giveaway_awards/grant_form" if @giveaway.published_at && !@giveaway.cancelled? %>
 
 <section class="crayons-card p-4 mb-4">

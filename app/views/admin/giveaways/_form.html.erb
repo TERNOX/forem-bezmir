@@ -87,7 +87,9 @@
         <%= giveaway_field(f, :description_markdown, "Description", "Shown on the giveaway page. Markdown works.") do %>
           <%= f.text_area :description_markdown, class: "crayons-textfield", rows: 4 %>
         <% end %>
-        <%= giveaway_field(f, :banner_image, "Wide picture") do %>
+        <% hint = "At the top of the page, in the list and on the card in posts." %>
+        <% hint += " Without it a pool that hides its games gets a drawn picture with three closed cards." if pool %>
+        <%= giveaway_field(f, :banner_image, "Wide picture", hint) do %>
           <% if @giveaway.banner_image.present? %>
             <img src="<%= @giveaway.banner_image.url %>" alt="" class="radius-default giveaway-form__banner">
           <% end %>

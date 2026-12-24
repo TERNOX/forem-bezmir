@@ -234,8 +234,11 @@
 }
 
 .giveaway-prize {
+  // There can be fifty of them.
+  padding: var(--su-2) 0;
+
   &__image {
-    width: 138px;
+    width: 92px;
   }
 
   &--off .giveaway-prize__image,

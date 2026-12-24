@@ -23,7 +23,6 @@ const strings = {
   raffle_leave: 'Leave',
   raffle_leaving: 'Leaving',
   raffle_not_now: 'Only if this changes.',
-  raffle_draw_at: 'Draw on %{date}.',
   raffle_entrants: 'Entrants: %{count}.',
   raffle_drawing: 'Drawing',
   raffle_drawing_text: 'A few minutes.',
@@ -35,6 +34,7 @@ const strings = {
   raffle_lost_text: 'Come again.',
   raffle_over: 'The winners are drawn',
   raffle_winners: 'Winners',
+  winners_public: 'Everyone can see this.',
   raffle_winners_more: 'And %{count} more.',
   raffle_preview: 'Members enter here',
   raffle_reason_upcoming: 'Enter from %{date}.',
@@ -141,7 +141,6 @@ describe('<RaffleApp />', () => {
     open();
     await pass(0);
     const button = screen.getByRole('button', { name: 'Enter' });
-    expect(screen.getByText('Draw on December 24 at 20:00.')).toBeTruthy();
     fireEvent.click(button);
     fireEvent.click(button);
     await pass(0);
@@ -162,6 +161,28 @@ describe('<RaffleApp />', () => {
     expect(await screen.findByText('You left.')).toBeInTheDocument();
     expect(calls()[2]).toEqual(['/giveaways/draw/entry', 'DELETE']);
     expect(screen.getByRole('button', { name: 'Enter' })).toBeInTheDocument();
+  });
+
+  it('follows the server in the line under the title of the page', async () => {
+    const hero = document.createElement('ul');
+    hero.id = 'giveaway-facts';
+    hero.innerHTML = '<li>Draw on December 24, 20:00</li><li>3 prizes</li>';
+    document.body.append(hero);
+    const texts = () => [...hero.children].map((item) => item.textContent);
+    const [first] = hero.children;
+
+    const facts = ['Draw on December 24, 20:00', '3 prizes'];
+    answers(
+      stateWith({}, { facts }),
+      stateWith({ entered: true }, { facts: ['Draw on <b>', '3 prizes'] }),
+    );
+    open();
+    await pass(0);
+    expect(hero.children[0]).toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Enter' }));
+    await pass(0);
+    expect(texts()).toEqual(['Draw on <b>', '3 prizes']);
+    hero.remove();
   });
 
   it('says why entering was refused', async () => {
@@ -280,6 +301,7 @@ describe('<RaffleApp />', () => {
     const first = open();
     await screen.findByText('No luck this time');
     expect(screen.getByText('And 12 more.')).toBeInTheDocument();
+    expect(screen.getByText('Everyone can see this.')).toBeInTheDocument();
     first.unmount();
 
     answers(drawn({ winners: [] }));

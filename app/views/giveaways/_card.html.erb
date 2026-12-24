@@ -3,10 +3,13 @@
   <%= render "giveaways/cover", giveaway: card.giveaway, pictures: card.pictures %>
   <div class="giveaway-list__body">
     <h3><a href="<%= giveaway_path(card.giveaway.slug) %>"><%= card.giveaway.title %></a></h3>
-    <ul class="giveaway-facts">
-      <% giveaway_facts(card.giveaway, phase: card.phase, stock: card.stock).each do |fact| %>
-        <li><%= fact %></li>
-      <% end %>
-    </ul>
+    <% facts = giveaway_facts(card.giveaway, phase: card.phase, stock: card.stock) %>
+    <% if facts.any? %>
+      <ul class="giveaway-facts" role="list">
+        <% facts.each do |fact| %>
+          <li><%= fact %></li>
+        <% end %>
+      </ul>
+    <% end %>
   </div>
 </li>

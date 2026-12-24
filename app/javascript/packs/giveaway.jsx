@@ -32,6 +32,7 @@ function syncWithPage() {
   const App = APPS[root.id](payload);
   root.innerHTML = '';
   render(<App payload={payload} />, root);
+  root.classList.remove('giveaway-app--loading');
 }
 
 // InstantClick runs the page's scripts again on every visit; the first copy

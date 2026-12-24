@@ -87,6 +87,7 @@ export function RaffleApp({ payload }) {
         ticket="?"
         title={loadError ? errorText(loadError) : msg('loading')}
         busy={!loadError}
+        loading
         button={loadError && msg('retry')}
         onClick={reload}
       />
@@ -150,6 +151,7 @@ export function RaffleApp({ payload }) {
           aria-labelledby="giveaway-winners"
         >
           <h2 id="giveaway-winners">{msg('raffle_winners')}</h2>
+          <p className="giveaway-section__lead">{msg('winners_public')}</p>
           <ul className="giveaway-winners">
             {raffle.winners.map((winner) => (
               <li key={`${winner.path} ${winner.title}`}>
@@ -195,8 +197,6 @@ const Stage = ({
   const { phase, reason, eligible, raffle, awards } = state;
   const { entered, result } = raffle;
   const entrants = msg('raffle_entrants', { count: raffle.entrantsCount });
-  const drawTime =
-    raffle.closesAt && msg('raffle_draw_at', { date: date(raffle.closesAt) });
 
   if (preview) return <Invitation ticket="?" title={msg('raffle_preview')} />;
   if (result === 'taken_back') {
@@ -248,24 +248,16 @@ const Stage = ({
       current: state.reputation,
     });
   if (phase !== 'open') {
-    return (
-      <Invitation
-        ticket="?"
-        title={why}
-        text={[phase === 'upcoming' && drawTime]}
-        over={phase !== 'upcoming'}
-      />
-    );
+    return <Invitation ticket="?" title={why} over={phase !== 'upcoming'} />;
   }
 
-  const facts = [drawTime, entrants];
   if (entered) {
     return (
       <Invitation
         ticket="✓"
         title={msg('raffle_you_are_in')}
         titleRef={titleRef}
-        text={eligible ? facts : [why, msg('raffle_not_now')]}
+        text={eligible ? [entrants] : [why, msg('raffle_not_now')]}
       >
         <button
           type="button"
@@ -284,7 +276,7 @@ const Stage = ({
       ticket="?"
       title={eligible ? msg('raffle_invitation') : why}
       titleRef={titleRef}
-      text={facts}
+      text={[entrants]}
       busy={busy}
       button={
         (eligible && msg(busy ? 'raffle_entering' : 'raffle_enter')) ||

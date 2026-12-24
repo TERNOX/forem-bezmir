@@ -98,6 +98,8 @@ RSpec.describe "Giveaways" do
       open_page
       winners = page.css(".giveaway-winners li").map { |row| row.text.squish }
       expect(winners).to eq(["@lucky_one #{units[0].item.title}"])
+      # Nothing is left, so the list says itself who sees it.
+      expect(page.at_css("section[aria-labelledby='giveaway-winners']").text).to include("Everyone can see this list.")
 
       giveaway.update!(show_winners: false)
       open_page
@@ -122,6 +124,7 @@ RSpec.describe "Giveaways" do
       giveaway.update!(closes_at: 1.minute.ago)
       open_page
       expect(page.at_css(".giveaway-facts").text).to include("Ended on")
+      expect(page.at_css("main").text).not_to include("How it works")
       expect(page.at_css(".giveaway-facts").text).not_to include("Reputation")
       giveaway.cancel
       open_page
@@ -194,7 +197,7 @@ RSpec.describe "Giveaways" do
       prizes = main.css(".giveaway-prizes-list li").map { |prize| prize.text.squish }
       expect(prizes).to match([include("Hades", "2 copies", "Store page"),
                                include("Steam card", "For any game", "Sent by hand")])
-      expect(main.text).to include("Enter the raffle.", "The site draws the winners.", "who won what")
+      expect(main.text).to include("at random", "leave until the draw", "My games", "who won what")
       expect(main.text).not_to match(/reroll|three (random )?games/i)
       expect(payload["giveaway"]).to include("kind" => "raffle", "closesAt" => raffle.closes_at.iso8601)
       expect(response.body).not_to include(*raffle.units.filter_map(&:code))
@@ -211,6 +214,7 @@ RSpec.describe "Giveaways" do
       Timecop.travel(raffle.closes_at + 1.hour) { get "/giveaways/big-draw" }
       after = Nokogiri::HTML(response.body).at_css("main")
       expect(after.to_html).not_to include(winner.username)
+      expect(after.text).not_to include("How it works")
       prizes = [Nokogiri::HTML(before), after].map { |html| html.at_css(".giveaway-prizes-list").to_html }
       expect(prizes.uniq.size).to eq(1)
     end
@@ -285,6 +289,15 @@ RSpec.describe "Giveaways" do
       expect(page.at_css("meta[property='og:url']")["content"]).to end_with("/giveaways")
       expect(page.at_css("meta[name='description']")["content"]).to include("Game keys")
       expect(page.at_css("meta[name='robots']")).to be_nil
+    end
+
+    it "gives giveaways without a picture different backgrounds, always the same for one" do
+      others = create_list(:giveaway, 2, :published)
+      giveaway.publish
+      open_list
+      tones = main.css(".giveaway-cover--closed").map { |cover| cover["class"][/tone-\d/] }
+      expect(tones).to match_array([giveaway, *others].map { |one| "tone-#{one.id % 5}" })
+      expect(tones.uniq.size).to eq(3)
     end
 
     it "says so when nothing is open, and still shows the finished ones" do

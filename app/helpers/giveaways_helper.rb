@@ -69,6 +69,13 @@ module GiveawaysHelper
     end
   end
 
+  # In emails, in the colour of the site like the buttons of its other emails.
+  def giveaway_email_button(text, url)
+    style = "font-weight:bold;color:white;background:#{Settings::UserExperience.primary_brand_color_hex};" \
+            "padding:12px 15px;border-radius:8px;text-decoration:none"
+    tag.p(link_to(text, url, style: style), style: "padding:8px 0")
+  end
+
   private
 
   def giveaway_raffle_facts(giveaway, phase, stock)
