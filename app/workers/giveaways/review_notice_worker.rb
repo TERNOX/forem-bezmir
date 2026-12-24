@@ -23,8 +23,9 @@ module Giveaways
       return unless (found = Giveaway.find_by(id: giveaway_id))
 
       Giveaways.exclusively(found) do |giveaway|
-        oldest = GiveawayAward.awaiting_review_notice.where(giveaway_id: giveaway_id).minimum(:created_at)
-        next unless oldest && too_long?([oldest, giveaway.updated_at].max)
+        # The newest one, as in EmailFailures: another held prize means another day of tries.
+        newest = GiveawayAward.awaiting_review_notice.where(giveaway_id: giveaway_id).maximum(:created_at)
+        next unless newest && too_long?([newest, giveaway.updated_at].max)
         next if EmailFailures.about_reviews([giveaway]).any?
 
         Log.call(EmailFailures::REVIEW, giveaway: giveaway)
