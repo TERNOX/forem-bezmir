@@ -27,6 +27,16 @@ RSpec.describe "Credits" do
       expect(response.body).to include(CGI.escapeHTML(org.name))
     end
 
+    it "links to the page that sells credits only when payments are set up" do
+      sign_in org_admin
+      [["", false], ["pk_test", true]].each do |key, shown|
+        allow(Settings::General).to receive(:stripe_publishable_key).and_return(key)
+        get "/credits"
+        links = Nokogiri::HTML(response.body).css("a[href^='/credits/purchase']")
+        expect(links.size).to eq(shown ? 2 : 0)
+      end
+    end
+
     context "when the user has made purchases that will appear in the ledger" do
       let(:params) { { spent: true, spent_at: Time.current } }
 

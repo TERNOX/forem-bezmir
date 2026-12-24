@@ -13,6 +13,4 @@
 <% if @to_send.positive? %><p><strong><%= t("#{scope}.to_send", count: @to_send) %></strong></p><% end %>
 <% if @left.positive? %><p><strong><%= t("#{scope}.left", count: @left) %></strong> <%= t("#{scope}.left_hint") %></p><% end %>
 <% if [@to_check, @to_send, @left].all?(&:zero?) %><p><%= t("#{scope}.nothing_to_do") %></p><% end %>
-<p style="padding:8px 0">
-  <a href="<%= app_url(admin_giveaway_path(@giveaway)) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("#{scope}.open") %></a>
-</p>
+<%= giveaway_email_button t("#{scope}.open"), app_url(admin_giveaway_path(@giveaway)) %>

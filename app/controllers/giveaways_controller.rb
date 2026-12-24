@@ -22,7 +22,7 @@ class GiveawaysController < ApplicationController
     @giveaway = Giveaway.find_by(slug: params[:slug].to_s.downcase)
     not_found unless @giveaway&.page? && Giveaways::Access.visible?(current_user, @giveaway)
 
-    @payload = Giveaways::PagePayload.call(@giveaway)
+    @payload = Giveaways::PagePayload.call(@giveaway, locale: params[:locale])
     @stock = Giveaways::Stock.by_item(@giveaway)
     # Winners of a raffle come with the member's state: they appear while the page is open.
     @winners = @giveaway.pool? ? Giveaways::Winners.call(@giveaway) : []

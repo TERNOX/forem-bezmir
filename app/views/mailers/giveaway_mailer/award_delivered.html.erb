@@ -1,16 +1,18 @@
-<% scope = "mailers.giveaway_mailer.award_delivered" %>
-<p><%= t("mailers.giveaway_mailer.shared.greeting", name: @user.name) %></p>
-<p><%= t("mailers.giveaway_mailer.shared.#{@got}", game: @award.item.title, giveaway: @award.giveaway.title) %></p>
-<% if @code %>
-  <p><%= t("#{scope}.key") %></p>
-  <p style="font-family:Consolas,Menlo,monospace;font-size:22px;font-weight:bold;letter-spacing:1px;background:#f3f3f3;border-radius:8px;padding:14px 16px;word-break:break-all"><%= @code %></p>
-  <% if @activation_url %>
-    <p style="padding:8px 0">
-      <a href="<%= @activation_url %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("#{scope}.activate") %></a>
-    </p>
-  <% end %>
-  <p><%= t("#{scope}.keep") %></p>
-<% else %>
-  <p><%= t("#{scope}.on_site") %></p>
+<%= render "mailers/notify_mailer/email_header" do %>
+  <div style="text-align:left;font-size:18px">
+    <% scope = "mailers.giveaway_mailer.award_delivered" %>
+    <p><%= t("mailers.giveaway_mailer.shared.greeting", name: @user.name) %></p>
+    <p><%= t("mailers.giveaway_mailer.shared.#{@got}", game: @award.item.title, giveaway: @award.giveaway.title) %></p>
+    <% if @code %>
+      <p><%= t("#{scope}.key") %></p>
+      <p style="font-family:Consolas,Menlo,monospace;font-size:22px;font-weight:bold;letter-spacing:1px;background:#f3f3f3;border-radius:8px;padding:14px 16px;word-break:break-all"><%= @code %></p>
+      <% if @activation_url %>
+        <%= giveaway_email_button t("#{scope}.activate"), @activation_url %>
+      <% end %>
+      <p><%= t("#{scope}.keep") %></p>
+    <% else %>
+      <p><%= t("#{scope}.on_site") %></p>
+    <% end %>
+    <p><a href="<%= app_url(my_giveaway_awards_path) %>"><%= t("mailers.giveaway_mailer.shared.my_games") %></a></p>
+  </div>
 <% end %>
-<p><a href="<%= app_url(my_giveaway_awards_path) %>"><%= t("mailers.giveaway_mailer.shared.my_games") %></a></p>

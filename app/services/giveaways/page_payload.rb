@@ -11,8 +11,11 @@ module Giveaways
       new(...).call
     end
 
-    def initialize(giveaway)
+    # @param locale [String, nil] from the address of the page: the answers of the server
+    #   have texts too, and they must be in the same language
+    def initialize(giveaway, locale: nil)
       @giveaway = giveaway
+      @locale = locale
     end
 
     def call
@@ -32,13 +35,13 @@ module Giveaways
 
     private
 
-    attr_reader :giveaway
+    attr_reader :giveaway, :locale
 
     def giveaway_json
       {
         slug: giveaway.slug,
         kind: giveaway.kind,
-        url: giveaway_path(giveaway.slug),
+        url: giveaway_path(giveaway.slug, locale: locale),
         opensAt: giveaway.opens_at&.iso8601,
         closesAt: giveaway.closes_at&.iso8601,
         accountCutoffAt: giveaway.account_cutoff_at&.iso8601,

@@ -21,6 +21,13 @@ RSpec.describe GiveawayMailer do
     expect(bodies.last).to include("“Baldur's Gate & Co”")
   end
 
+  it "looks like the other emails of the site: its logo and the colour of its buttons" do
+    allow(Settings::UserExperience).to receive(:primary_brand_color_hex).and_return("#123456")
+    html = Nokogiri::HTML(email.html_part.decoded)
+    expect(html.at_css("a[href*='registerkey']")["style"]).to include("background:#123456", "color:white")
+    expect(html.at_css("a[href='#{URL.url('/')}']")).to be_present
+  end
+
   it "has no activation page for other stores" do
     item.update!(platform: "gog")
     expect(bodies).to all(include(code))

@@ -1,7 +1,8 @@
 module Giveaways
   # What the giveaway page knows about its visitor, as JSON. Only reads. Holds
-  # nothing about other members except the public winners of a raffle, no number of
-  # keys left, and never a key: an award says only that there is one.
+  # nothing about other members except the public winners of a raffle, and never a
+  # key: an award says only that there is one. How many games are left is only in the
+  # facts under the title, and there only if the giveaway shows it.
   class MemberState
     def self.call(...)
       new(...).call
@@ -16,13 +17,17 @@ module Giveaways
 
     def call
       eligibility = Eligibility.call(giveaway, user, participation)
+      stock = Stock.by_giveaway([giveaway.id])[giveaway.id]
+      phase = giveaway.phase(in_stock: stock.available.positive?)
       {
         signedIn: user.present?,
         eligible: eligibility.eligible?,
         reason: eligibility.reason,
         reputation: user&.reputation_score,
         minReputation: giveaway.min_reputation,
-        phase: giveaway.phase,
+        phase: phase,
+        # The same as in the HTML of the page, which gets old while it is open.
+        facts: ApplicationController.helpers.giveaway_facts(giveaway, phase: phase, stock: stock),
         pool: (pool if user && giveaway.pool?),
         raffle: (Raffle::State.call(giveaway, user, participation) if giveaway.raffle?),
         awards: user ? awards : []

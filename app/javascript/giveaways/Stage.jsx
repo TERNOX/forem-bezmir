@@ -13,11 +13,12 @@ export const Invitation = ({
   over,
   button,
   busy,
+  loading,
   onClick,
   children,
 }) => (
   <section
-    className={`giveaway-stage${over ? ' giveaway-stage--over' : ''}${busy ? ' giveaway-stage--busy' : ''}`}
+    className={`giveaway-stage${over ? ' giveaway-stage--over' : ''}${busy ? ' giveaway-stage--busy' : ''}${loading ? ' giveaway-stage--loading' : ''}`}
   >
     {ticket ? (
       <div className="giveaway-stage__ticket" aria-hidden="true">
@@ -63,6 +64,8 @@ Invitation.propTypes = {
   over: PropTypes.bool,
   button: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
   busy: PropTypes.bool,
+  // Keeps room for what comes when the answer is there.
+  loading: PropTypes.bool,
   onClick: PropTypes.func,
 };
 

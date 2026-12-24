@@ -4,7 +4,33 @@
 
 .giveaway-page,
 .giveaway-confirm {
-  --giveaway-radius: 14px;
+  --giveaway-radius: 12px;
+}
+
+// The card of a game on a phone: the picture next to the text.
+@mixin giveaway-card-row {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  align-items: center;
+  padding: var(--su-3);
+  gap: var(--su-3);
+
+  .giveaway-picture {
+    border-radius: var(--radius);
+  }
+
+  .giveaway-card__body {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .giveaway-card__title {
+    font-size: var(--fs-base);
+  }
+
+  .giveaway-card__state {
+    padding-top: 0;
+  }
 }
 
 .giveaway-page {
@@ -24,13 +50,18 @@
   ul.giveaway-games,
   ul.giveaway-prizes-list,
   ul.giveaway-winners,
+  ul.giveaway-rules__list,
   ul.giveaway-rules__notes {
     margin-top: var(--su-4);
   }
 
+  ul.giveaway-facts {
+    margin-inline-start: calc(-1 * var(--su-4));
+  }
+
   // "My games"
   > .giveaway-app > ul.giveaway-awards {
-    margin: 0 var(--giveaway-gutter);
+    margin: 0 var(--giveaway-gutter) var(--su-8);
   }
 
   // Titles that take the focus after an action are read out, not operated.
@@ -67,6 +98,7 @@
     font-size: var(--fs-3xl);
     font-weight: var(--fw-heavy);
     line-height: var(--lh-tight);
+    color: var(--base-100);
   }
 
   p {
@@ -121,9 +153,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     overflow: hidden;
     border-radius: var(--giveaway-radius);
     background: var(--card-bg);
-    box-shadow:
-      0 0 0 1px var(--base-10),
-      0 8px 20px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 0 0 1px var(--card-border);
   }
 
   &__body {
@@ -136,6 +166,12 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     line-height: var(--lh-tight);
     text-wrap: balance;
     overflow-wrap: anywhere;
+    // One very long title would leave its neighbours in the row half empty. Only the
+    // eye loses the end of it: screen readers get the whole text.
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
 
     a {
       color: var(--base-100);
@@ -183,17 +219,12 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &__banner {
     display: block;
     width: 100%;
-    max-height: 320px;
+    max-height: 240px;
     object-fit: cover;
   }
 
   &__content {
     padding: var(--su-6) var(--su-4);
-    background: radial-gradient(
-      120% 160% at 100% 0%,
-      rgba(var(--accent-brand-rgb), 0.18),
-      transparent 60%
-    );
 
     @media (min-width: $breakpoint-s) {
       padding: var(--su-7) var(--su-8);
@@ -203,7 +234,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &__eyebrow {
     font-size: var(--fs-s);
     font-weight: var(--fw-bold);
-    color: var(--accent-brand);
+    color: var(--base-60);
   }
 
   &__title {
@@ -229,25 +260,49 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
 .giveaway-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--su-2);
+  // The dots stand before the items. This cuts off the one of the first item in every
+  // line, and .giveaway-page ul.giveaway-facts moves the text back to the edge.
+  clip-path: inset(0 0 0 var(--su-4));
 
   li {
-    padding: var(--su-1) var(--su-3);
-    border-radius: 999px;
-    background: var(--base-10);
+    position: relative;
+    padding-inline-start: var(--su-4);
     font-size: var(--fs-s);
-    font-weight: var(--fw-medium);
     font-variant-numeric: tabular-nums;
-    color: var(--base-80);
+    color: var(--base-70);
+
+    &::before {
+      content: '·';
+      // Not read out.
+      content: '·' / '';
+      position: absolute;
+      inset-inline-start: 0;
+      width: var(--su-4);
+      text-align: center;
+    }
   }
 }
 
 // The app ------------------------------------------------------------------------
 
 .giveaway-app {
-  // The height of the closed cards, so that nothing jumps while it loads.
-  min-height: 320px;
+  // The usual height of the closed cards with a button under them (.giveaway-stage).
+  --giveaway-stage-height: 336px;
   margin-top: var(--su-6);
+
+  &--raffle {
+    --giveaway-stage-height: 236px;
+  }
+
+  // Until the app is there, so that nothing jumps when it comes.
+  &--loading {
+    min-height: calc(var(--giveaway-stage-height) + var(--su-8));
+  }
+
+  // The margin of the heading is enough, without the gap of the layout.
+  .giveaway-heading + & {
+    margin-top: calc(-1 * var(--su-4));
+  }
 }
 
 .giveaway-notice {
@@ -297,15 +352,19 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   margin: 0 var(--giveaway-gutter) var(--su-8);
   text-align: center;
 
+  &--loading {
+    min-height: var(--giveaway-stage-height);
+  }
+
   &__cards {
     display: flex;
     justify-content: center;
-    padding: var(--su-3) 0 var(--su-4);
+    padding: var(--su-1) 0 var(--su-4);
 
     span {
       display: grid;
       place-items: center;
-      width: clamp(92px, 25vw, 150px);
+      width: clamp(80px, 21vw, 108px);
       aspect-ratio: 3 / 4;
       border: 4px solid var(--card-bg);
       border-radius: var(--giveaway-radius);
@@ -322,7 +381,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
 
       &::after {
         content: '?';
-        font-size: clamp(36px, 10vw, 60px);
+        font-size: clamp(32px, 8.5vw, 44px);
         font-weight: var(--fw-heavy);
         line-height: 1;
         color: rgba(255, 255, 255, 0.85);
@@ -346,9 +405,8 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &__ticket {
     display: grid;
     place-items: center;
-    width: 70vw;
-    max-width: 260px;
-    margin: var(--su-3) 0 var(--su-4);
+    width: 168px;
+    margin: var(--su-1) 0 var(--su-3);
     aspect-ratio: 2 / 1;
     border-radius: var(--giveaway-radius);
     background:
@@ -365,7 +423,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
 
     span {
       padding-inline-end: 26%;
-      font-size: 64px;
+      font-size: 40px;
       font-weight: var(--fw-heavy);
       line-height: 1;
       color: rgba(255, 255, 255, 0.9);
@@ -409,6 +467,29 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &--leaving .giveaway-card {
     opacity: 0.45;
   }
+
+  // On a phone all three, and the button for other ones, fit on the screen together.
+  @media (max-width: ($breakpoint-s - 1px)) {
+    gap: var(--su-3);
+
+    .giveaway-card {
+      @include giveaway-card-row;
+    }
+
+    .giveaway-card__take {
+      padding: calc(var(--su-2) - var(--border-width)) var(--su-1);
+      font-size: var(--fs-base);
+    }
+
+    .giveaway-card__body > :has(+ .giveaway-card__take) {
+      margin-bottom: var(--su-1);
+    }
+
+    // Has its own room for a finger.
+    .giveaway-card__body > .giveaway-card__store:has(+ .giveaway-card__take) {
+      margin-bottom: calc(-1 * var(--su-1));
+    }
+  }
 }
 
 .giveaway-card {
@@ -417,9 +498,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   overflow: hidden;
   border-radius: var(--giveaway-radius);
   background: var(--card-bg);
-  box-shadow:
-    0 0 0 1px var(--base-10),
-    0 8px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--card-border);
   transition: opacity 0.2s ease-out;
 
   .giveaway-picture {
@@ -454,7 +533,11 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   }
 
   &__store {
-    padding-block: var(--su-1);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--su-1);
+    min-height: 40px;
+    margin-block: calc(-1 * var(--su-1));
     font-size: var(--fs-s);
   }
 
@@ -590,9 +673,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   overflow: hidden;
   border-radius: var(--giveaway-radius);
   background: var(--card-bg);
-  box-shadow:
-    0 0 0 1px var(--base-10),
-    0 8px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--card-border);
 
   @media (min-width: $breakpoint-s) {
     grid-template-columns: minmax(200px, 300px) 1fr;
@@ -708,11 +789,6 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     grid-template-columns: 3fr 2fr;
   }
 
-  // Without the table of a pool next to the steps.
-  &--single {
-    grid-template-columns: 1fr;
-  }
-
   &__steps {
     display: grid;
     align-content: start;
@@ -722,21 +798,16 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
 
     li {
       position: relative;
-      padding-inline-start: var(--su-8);
+      padding-inline-start: var(--su-6);
       counter-increment: giveaway-step;
 
       &::before {
-        content: counter(giveaway-step);
+        content: counter(giveaway-step) '.';
         position: absolute;
         inset-inline-start: 0;
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: rgba(var(--accent-brand-rgb), 0.15);
         font-weight: var(--fw-bold);
-        color: var(--base-100);
+        font-variant-numeric: tabular-nums;
+        color: var(--base-60);
       }
     }
 
@@ -744,6 +815,13 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
       display: block;
       color: var(--base-100);
     }
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--su-2);
+    max-width: 70ch;
+    color: var(--base-80);
   }
 
   &__tiers {
@@ -811,11 +889,7 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   }
 }
 
-// What a raffle is about: above the button, on cards like those of a pool.
-.giveaway-section--prizes {
-  margin-top: var(--su-6);
-}
-
+// What a raffle is about, on cards like those of a pool.
 .giveaway-prizes-list {
   display: grid;
   gap: var(--su-4);
@@ -824,17 +898,10 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
 
-  // One prize: the picture next to the text. Several on a phone too, or the button
-  // to take part would be far below them.
+  // One prize: the picture next to the text. Several on a phone too.
   &:not(.giveaway-prizes-list--one) .giveaway-card {
     @media (max-width: ($breakpoint-s - 1px)) {
-      display: grid;
-      grid-template-columns: 130px 1fr;
-      align-items: center;
-
-      .giveaway-card__body {
-        padding-block: var(--su-2);
-      }
+      @include giveaway-card-row;
     }
   }
 
@@ -870,6 +937,12 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   span {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  // The name stays in one piece next to a long title.
+  a {
+    flex-shrink: 0;
+    max-width: 60%;
   }
 
   span {

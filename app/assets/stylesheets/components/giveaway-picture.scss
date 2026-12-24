@@ -48,5 +48,10 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     overflow: hidden;
+
+    // Too small to read, and the title stands next to it.
+    @container (max-width: 200px) {
+      display: none;
+    }
   }
 }

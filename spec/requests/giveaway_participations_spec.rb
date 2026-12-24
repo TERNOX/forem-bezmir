@@ -34,7 +34,8 @@ RSpec.describe "GiveawayParticipations" do
     state
     expect(response).to have_http_status(:ok)
     expect(json).to eq("signedIn" => false, "eligible" => false, "reason" => "sign_in", "reputation" => nil,
-                       "minReputation" => 10, "phase" => "open", "pool" => nil, "raffle" => nil, "awards" => [])
+                       "minReputation" => 10, "phase" => "open", "pool" => nil, "raffle" => nil, "awards" => [],
+                       "facts" => ["6 of 6 games left", "Reputation from 10"])
     expect(response.headers["Cache-Control"]).to include("no-store")
     send_action(:offer)
     expect(response).to have_http_status(:unauthorized)
@@ -73,8 +74,16 @@ RSpec.describe "GiveawayParticipations" do
         expect(json["awards"]).to contain_exactly(include("itemId" => picked["itemId"], "title" => picked["title"],
                                                           "status" => "delivered", "delivery" => "key"))
         expect(pool).to include("offer" => [], "awardsUsed" => 1, "offerStale" => false)
+        expect(json["facts"]).to include("5 of 6 games left")
       end
       expect(GiveawayAward.count).to eq(1)
+    end
+
+    it "doesn't tell how many games are left when the giveaway keeps it to itself" do
+      giveaway.update!(pool_visibility: "hidden")
+      send_action(:offer)
+      expect(json["facts"]).to eq(["Reputation from 10"])
+      expect(json.except("pool").to_json).not_to match(/left/i)
     end
 
     describe "a game for credits" do

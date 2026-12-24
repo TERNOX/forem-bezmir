@@ -11,7 +11,7 @@
     <% end %>
   </span>
 <% elsif giveaway.raffle? %>
-  <span class="giveaway-cover giveaway-cover--ticket" aria-hidden="true"><span></span></span>
+  <span class="giveaway-cover giveaway-cover--ticket giveaway-cover--tone-<%= giveaway.cover_tone %>" aria-hidden="true"><span></span></span>
 <% else %>
-  <span class="giveaway-cover giveaway-cover--closed" aria-hidden="true"><span></span><span></span><span></span></span>
+  <span class="giveaway-cover giveaway-cover--closed giveaway-cover--tone-<%= giveaway.cover_tone %>" aria-hidden="true"><span></span><span></span><span></span></span>
 <% end %>

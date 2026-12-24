@@ -176,12 +176,9 @@ fr:
           other: "Pas plus de %{count} relances par jour."
         step_take: Prenez un jeu.
         step_take_text: Le choix est définitif, le jeu ne peut être ni rendu ni échangé. Vos prix restent sur la page « Mes jeux ».
-        step_enter: Participez.
-        step_enter_text: Il suffit d'appuyer sur le bouton. Vous pouvez changer d'avis jusqu'au tirage.
-        step_draw: Le site tire les gagnants.
-        step_draw_text: Au hasard et tout seul, dès que l'heure est venue. Tout le monde a les mêmes chances.
-        step_win: Recevez votre prix.
-        step_win_text: Si vous gagnez, vous recevez une notification, et le prix vous attend sur la page « Mes jeux ».
+        raffle_how_draw: "Le site tire les gagnants au hasard dès que l'heure est venue (heure de Kyiv). Tout le monde a les mêmes chances."
+        raffle_how_leave: "Vous pouvez changer d'avis et vous retirer jusqu'au tirage."
+        raffle_how_win: "Si vous gagnez, vous recevez une notification, et le prix vous attend sur la page « Mes jeux »."
         key_in_email: La clé arrive aussi par e-mail.
         step_buy: "Encore un jeu ?"
         step_buy_text:
@@ -261,7 +258,7 @@ fr:
         sold_out: "Quelqu'un vient de prendre « %{title} ». Aucune relance n'a été utilisée, choisissez un autre jeu."
         sold_out_last: "Quelqu'un vient de prendre « %{title} »."
         taken: "C'est fait ! Vous avez pris « %{title} »."
-        taken_held: "« %{title} » est mis de côté pour vous. Un modérateur va le vérifier, puis vous recevrez une notification."
+        taken_held: "« %{title} » est mis de côté pour vous."
         award_title: Votre jeu
         awards_title: Vos jeux
         done: C'est tout ce que vous pouvez prendre dans cette distribution.
@@ -332,7 +329,7 @@ fr:
         confirm_credits: "Vous avez %{balance}, il vous restera %{left}."
         confirm_last_free: "C'est le dernier jeu que vous pouvez prendre gratuitement. Le prochain coûtera %{credits}."
         taken_paid: "C'est fait ! Vous avez pris « %{title} » pour %{credits}. Vous avez maintenant %{balance}."
-        taken_held_paid: "« %{title} » est mis de côté pour vous, et %{credits} ont été débités. Un modérateur va le vérifier, puis vous recevrez une notification. S'il n'est pas validé, les crédits vous seront rendus."
+        taken_held_paid: "« %{title} » est mis de côté pour vous, et %{credits} ont été débités. Si un modérateur ne valide pas le prix, les crédits vous seront rendus."
         price_changed: "Le prix vient de changer : le jeu coûte maintenant %{credits}. Rien n'a été débité."
         free_used_up: "Vous avez déjà pris vos jeux gratuits dans cette distribution. Rien n'a été débité, et vous pouvez avoir ce jeu pour %{credits}."
         paid: "Pris pour %{credits}."
@@ -364,7 +361,6 @@ fr:
         raffle_leave: "Ne plus participer"
         raffle_leaving: "Un instant…"
         raffle_not_now: "Vous restez sur la liste, mais vous ne pourrez gagner que si cela change avant le tirage."
-        raffle_draw_at: "Tirage le %{date}, heure de Kyiv."
         raffle_entrants: "Participants : %{count}."
         raffle_drawing: "Tirage en cours"
         raffle_drawing_text: "Cela prend en général quelques minutes. Le résultat apparaîtra ici tout seul."
@@ -376,6 +372,7 @@ fr:
         raffle_lost_text: "Merci d'avoir participé. Rendez-vous à la prochaine distribution !"
         raffle_over: "Les gagnants sont tirés"
         raffle_winners: "Gagnants"
+        winners_public: "Tout le monde voit cette liste."
         raffle_winners_more: "Et encore %{count}."
         raffle_preview: "Les membres s'inscriront ici au tirage au sort"
         raffle_reason_upcoming: "Vous pourrez participer à partir du %{date}, heure de Kyiv."

@@ -12,6 +12,7 @@ const payload = JSON.stringify({
 const page = () => {
   const root = document.createElement('div');
   root.id = 'my-giveaway-games';
+  root.className = 'giveaway-app giveaway-app--loading';
   root.dataset.giveaway = payload;
   return root;
 };
@@ -32,6 +33,7 @@ describe('giveaway pack', () => {
     await import('../giveaway');
     await waitFor(() => expect(root).toHaveTextContent('Nothing here yet'));
     expect(request).toHaveBeenCalledTimes(1);
+    expect(root).not.toHaveClass('giveaway-app--loading');
 
     document.body.replaceChildren();
     listeners.change();

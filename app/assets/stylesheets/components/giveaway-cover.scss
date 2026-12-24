@@ -40,9 +40,22 @@
     justify-content: center;
     background: radial-gradient(
       circle at 50% 120%,
-      hsl(262, 45%, 34%),
-      hsl(248, 45%, 17%) 75%
+      var(--giveaway-cover-light, #{hsl(262, 45%, 34%)}),
+      var(--giveaway-cover-dark, #{hsl(248, 45%, 17%)}) 75%
     );
+  }
+
+  // The cards are the same everywhere; what they lie on differs, so that two
+  // giveaways without a picture don't look like one. Giveaway::COVER_TONES of them.
+  $hues: 206 168 330 24;
+
+  @for $i from 1 through length($hues) {
+    $hue: nth($hues, $i);
+
+    &--tone-#{$i} {
+      --giveaway-cover-light: #{hsl($hue, 32%, 34%)};
+      --giveaway-cover-dark: #{hsl($hue, 36%, 16%)};
+    }
   }
 
   &--ticket > span {

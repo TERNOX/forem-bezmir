@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { send } from './api';
+import { showFacts } from './showFacts';
 
 const STALE_AFTER = 15000;
 const LONGEST_TIMER = 2 ** 31 - 1;
@@ -30,6 +31,7 @@ export function useMemberState(url, dates) {
     loadedAtRef.current = Date.now();
     setLoadError(null);
     setState(data);
+    showFacts(data.facts);
   }, []);
 
   const reload = useCallback(async () => {
