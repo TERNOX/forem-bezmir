@@ -30,7 +30,7 @@ RSpec.describe "feedback_messages" do
       }
     }
 
-    headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+    headers = { "REMOTE_ADDR" => "5.6.7.8" }
 
     context "with valid params and recaptcha passed" do
       before do

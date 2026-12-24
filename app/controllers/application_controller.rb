@@ -377,7 +377,7 @@ class ApplicationController < ActionController::Base
   end
 
   def anonymous_user
-    User.new(ip_address: request.env["HTTP_FASTLY_CLIENT_IP"] || request.remote_ip)
+    User.new(ip_address: ClientIp.bucket(ClientIp.call(request)))
   end
 
   def initialize_stripe
