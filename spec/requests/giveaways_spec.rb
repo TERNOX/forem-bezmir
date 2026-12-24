@@ -54,6 +54,14 @@ RSpec.describe "Giveaways" do
       expect(page.at_css('meta[name="robots"]')).to be_nil
     end
 
+    it "keeps the language of the page in the answers to the app" do
+      get "/locale/fr/giveaways/winter"
+      facts = page.css("#giveaway-facts li").map(&:text)
+      expect(facts).to include(I18n.t("views.giveaways.show.from_reputation", count: 10, locale: :fr))
+      get "#{payload.dig('giveaway', 'url')}/state"
+      expect(response.parsed_body["facts"]).to eq(facts)
+    end
+
     it "has tags for link previews, with the banner or the site's picture" do
       open_page
       tag = ->(name) { page.at_css("meta[property='og:#{name}']")["content"] }
