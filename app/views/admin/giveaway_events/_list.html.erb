@@ -1,14 +1,17 @@
-<%# locals: events, show_giveaway %>
+<%# locals: events, show_giveaway, one_award (optional: the page is about one prize of one member) %>
+<% one_award = local_assigns[:one_award] %>
 <% if events.any? %>
   <div class="giveaway-scroll">
-    <table class="crayons-table giveaway-log w-100 fs-s">
+    <table class="crayons-table giveaway-log <%= "giveaway-log--short" if one_award %> w-100 fs-s">
       <thead>
         <tr>
           <th scope="col">When</th>
           <th scope="col">What</th>
           <% if show_giveaway %><th scope="col">Giveaway</th><% end %>
-          <th scope="col">Prize</th>
-          <th scope="col">Member</th>
+          <% unless one_award %>
+            <th scope="col">Prize</th>
+            <th scope="col">Member</th>
+          <% end %>
           <th scope="col">Done by</th>
           <th scope="col">Details</th>
         </tr>
@@ -21,8 +24,10 @@
             <% if show_giveaway %>
               <td><%= event.giveaway ? link_to(event.giveaway.title, admin_giveaway_path(event.giveaway)) : event.data["giveaway_title"] %></td>
             <% end %>
-            <td><%= event.data["item_title"] %></td>
-            <td class="whitespace-nowrap"><%= event.user_label %></td>
+            <% unless one_award %>
+              <td><%= event.data["item_title"] %></td>
+              <td class="whitespace-nowrap"><%= event.user_label %></td>
+            <% end %>
             <td class="whitespace-nowrap"><%= event.actor_label || "the site" %></td>
             <td><%= giveaway_event_details(event) %></td>
           </tr>

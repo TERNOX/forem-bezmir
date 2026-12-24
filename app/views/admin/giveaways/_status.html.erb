@@ -1,4 +1,4 @@
-<%# What members see now and the button that changes it. %>
+<%# What members see now and the button that changes it. locals: undelivered (prizes promised but not handed over) %>
 <section class="crayons-card p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
   <div class="giveaway-status__text">
     <% if @giveaway.draft? %>
@@ -25,6 +25,7 @@
   <div class="flex flex-wrap gap-2">
     <% unless @giveaway.cancelled? %>
       <% ask = "Cancel this giveaway? Members won't be able to take part. Unused keys stay here." %>
+      <% ask += " #{pluralize(undelivered, 'prize')} not sent yet will be taken back from the winners. If you still want to send them, do it first." if undelivered.positive? %>
       <%= button_to "Cancel giveaway", cancel_admin_giveaway_path(@giveaway),
                     method: :patch, class: "crayons-btn crayons-btn--ghost", form: { data: { confirm: ask } } %>
     <% end %>

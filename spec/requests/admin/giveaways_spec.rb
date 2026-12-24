@@ -15,11 +15,16 @@ RSpec.describe "Admin::Giveaways" do
     item = giveaway.items.first
     unit = giveaway.units.first
     import = { giveaway_import: { secret_lines: "Hades | #{code}" } }
+    member = { username: giveaway.created_by.username }
     [[:get, admin_giveaway_path(giveaway)], [:get, edit_admin_giveaway_path(giveaway)],
      [:patch, admin_giveaway_path(giveaway), { giveaway: { title: "Taken over" } }],
      [:patch, publish_admin_giveaway_path(giveaway)], [:patch, cancel_admin_giveaway_path(giveaway)],
      [:delete, admin_giveaway_path(giveaway)],
      [:get, admin_giveaway_giveaway_events_path(giveaway)],
+     [:post, admin_giveaway_giveaway_awards_path(giveaway), member.merge(item_id: item.id)],
+     [:get, admin_giveaway_giveaway_participations_path(giveaway)],
+     [:patch, block_admin_giveaway_giveaway_participations_path(giveaway), member],
+     [:patch, unblock_admin_giveaway_giveaway_participations_path(giveaway), member],
      [:post, admin_giveaway_giveaway_items_path(giveaway), { giveaway_item: { title: "Card", copies: 1 } }],
      [:get, edit_admin_giveaway_giveaway_item_path(giveaway, item)],
      [:patch, admin_giveaway_giveaway_item_path(giveaway, item), { giveaway_item: { title: "Taken over" } }],
@@ -299,6 +304,7 @@ RSpec.describe "Admin::Giveaways" do
 
       get admin_giveaway_path(giveaway)
       expect(response.body).to include("Publish again", "members can take part again with the unused prizes")
+      patch cancel_admin_giveaway_path(giveaway)
       expect(giveaway.events.order(:id).pluck(:action)).to eq(%w[giveaway_published giveaway_cancelled])
     end
 
@@ -404,7 +410,8 @@ RSpec.describe "Admin::Giveaways" do
       create(:giveaway_unit, code: "KEYELSEWHERE")
       post export_admin_giveaway_giveaway_units_path(giveaway)
 
-      expect(CSV.parse(response.body)).to eq([["Game", "Platform", "Steam app", "Key"], ["'=cmd", "steam", nil, code]])
+      expect(CSV.parse(response.body.delete_prefix("\uFEFF")))
+        .to eq([["Game", "Platform", "Steam app", "Key"], ["'=cmd", "steam", nil, code]])
       expect(response.headers["Cache-Control"]).to include("no-store")
       expect(giveaway.events.last).to have_attributes(action: "keys_exported", data: include("keys" => 1))
     end
@@ -536,6 +543,26 @@ RSpec.describe "Admin::Giveaways" do
       sign_in admin
       get admin_giveaway_events_path
       expect(response.body).to include("First", "Second", "Giveaway published")
+    end
+
+    it "is filtered and downloaded as a file no spreadsheet runs" do
+      giveaway = create(:giveaway, title: "=cmd()")
+      member = create(:user, username: "gabe")
+      Giveaways::Log.call("award_created", giveaway: giveaway, user: member, actor: member)
+      Giveaways::Log.call("giveaway_published", giveaway: giveaway, actor: admin)
+      GiveawayEvent.where(action: "giveaway_published").update_all(created_at: 1.month.ago)
+      sign_in admin
+
+      { { who: "@GAB" } => "Got a prize", { what: "giveaway_published" } => "Giveaway published",
+        { from: 2.days.ago.to_date } => "Got a prize",
+        { to: 2.days.ago.to_date } => "Giveaway published" }.each do |filter, found|
+        get admin_giveaway_events_path(format: :csv, **filter)
+        rows = CSV.parse(response.body.delete_prefix("\uFEFF"), headers: true)
+        expect(rows.pluck("What")).to eq([found]), filter.to_s
+        expect(rows.first["Giveaway"]).to eq("'=cmd()")
+      end
+      get admin_giveaway_events_path(from: "nonsense", who: "gab")
+      expect(Nokogiri::HTML(response.body).css(".giveaway-log tbody tr").size).to eq(1)
     end
   end
 

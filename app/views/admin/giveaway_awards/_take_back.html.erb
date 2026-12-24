@@ -1,0 +1,45 @@
+<%# The page says why a key the winner may know is not given to somebody else, and sends back what it said. %>
+<% gone = award.handed_over? %>
+<% manual = award.item.manual? %>
+<section class="crayons-card p-4 mb-4">
+  <details class="giveaway-form__advanced">
+    <summary class="fs-xl fw-bold">Take the prize back</summary>
+    <%= form_with local: true, url: revoke_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form mt-4",
+                  data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>
+      <%= render "admin/giveaways/form_errors" %>
+      <%= hidden_field_tag :handed_over, gone ? "1" : "0", id: nil %>
+      <p>
+        The member loses the prize<%= " and can't open the key on the site any more" unless manual %>. After that they may
+        take another one, unless you block them below.
+      </p>
+      <% if gone %>
+        <p class="crayons-notice crayons-notice--warning">
+          <% if manual %>
+            This gift was already sent, so the member most likely keeps it. Give it to somebody else only if you got it back.
+          <% elsif award.revealed_at %>
+            The member has already seen this key and may have used it. Somebody else would get a key that doesn't work.
+          <% else %>
+            The member was already emailed about this key and may have used it. Somebody else would get a key that doesn't work.
+          <% end %>
+        </p>
+      <% end %>
+      <fieldset>
+        <legend class="crayons-field__label">What happens to the prize</legend>
+        <% again = manual ? "Give it to somebody else" : "Put the key back, somebody else can get it" %>
+        <% aside = manual ? "Nobody gets it" : "Put the key aside, nobody gets it" %>
+        <% (gone ? [["void", aside], ["return", again]] : [["return", again], ["void", aside]]).each_with_index do |(value, label), index| %>
+          <label class="crayons-field crayons-field--radio">
+            <%= radio_button_tag :prize, value, index.zero?, id: nil, class: "crayons-radio" %>
+            <span class="crayons-field__label"><%= label %><%= " (recommended)" if index.zero? && gone %></span>
+          </label>
+        <% end %>
+      </fieldset>
+      <div class="crayons-field">
+        <label class="crayons-field__label" for="revoke_reason">Reason</label>
+        <p class="crayons-field__description">The member sees it on “My games”. Can be empty.</p>
+        <%= text_field_tag :reason, nil, id: "revoke_reason", class: "crayons-textfield", maxlength: GiveawayAward::REVOKE_REASON_LENGTH, autocomplete: "off" %>
+      </div>
+      <div><button type="submit" class="crayons-btn crayons-btn--danger">Take back</button></div>
+    <% end %>
+  </details>
+</section>

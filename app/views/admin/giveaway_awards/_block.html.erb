@@ -1,0 +1,16 @@
+<% path = { params: { username: user.username, award_id: @award.id } } %>
+<section class="crayons-card p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+  <p class="giveaway-status__text">
+    <% if @blocked %>
+      @<%= user.username %> is blocked in this giveaway and can't take anything more from it.
+    <% else %>
+      Blocking @<%= user.username %> keeps them out of this giveaway. Prizes they already have stay theirs.
+    <% end %>
+  </p>
+  <% if @blocked %>
+    <%= button_to "Unblock", unblock_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, class: "crayons-btn crayons-btn--secondary", **path %>
+  <% else %>
+    <%= button_to "Block in this giveaway", block_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, class: "crayons-btn crayons-btn--ghost-danger", **path,
+                                                                                                          form: { data: { confirm: "Block @#{user.username} in this giveaway?" } } %>
+  <% end %>
+</section>

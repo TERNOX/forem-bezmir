@@ -1,0 +1,75 @@
+<% content_for :h1, "Giveaways" %>
+<% filters = params.permit(:giveaway_id, :q, :from, :to).to_h.compact_blank %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= @giveaway ? link_to("← #{@giveaway.title}", admin_giveaway_path(@giveaway)) : link_to("← Giveaways", admin_giveaways_path) %></p>
+  <h1 class="fs-3xl fw-bold"><%= @state == "pending" ? "Gifts to send" : "Who got what" %></h1>
+  <% if @state == "pending" %>
+    <p class="color-base-60">Members won these, and somebody has to send them by hand. The ones waiting longest come first.</p>
+  <% end %>
+</header>
+
+<nav class="mb-4 flex flex-wrap gap-2" aria-label="State">
+  <% tabs = { nil => "All", "pending" => "To send", "delivered" => "Handed over", "held" => "Being checked", "revoked" => "Taken back" } %>
+  <% tabs.each do |state, label| %>
+    <% count = state ? @counts[state].to_i : @counts.values.sum %>
+    <% next if state == "held" && count.zero? && @state != "held" %>
+    <%= link_to "#{label}: #{count}", admin_giveaway_awards_path(**filters, state: state),
+                class: "crayons-btn crayons-btn--s #{@state == state ? 'crayons-btn--secondary' : 'crayons-btn--ghost'}",
+                aria: { current: ("page" if @state == state) } %>
+  <% end %>
+</nav>
+
+<%= form_with local: true, url: admin_giveaway_awards_path, method: :get, class: "giveaway-filters mb-4" do |f| %>
+  <%= hidden_field_tag :state, @state, id: nil if @state %>
+  <label class="crayons-field">
+    <span class="crayons-field__label">Member or prize</span>
+    <%= f.text_field :q, value: params[:q], class: "crayons-textfield", autocomplete: "off" %>
+  </label>
+  <label class="crayons-field">
+    <span class="crayons-field__label">Giveaway</span>
+    <%= f.select :giveaway_id, options_for_select(@giveaways.pluck(:title, :id), @giveaway&.id), { include_blank: "All giveaways" }, class: "crayons-select" %>
+  </label>
+  <%= render "dates", f: f %>
+  <div class="giveaway-filters__buttons">
+    <button type="submit" class="crayons-btn">Show</button>
+    <%= link_to "Clear", admin_giveaway_awards_path(state: @state), class: "crayons-btn crayons-btn--ghost" %>
+    <%= link_to "Download", admin_giveaway_awards_path(**filters, state: @state, format: :csv), class: "crayons-btn crayons-btn--secondary", data: { no_instant: true } %>
+  </div>
+<% end %>
+
+<div class="crayons-card p-4">
+  <% if @awards.any? %>
+    <ul class="giveaway-given">
+      <% @awards.each do |award| %>
+        <li class="giveaway-given__row">
+          <div class="giveaway-given__image"><%= render "giveaways/picture", item: award.item %></div>
+          <div class="giveaway-given__body">
+            <p>
+              <strong><%= award.recipient_label || "A deleted account" %></strong>
+              <%= Admin::GiveawaysHelper::AWARD_SOURCES[award.source] == "given directly" ? "was given" : "got" %>
+              <strong><%= award.item.title %></strong>
+            </p>
+            <p class="fs-s color-base-70">
+              <%= giveaway_time(award.created_at) %><% unless @giveaway %> · <%= link_to award.giveaway.title, admin_giveaway_path(award.giveaway) %><% end %>
+            </p>
+            <p class="fs-s"><%= giveaway_award_news(award) %></p>
+          </div>
+          <div class="giveaway-given__state"><%= giveaway_award_badge(award) %></div>
+          <div class="giveaway-given__action">
+            <%= link_to award.pending? ? "Send it" : "Open", admin_giveaway_award_path(award),
+                        class: "crayons-btn crayons-btn--s #{'crayons-btn--secondary' unless award.pending?}",
+                        aria: { label: "#{award.pending? ? 'Send' : 'Open'}: #{award.item.title}, #{award.recipient_label}" } %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @awards %>
+  <% elsif filters.except("giveaway_id").any? %>
+    <p class="color-base-60">Nothing found. Try other filters.</p>
+  <% elsif @state == "pending" %>
+    <p class="fw-bold">Nothing to send.</p>
+    <p class="color-base-60">When a member gets a prize you send by hand, it appears here, and we email whoever runs the giveaway.</p>
+  <% else %>
+    <p class="color-base-60">Nobody got anything yet.</p>
+  <% end %>
+</div>

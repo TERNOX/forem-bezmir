@@ -107,6 +107,10 @@
 .giveaway-log {
   min-width: 760px;
 
+  &--short {
+    min-width: 520px;
+  }
+
   th {
     white-space: nowrap;
   }
@@ -248,4 +252,113 @@
 
 .giveaway-key__status {
   min-width: 130px;
+}
+
+// Filters above a list: in a row, one under another on a phone.
+.giveaway-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--su-3);
+
+  .crayons-field {
+    flex: 1 1 160px;
+    max-width: 280px;
+
+    @media (max-width: 639px) {
+      flex-basis: 40%;
+      max-width: none;
+    }
+  }
+
+  .crayons-textfield,
+  .crayons-select {
+    height: 40px;
+  }
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--su-2);
+  }
+}
+
+// Who got what, and the members of a giveaway.
+.giveaway-given__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--su-3);
+  padding: var(--su-4) 0;
+  border-top: 1px solid var(--base-10);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.giveaway-given {
+  &__image {
+    width: 104px;
+  }
+
+  &__body {
+    flex: 1 1 240px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__state {
+    min-width: 104px;
+  }
+
+  @media (max-width: 639px) {
+    &__image {
+      display: none;
+    }
+
+    &__body {
+      flex-basis: 100%;
+    }
+
+    &__state {
+      flex: 1;
+    }
+  }
+}
+
+.giveaway-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--su-2) var(--su-4);
+  overflow-wrap: anywhere;
+
+  dt {
+    color: var(--base-70);
+  }
+}
+
+// Written by a person: line breaks stay.
+.giveaway-note-text {
+  margin-top: var(--su-2);
+  padding: var(--su-3);
+  border-radius: var(--radius);
+  background: var(--base-10);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.giveaway-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--su-6);
+  margin-top: var(--su-6);
+
+  &__way {
+    display: flex;
+    flex-direction: column;
+    gap: var(--su-3);
+    min-width: 0;
+  }
 }

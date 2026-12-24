@@ -16,13 +16,28 @@
     <% if @giveaway.pool? %>
       <%= link_to "View page", giveaway_path(@giveaway.slug), class: "crayons-btn crayons-btn--secondary", target: "_blank", rel: "noopener" %>
     <% end %>
+    <%= link_to "Who got what", admin_giveaway_awards_path(giveaway_id: @giveaway.id), class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to "Members", admin_giveaway_giveaway_participations_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Keys", admin_giveaway_giveaway_units_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Settings", edit_admin_giveaway_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
     <%= link_to "Log", admin_giveaway_giveaway_events_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
   </div>
 </header>
 
-<%= render "status" %>
+<% to_send = @awards_count["pending"].to_i %>
+<% if to_send.positive? %>
+  <section class="crayons-notice crayons-notice--warning mb-4 flex flex-wrap items-center justify-between gap-4">
+    <p>
+      <strong><%= pluralize(to_send, "gift") %> to send by hand.</strong>
+      <% unless @giveaway.notification_email %>
+        Nobody gets an email about it: <%= link_to "type an address in the settings", edit_admin_giveaway_path(@giveaway) %>.
+      <% end %>
+    </p>
+    <%= link_to "Send", admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "pending"), class: "crayons-btn" %>
+  </section>
+<% end %>
+
+<%= render "status", undelivered: @awards_count.slice("held", "pending").values.sum %>
 
 <section id="giveaway-prizes" class="crayons-card p-4 mb-4" data-controller="giveaway-prizes"
          data-giveaway-prizes-pending-value="<%= @items.any?(&:looking_for_metadata?) %>">
@@ -41,13 +56,14 @@
 
 <%= render "admin/giveaway_items/import_form" %>
 <%= render "admin/giveaway_items/manual_form" %>
+<%= render "admin/giveaway_awards/grant_form" if @giveaway.published_at %>
 
 <section class="crayons-card p-4 mb-4">
   <h2 class="fs-xl fw-bold mb-3">Latest activity</h2>
   <%= render "admin/giveaway_events/list", events: @events, show_giveaway: false %>
 </section>
 
-<% if given.zero? %>
+<% if given.zero? && @awards_count.empty? %>
   <%= button_to "Delete this giveaway", admin_giveaway_path(@giveaway), method: :delete, class: "crayons-btn crayons-btn--ghost-danger",
                                                                         form: { data: { confirm: "Delete “#{@giveaway.title}” with all its keys? The keys can't be brought back. Download the unused ones first if you need them." } } %>
 <% end %>

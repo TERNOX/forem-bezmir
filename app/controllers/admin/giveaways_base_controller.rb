@@ -10,6 +10,10 @@ module Admin
   # - Forms are sent by giveaway_form_controller.js, which keeps what was typed
   #   when there are errors. The server never puts pasted keys into a page.
   class GiveawaysBaseController < Admin::ApplicationController
+    CSV_LIMIT = 10_000
+    # Otherwise Excel shows Cyrillic as gibberish.
+    BYTE_ORDER_MARK = "\uFEFF".freeze
+
     layout "admin"
 
     # These pages are English-only; without this, validation errors and dates
@@ -18,8 +22,20 @@ module Admin
     before_action :set_no_cache_header
     before_action :hide_admin_navigation
 
+    # What was given to somebody once stays, even if it was taken back since.
     rescue_from ActiveRecord::RecordNotDestroyed do |error|
-      redirect_back_or_to admin_giveaways_path, flash: { danger: error.record.errors.full_messages.to_sentence }
+      given = error.record.errors.of_kind?(:base, :"restrict_dependent_destroy.has_many")
+      message = "A member got it, so it stays in the log. Switch the prize off or put the key aside instead." if given
+      redirect_back_or_to admin_giveaways_path,
+                          flash: { danger: message || error.record.errors.full_messages.to_sentence }
+    end
+
+    # A lock was not released in time, for example while many members take games.
+    rescue_from ActiveRecord::QueryCanceled, ActiveRecord::LockWaitTimeout, ActiveRecord::Deadlocked do |error|
+      raise error if request.get?
+
+      respond_invalid(["The site was busy, so nothing was changed. Try again in a moment."],
+                      url_from(request.referer) || admin_giveaways_path)
     end
 
     protected
@@ -56,6 +72,51 @@ module Admin
         format.json { render json: { errors: errors }, status: :unprocessable_entity }
         format.html { redirect_to path, flash: { danger: errors.join(" ") } }
       end
+    end
+
+    # @param error [String, nil] what a service in Giveaways:: says; nil when it is done
+    def respond_result(error, path, notice)
+      error ? respond_invalid([error], path) : respond_saved(path, notice)
+    end
+
+    # Why the member doesn't get emails about prizes now, nil when they do.
+    def email_problem(user)
+      if !::Settings::Giveaways.enabled
+        "Giveaways are switched off on the site, so emails about them wait."
+      elsif !ForemInstance.smtp_enabled?
+        "The site can't send emails now."
+      elsif user&.email.blank?
+        "The member has no email address."
+      end
+    end
+    helper_method :email_problem
+
+    # Days from the filters, by Kyiv time: from the start of one to the end of another.
+    def between_dates(records)
+      from, to = %i[from to].map { |name| Date.iso8601(params[name]).in_time_zone if params[name].present? }
+      records.where(created_at: from..to&.end_of_day)
+    rescue Date::Error
+      records
+    end
+
+    def send_csv(name, header, rows)
+      require "csv"
+      csv = CSV.generate(BYTE_ORDER_MARK.dup) do |file|
+        file << header
+        rows.each { |row| file << row.map { |cell| cell.is_a?(String) ? spreadsheet_text(cell) : cell } }
+      end
+      send_data csv, filename: "#{name}-#{Date.current}.csv", type: "text/csv; charset=utf-8"
+      set_no_cache_header
+    end
+
+    # A cell starting with one of these would run as a formula in a spreadsheet.
+    # Keys normally start with a letter or a digit and stay as they are.
+    def spreadsheet_text(text)
+      text.start_with?("=", "+", "-", "@", "\t", "\r") ? "'#{text}" : text
+    end
+
+    def csv_time(time)
+      time&.strftime("%Y-%m-%d %H:%M")
     end
 
     def log(action, **details)

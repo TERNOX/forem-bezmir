@@ -18,7 +18,20 @@ module Admin
       "prizes_added" => "Copies to send by hand added", "item_deleted" => "Prize deleted",
       "items_joined" => "Two prizes joined",
       "unit_voided" => "Key put aside", "unit_deleted" => "Key deleted",
-      "key_revealed_by_admin" => "Key looked at", "keys_exported" => "Unused keys downloaded"
+      "key_revealed_by_admin" => "Key looked at", "keys_exported" => "Unused keys downloaded",
+      "offer_drawn" => "Cards shown", "award_created" => "Got a prize", "key_revealed" => "Member opened the prize",
+      "winner_email_sent" => "Member was emailed", "winner_email_requested" => "Asked to email the member again",
+      "fulfilment_requested" => "Email: please send the gift", "gift_sent" => "Marked as sent",
+      "gift_text_seen_by_admin" => "Text of a gift looked at", "award_revoked" => "Prize taken back",
+      "user_removed" => "Account deleted", "user_merged" => "Accounts joined"
+    }.freeze
+    AWARD_SOURCES = { "pick" => "took it", "draw" => "won the draw", "grant" => "given directly" }.freeze
+    AWARD_STYLES = {
+      "held" => "c-indicator--warning", "pending" => "c-indicator--danger", "delivered" => "c-indicator--success",
+      "revoked" => ""
+    }.freeze
+    SITE_REASONS = {
+      "giveaway_cancelled" => "the giveaway was cancelled", "account_removed" => "the account was deleted"
     }.freeze
     DUPLICATE_POLICIES = [
       ["Hold the prize until somebody checks", "hold"],
@@ -58,6 +71,38 @@ module Admin
       EVENT_LABELS.fetch(event.action) { event.action.humanize }
     end
 
+    def giveaway_award_state(award)
+      case award.status
+      when "held" then "Being checked"
+      when "pending" then "To send"
+      when "revoked" then "Taken back"
+      else award.item.manual? ? "Sent" : "Key given"
+      end
+    end
+
+    def giveaway_award_badge(award)
+      tag.span(giveaway_award_state(award), class: "c-indicator #{AWARD_STYLES[award.status]}")
+    end
+
+    # One sentence about what has happened to the prize so far.
+    def giveaway_award_news(award)
+      case award.status
+      when "held" then "Nobody has decided yet. The member can't see the prize."
+      when "pending" then "Waiting for #{time_ago_in_words(award.created_at)}. Somebody has to send it by hand."
+      when "revoked" then giveaway_revoked_news(award)
+      else award.item.manual? ? giveaway_sent_news(award) : giveaway_key_news(award)
+      end
+    end
+
+    def giveaway_revoke_reason(award)
+      SITE_REASONS.fetch(award.revoke_reason, award.revoke_reason)
+    end
+
+    # For the filter of the log.
+    def giveaway_event_choices
+      GiveawayEvent::ACTIONS.map { |action| [EVENT_LABELS.fetch(action) { action.humanize }, action] }.sort
+    end
+
     # "keys: 9, duplicates: 1". Titles have columns of their own.
     def giveaway_event_details(event)
       details = event.data.except("giveaway_title", "item_title", "unit_id").reject do |_, value|
@@ -65,6 +110,7 @@ module Admin
       end
       details.map do |name, value|
         value = "…#{value}" if name == "ending"
+        value = SITE_REASONS.fetch(value, value) if name == "reason"
         value = value.map { |attribute| attribute.humanize(capitalize: false) }.join(", ") if value.is_a?(Array)
         "#{name.humanize.downcase}: #{value}"
       end.join(" · ")
@@ -80,6 +126,31 @@ module Admin
       parts << "#{counts.assigned} given" if counts.assigned.positive?
       parts << "#{counts.void} put aside" if counts.void.positive?
       parts.join(" · ")
+    end
+
+    private
+
+    def giveaway_revoked_news(award)
+      news = "Taken back on #{giveaway_time(award.revoked_at)}"
+      news += " by @#{award.revoked_by.username}" if award.revoked_by
+      reason = giveaway_revoke_reason(award)
+      reason.present? ? "#{news}: #{reason}" : "#{news}."
+    end
+
+    def giveaway_sent_news(award)
+      news = "Sent on #{giveaway_time(award.delivered_at)}"
+      news += " by @#{award.fulfilled_by.username}" if award.fulfilled_by
+      award.revealed_at ? "#{news}. The member opened the message." : "#{news}."
+    end
+
+    def giveaway_key_news(award)
+      if award.revealed_at
+        "The member opened the key on #{giveaway_time(award.revealed_at)}."
+      elsif award.delivery_emailed_at
+        "Emailed on #{giveaway_time(award.delivery_emailed_at)}, not opened on the site yet."
+      else
+        "Not emailed and not opened yet."
+      end
     end
   end
 end

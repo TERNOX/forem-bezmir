@@ -1,0 +1,121 @@
+module Admin
+  # Fork-only: who got what, and gifts that somebody has to send by hand. Admins see
+  # every giveaway, other creators their own ones. The email address and the note of
+  # a member are only on the page of a gift sent by hand (#show).
+  class GiveawayAwardsController < Admin::GiveawaysBaseController
+    PER_PAGE = 50
+
+    before_action :set_award, only: %i[show mark_sent revoke resend reveal]
+
+    def index
+      @giveaways = policy_scope(Giveaway).order(created_at: :desc)
+      @giveaway = @giveaways.find(params[:giveaway_id]) if params[:giveaway_id].present?
+      awards = filtered
+      @counts = awards.group(:status).count
+      @state = params[:state].presence_in(GiveawayAward::STATUSES)
+      awards = awards.where(status: @state) if @state
+      # Gifts to send: who has been waiting longest comes first.
+      direction = @state == "pending" ? :asc : :desc
+      @awards = awards.includes(:giveaway, :user, :fulfilled_by, :revoked_by, item: :game)
+        .order(created_at: direction, id: direction)
+      respond_to do |format|
+        format.html { @awards = @awards.page(params[:page]).per(PER_PAGE) }
+        format.csv { send_awards }
+      end
+    end
+
+    def show
+      @events = @giveaway.events.where(giveaway_award_id: @award.id).order(created_at: :desc, id: :desc).limit(50)
+      @blocked = @giveaway.participations.where.not(blocked_at: nil).exists?(user_id: @award.user_id) if @award.user_id
+    end
+
+    # Gives an unused prize to a member by hand.
+    def create
+      set_giveaway
+      award, error = Giveaways::Awards::Grant.call(giveaway: @giveaway, actor: current_user,
+                                                   username: params[:username], item_id: params[:item_id])
+      return respond_invalid([error], admin_giveaway_path(@giveaway)) if error
+
+      respond_saved(admin_giveaway_award_path(award), "Given to #{award.recipient_label}. #{email_notice(award)}")
+    end
+
+    # The text may be a code, so its parameter is named secret_* and logs filter it.
+    def mark_sent
+      error = Giveaways::Awards::MarkSent.call(award: @award, actor: current_user, text: params[:secret_message],
+                                               note_version: params[:note_version])
+      respond_result(error, admin_giveaway_award_path(@award), "Marked as sent. #{email_notice(@award)}")
+    end
+
+    def revoke
+      unless params[:prize].in?(%w[return void])
+        return respond_invalid(["Choose what happens to the prize."], admin_giveaway_award_path(@award))
+      end
+
+      error = Giveaways::Awards::Revoke.call(
+        award: @award, actor: current_user, reason: params[:reason], to_stock: params[:prize] == "return",
+        known_handed_over: params[:handed_over] == "1"
+      )
+      respond_result(error, admin_giveaway_award_path(@award), "Taken back from #{@award.recipient_label}.")
+    end
+
+    def resend
+      problem = email_problem(@award.user)
+      problem ||= "There is no email about this prize now." unless @award.pending? || @award.delivered?
+      if problem.nil?
+        Giveaways::DeliverAwardWorker.queue_again(@award)
+        log("winner_email_requested", user: @award.user, award: @award, item: @award.item)
+      end
+      respond_result(problem, admin_giveaway_award_path(@award), "The email is on its way to the winner.")
+    end
+
+    # What was written to the winner about a gift. Keys: GiveawayUnitsController#reveal.
+    def reveal
+      text = @award.admin_message
+      return render json: { errors: ["Nothing was written."] }, status: :unprocessable_entity unless text
+
+      log("gift_text_seen_by_admin", user: @award.user, award: @award, item: @award.item)
+      render json: { code: text }
+    rescue Giveaways::Cipher::UnreadableError
+      render json: { errors: [Admin::GiveawayUnitsController::UNREADABLE] }, status: :unprocessable_entity
+    end
+
+    private
+
+    def set_award
+      @award = visible_awards.find(params[:id])
+      @giveaway = @award.giveaway
+    end
+
+    def visible_awards
+      GiveawayAward.where(giveaway_id: policy_scope(Giveaway).select(:id))
+    end
+
+    def filtered
+      awards = between_dates(visible_awards)
+      awards = awards.where(giveaway_id: @giveaway.id) if @giveaway
+      return awards if params[:q].blank?
+
+      # The label is the name at the time of the win.
+      words = "%#{GiveawayAward.sanitize_sql_like(params[:q].strip.delete_prefix('@'))}%"
+      columns = %w[giveaway_awards.recipient_label users.username giveaway_items.title]
+      awards.left_joins(:user).joins(:item)
+        .where(columns.map { |column| "#{column} ILIKE :words" }.join(" OR "), words: words)
+    end
+
+    def email_notice(award)
+      email_problem(award.user) || "They get an email about it."
+    end
+
+    def send_awards
+      header = ["Member", "Prize", "Giveaway", "When", "How", "State", "Emailed", "Seen by the member", "Sent by",
+                "Taken back because"]
+      rows = @awards.limit(CSV_LIMIT).map do |award|
+        [award.recipient_label.to_s.delete_prefix("@"), award.item.title, award.giveaway.title,
+         csv_time(award.created_at), Admin::GiveawaysHelper::AWARD_SOURCES[award.source],
+         helpers.giveaway_award_state(award), csv_time(award.delivery_emailed_at), csv_time(award.revealed_at),
+         award.fulfilled_by&.username, helpers.giveaway_revoke_reason(award)]
+      end
+      send_csv("#{@giveaway&.slug || 'giveaways'}-who-got-what", header, rows)
+    end
+  end
+end

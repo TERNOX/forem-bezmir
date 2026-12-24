@@ -1,0 +1,63 @@
+<%# A gift nobody has sent yet: what the winner says, their address, and the two ways to send it. %>
+<% prompt = award.item.winner_prompt.presence %>
+<% notify = @giveaway.notification_email %>
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-2">Send this gift</h2>
+  <p class="fs-s color-base-70 mb-4">
+    <% if notify.nil? %>
+      Nobody gets emails about gifts of this giveaway: <%= link_to "type an address in its settings", edit_admin_giveaway_path(@giveaway) %>.
+    <% elsif award.fulfilment_notified_at %>
+      We emailed <%= notify %> about it on <%= giveaway_time(award.fulfilment_notified_at) %>.
+    <% elsif !Settings::Giveaways.enabled || !ForemInstance.smtp_enabled? %>
+      <%= email_problem(user) %>
+    <% else %>
+      An email about it goes to <%= notify %> within 10 minutes.
+    <% end %>
+  </p>
+
+  <h3 class="fw-bold"><%= prompt ? "You asked: #{prompt}" : "Note from the winner" %></h3>
+  <% if award.winner_note.present? %>
+    <p class="giveaway-note-text"><%= award.winner_note %></p>
+  <% else %>
+    <p class="color-base-70"><%= prompt ? "No answer yet." : "Nothing." %> If they write something, you will get another email.</p>
+  <% end %>
+
+  <div class="giveaway-ways">
+    <div class="giveaway-ways__way">
+      <h3 class="fw-bold">1. Send it yourself</h3>
+      <% if user.email.present? %>
+        <p>
+          Reply to the email about this gift, or write to
+          <%= mail_to user.email, user.email, subject: "#{award.item.title}: #{@giveaway.title}", class: "fw-bold" %>.
+          A gift in a store works too. Then come back and press the button.
+        </p>
+      <% else %>
+        <p>The winner has no email address, so use the other way, or send a gift in a store.</p>
+      <% end %>
+      <%= form_with local: true, url: mark_sent_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form",
+                    data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>
+        <%= render "admin/giveaways/form_errors" %>
+        <%= hidden_field_tag :note_version, award.note_version, id: nil %>
+        <div><button type="submit" class="crayons-btn">I sent it, mark as sent</button></div>
+      <% end %>
+    </div>
+
+    <div class="giveaway-ways__way">
+      <h3 class="fw-bold">2. Send a code from here</h3>
+      <%= form_with local: true, url: mark_sent_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form",
+                    data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>
+        <%= render "admin/giveaways/form_errors" %>
+        <%= hidden_field_tag :note_version, award.note_version, id: nil %>
+        <div class="crayons-field">
+          <label class="crayons-field__label" for="secret_message">A code, a link or a few words</label>
+          <p class="crayons-field__description">
+            The winner gets it by email and on “My games”. It is stored encrypted, and nobody else sees it there.
+          </p>
+          <%= text_area_tag :secret_message, nil, rows: 4, class: "crayons-textfield", required: true, autocomplete: "off",
+                                                  maxlength: GiveawayAward::ADMIN_MESSAGE_LENGTH, spellcheck: false %>
+        </div>
+        <div><button type="submit" class="crayons-btn">Send and mark as sent</button></div>
+      <% end %>
+    </div>
+  </div>
+</section>

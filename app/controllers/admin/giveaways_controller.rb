@@ -19,6 +19,7 @@ module Admin
       @giveaways = policy_scope(Giveaway).includes(:created_by).order(created_at: :desc)
         .page(params[:page]).per(PER_PAGE)
       @stock = Giveaways::Stock.by_giveaway(@giveaways.map(&:id))
+      @to_send = GiveawayAward.pending.where(giveaway_id: policy_scope(Giveaway).select(:id)).group(:giveaway_id).count
     end
 
     def show
@@ -27,6 +28,7 @@ module Admin
       # In a raffle nobody wins twice, so there two prizes of one game do no harm.
       @same_games = @giveaway.pool? ? Giveaways::SameGames.pairs(@items) : []
       @events = @giveaway.events.order(created_at: :desc, id: :desc).limit(5)
+      @awards_count = @giveaway.awards.group(:status).count
     end
 
     # First the kind, then its short form.
@@ -84,12 +86,8 @@ module Admin
     end
 
     def cancel
-      if @giveaway.cancel
-        log("giveaway_cancelled")
-        redirect_to admin_giveaway_path(@giveaway), flash: { success: "Cancelled. Members can no longer take part." }
-      else
-        redirect_to admin_giveaway_path(@giveaway), flash: { danger: @giveaway.errors.full_messages.to_sentence }
-      end
+      error = Giveaways::Cancel.call(giveaway: @giveaway, actor: current_user)
+      respond_result(error, admin_giveaway_path(@giveaway), "Cancelled. Members can no longer take part.")
     end
 
     private

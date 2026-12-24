@@ -1,0 +1,79 @@
+<% content_for :h1, "Giveaways" %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← #{@giveaway.title}", admin_giveaway_path(@giveaway) %></p>
+  <h1 class="fs-3xl fw-bold">Members</h1>
+  <p class="color-base-60">Everybody who opened this giveaway, and everybody you blocked.</p>
+</header>
+
+<%= form_with local: true, url: admin_giveaway_giveaway_participations_path(@giveaway), method: :get, class: "giveaway-filters mb-4" do |f| %>
+  <label class="crayons-field">
+    <span class="crayons-field__label">Member</span>
+    <%= f.text_field :q, value: params[:q], class: "crayons-textfield", autocomplete: "off", placeholder: "username" %>
+  </label>
+  <div class="giveaway-filters__buttons">
+    <button type="submit" class="crayons-btn">Show</button>
+    <% if params[:blocked] || params[:q].present? %>
+      <%= link_to "Show all", admin_giveaway_giveaway_participations_path(@giveaway), class: "crayons-btn crayons-btn--ghost" %>
+    <% elsif @blocked_count.positive? %>
+      <%= link_to "Blocked: #{@blocked_count}", admin_giveaway_giveaway_participations_path(@giveaway, blocked: 1), class: "crayons-btn crayons-btn--ghost" %>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="crayons-card p-4 mb-4">
+  <% if @participations.any? %>
+    <ul class="giveaway-given">
+      <% @participations.each do |participation| %>
+        <% user = participation.user %>
+        <li class="giveaway-given__row">
+          <div class="giveaway-given__body">
+            <p>
+              <%= link_to "@#{user.username}", user.path, target: "_blank", rel: "noopener", class: "fw-bold" %>
+              <% if participation.blocked? %><span class="c-indicator c-indicator--danger">Blocked</span><% end %>
+            </p>
+            <p class="fs-s color-base-70">
+              reputation <%= user.reputation_score %>
+              <% if participation.offer_drawn_at %>· last cards <%= giveaway_time(participation.offer_drawn_at) %> · <%= pluralize(participation.rerolls_used, "reroll") %><% end %>
+              · <%= link_to pluralize(@prizes[user.id].to_i, "prize"), admin_giveaway_awards_path(giveaway_id: @giveaway.id, q: user.username) %>
+            </p>
+            <% if participation.blocked? %>
+              <p class="fs-s">
+                Blocked on <%= giveaway_time(participation.blocked_at) %><%= " by @#{participation.blocked_by.username}" if participation.blocked_by %><%= ": #{participation.blocked_reason}" if participation.blocked_reason.present? %>
+              </p>
+            <% end %>
+          </div>
+          <div class="giveaway-given__action">
+            <% if participation.blocked? %>
+              <%= button_to "Unblock", unblock_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, params: { username: user.username }, class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+            <% else %>
+              <%= button_to "Block", block_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, params: { username: user.username }, class: "crayons-btn crayons-btn--ghost-danger crayons-btn--s",
+                                                                                                   form: { data: { confirm: "Block @#{user.username} in this giveaway?" } } %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @participations %>
+  <% else %>
+    <p class="color-base-60">Nobody here.</p>
+  <% end %>
+</div>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-2">Block a member</h2>
+  <p class="color-base-70 mb-3">They can't take anything from this giveaway any more. Prizes they already have stay theirs until you take them back.</p>
+  <%= form_with local: true, url: block_admin_giveaway_giveaway_participations_path(@giveaway), method: :patch, class: "giveaway-form",
+                data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+    <%= render "admin/giveaways/form_errors" %>
+    <div class="crayons-field">
+      <%= f.label :username, "Username", class: "crayons-field__label", for: "block_username" %>
+      <%= f.text_field :username, id: "block_username", class: "crayons-textfield giveaway-form__short", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: false, placeholder: "@username" %>
+    </div>
+    <div class="crayons-field">
+      <%= f.label :reason, "Reason", class: "crayons-field__label", for: "block_reason" %>
+      <p class="crayons-field__description">Only people who manage this giveaway see it.</p>
+      <%= f.text_field :reason, id: "block_reason", class: "crayons-textfield", maxlength: 200, autocomplete: "off" %>
+    </div>
+    <div><button type="submit" class="crayons-btn">Block</button></div>
+  <% end %>
+</section>
