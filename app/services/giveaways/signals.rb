@@ -94,7 +94,9 @@ module Giveaways
     # What is kept about it. Ids only: names and prizes are looked up when somebody
     # reads it (DuplicateReview), because they can change.
     def to_h
-      kept = matches.select { |match| match.strong? || match.award_id }.min_by(MAX_MATCHES, &:rank)
+      # The ones it is held for come first: an approval clears only what is kept here.
+      kept = matches.select { |match| match.strong? || match.award_id }
+        .min_by(MAX_MATCHES) { |match| [accused.include?(match) ? 0 : 1, *match.rank] }
       {
         matches: kept.map(&:to_h).presence,
         same_ip: matches.count { |match| match.by.include?("ip") }.nonzero?,
@@ -113,7 +115,7 @@ module Giveaways
     attr_reader :giveaway, :user, :own
 
     def accused
-      suspects(hold_on_ip? ? KINDS : STRONG)
+      @accused ||= suspects(hold_on_ip? ? KINDS : STRONG)
     end
 
     def find_matches

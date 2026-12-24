@@ -67,6 +67,22 @@ RSpec.describe "Second accounts in a giveaway pool" do # rubocop:disable RSpec/D
     expect(take(second).award).to have_attributes(status: "held", hold_reason: "email")
   end
 
+  it "shows the account it is held for, also when there are more than it keeps" do
+    stub_const("Giveaways::Signals::MAX_MATCHES", 1)
+    third = member("third")
+    [first, second].each { |user| take(user, device: user.username, address: "198.51.100.23") }
+    giveaway.update!(hold_on_ip_match: true, base_awards: 3)
+
+    seen = Array.new(2) do
+      award = take(third, device: "tablet", address: "198.51.100.23").award
+      expect(award).to be_held
+      Giveaways::Awards::Approve.call(award: award, actor: giveaway.created_by)
+      by(award).sole.first
+    end
+    expect(seen).to eq([first.id, second.id])
+    expect(take(third, device: "tablet", address: "198.51.100.23").award).to be_delivered
+  end
+
   it "does not hold for an address alone, unless told to" do
     take(first, device: "pc", address: "198.51.100.23")
     award = take(second, device: "phone", address: "198.51.100.23").award

@@ -41,6 +41,22 @@ RSpec.describe Giveaways::ReviewNoticeWorker do
     expect(late.reload.fulfilment_notified_at).to be_present
   end
 
+  it "keeps the pause when the prizes of the last email are decided meanwhile" do
+    approved = hold
+    rejected = hold
+    tick
+    moderator = create(:user)
+    Giveaways::Awards::Approve.call(award: approved, actor: moderator)
+    Giveaways::Awards::Reject.call(award: rejected, actor: moderator)
+    late = hold
+    # A deleted giveaway in the log must not stop the others.
+    create(:giveaway).tap { |other| Giveaways::Log.call("review_requested", giveaway: other) }.destroy!
+
+    expect { tick }.not_to change { late.reload.fulfilment_notified_at }
+    Timecop.travel(61.minutes.from_now) { tick }
+    expect(late.reload.fulfilment_notified_at).to be_present
+  end
+
   it "goes to the address of the giveaway first, then the creator, then the settings" do
     hold
     giveaway.update!(notify_email: "team@example.com")

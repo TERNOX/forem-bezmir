@@ -29,8 +29,9 @@ module Giveaways
 
     private
 
+    # By the log: the prizes of the last email may be decided by now.
     def giveaways_to_review
-      told = GiveawayAward.held.where(fulfilment_notified_at: REVIEW_PAUSE.ago..)
+      told = GiveawayEvent.where(action: "review_requested", created_at: REVIEW_PAUSE.ago..).where.not(giveaway_id: nil)
       GiveawayAward.awaiting_review_notice.where.not(giveaway_id: told.select(:giveaway_id))
         .distinct.pluck(:giveaway_id)
     end
