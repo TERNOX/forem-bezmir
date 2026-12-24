@@ -1,7 +1,8 @@
 module Giveaways
   module Pool
     # Gives the member three games to choose from. Repeating it changes nothing,
-    # except that cards which can't be taken any more are replaced for free.
+    # except that cards which can't be taken any more are replaced for free. There may
+    # be fewer than three, or none, while other members are choosing from the rest.
     class EnsureOffer < MemberAction
       private
 

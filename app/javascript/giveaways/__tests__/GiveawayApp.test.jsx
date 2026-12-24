@@ -432,7 +432,10 @@ describe('GiveawayApp', () => {
     });
     answers = {
       state: [ok(dead)],
-      offer: [[429, { error: 'rate_limited' }], ok(stateWith())],
+      offer: [
+        [429, { error: 'rate_limited' }],
+        ok(stateWith({ offer: [card(1), card(4), card(3)] })),
+      ],
     };
     open();
     expect(await screen.findByText('Wait a minute.')).toBeInTheDocument();

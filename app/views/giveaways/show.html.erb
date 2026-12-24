@@ -52,6 +52,9 @@
       <h2 id="giveaway-rules"><%= t("views.giveaways.show.rules_title") %></h2>
       <%= render "giveaways/#{@giveaway.kind}_rules", steps: steps %>
       <ul class="giveaway-rules__notes">
+        <% if @giveaway.holds_offers? %>
+          <li><%= t("views.giveaways.show.time_to_choose", count: @giveaway.offer_hold_minutes) %></li>
+        <% end %>
         <% if @giveaway.extra_awards_delay_hours.positive? && @giveaway.pool? && (@giveaway.sells_games? || steps.any? { |step| step[:awards] > 1 }) %>
           <li><%= t("views.giveaways.show.extra_delay", count: @giveaway.extra_awards_delay_hours) %></li>
         <% end %>

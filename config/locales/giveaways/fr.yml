@@ -168,6 +168,7 @@ fr:
         rules_title: Comment ça marche
         step_open: Découvrez trois jeux.
         step_open_text: Ils sont tirés au hasard, chacun a les siens. Rien n'est réservé, quelqu'un de plus rapide peut prendre un jeu affiché chez vous.
+        step_open_text_held: "Ils sont tirés au hasard, chacun a les siens."
         step_reroll: Pas à votre goût ? Relancez.
         step_reroll_text: D'autres jeux remplacent vos cartes.
         rerolls_daily: Les relances se renouvellent chaque jour.
@@ -190,6 +191,9 @@ fr:
         tier_games: Jeux
         tier_from: "dès %{value}"
         reputation_hint: La réputation augmente quand vos publications et commentaires sont aimés. Elle compte aussitôt, même en cours de distribution.
+        time_to_choose:
+          one: "Vous avez %{count} minute pour choisir un jeu : pendant ce temps, les cartes vous sont réservées."
+          other: "Vous avez %{count} minutes pour choisir un jeu : pendant ce temps, les cartes vous sont réservées."
         extra_delay:
           one: "Le deuxième jeu et les suivants s'ouvrent %{count} heure après le début."
           other: "Le deuxième jeu et les suivants s'ouvrent %{count} heures après le début."
@@ -232,8 +236,10 @@ fr:
         taking: Un instant…
         manual_prize: Envoyé à la main
         store_link: En boutique
+        google_link: "Chercher sur Google"
+        google_word: "jeu"
         new_tab: s'ouvre dans un nouvel onglet
-        gone: Vient d'être pris
+        gone: "Plus disponible"
         confirm_title: "Prendre « %{title} » ?"
         confirm_last: C'est le dernier jeu que vous pouvez prendre dans cette distribution.
         confirm_only: Vous ne pouvez prendre qu'un seul jeu dans cette distribution.
@@ -252,11 +258,29 @@ fr:
         rerolls_none: Plus aucune relance.
         rerolls_zero: Votre réputation ne donne pas encore de relance.
         no_other_games: Il ne reste pas d'autres jeux, une relance ne changerait rien.
+        others_busy: "D'autres membres choisissent parmi les jeux restants. Réessayez un peu plus tard."
+        offer_short: "D'autres membres choisissent parmi les jeux restants. De nouvelles cartes arriveront dès qu'ils se libèrent."
         extra_wait: "Le prochain jeu pourra être pris à partir du %{date}, heure de Kyiv. Les cartes sont déjà là."
         nothing_left: Il ne reste pas d'autres jeux pour vous ici.
-        swapped: "Un des jeux a été pris. Vos cartes : %{games}."
+        swapped: "Certains jeux ne sont plus disponibles. Vos cartes : %{games}."
+        added: "Nouvelles cartes : %{games}."
         sold_out: "Quelqu'un vient de prendre « %{title} ». Aucune relance n'a été utilisée, choisissez un autre jeu."
         sold_out_last: "Quelqu'un vient de prendre « %{title} »."
+        on_hold: "Quelqu'un d'autre est en train de choisir « %{title} ». Aucune relance n'a été utilisée, choisissez un autre jeu."
+        on_hold_last: "Quelqu'un d'autre est en train de choisir « %{title} »."
+        hold_left: "Jeux réservés pour vous : %{time}"
+        hold_soon: "Il reste moins de 30 secondes pour choisir."
+        hold_over: "Le temps de choix est écoulé. Vous pouvez encore prendre un jeu, mais d'autres le peuvent aussi désormais."
+        busy_title: "Tous les jeux sont entre les mains d'autres membres"
+        busy_text_minute: "Revenez dans une minute : dès que quelqu'un prend un jeu ou dépasse son temps, ses autres cartes se libèrent."
+        busy_text:
+          one: "Revenez dans %{from}–%{to} minutes : dès que quelqu'un prend un jeu ou dépasse son temps, ses autres cartes se libèrent."
+          other: "Revenez dans %{from}–%{to} minutes : dès que quelqu'un prend un jeu ou dépasse son temps, ses autres cartes se libèrent."
+        busy_next: "Un jeu pourrait se libérer dans %{time}."
+        busy_maybe: "Un jeu s'est peut-être déjà libéré."
+        busy_check: "Vérifier à nouveau"
+        busy_checking: "Vérification…"
+        busy_still: "Vérifié à %{time} : aucun jeu libre pour l'instant."
         taken: "C'est fait ! Vous avez pris « %{title} »."
         taken_held: "« %{title} » est mis de côté pour vous."
         award_title: Votre jeu

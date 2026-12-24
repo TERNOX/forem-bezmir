@@ -15,9 +15,10 @@ export function kyivTimeZone() {
  * Texts of the page (views.giveaways.app). `msg` rather than `t`, so that
  * i18n-tasks doesn't take these for keys of its own.
  *
- * @returns {{ msg: Function, date: Function, credits: Function, errorText: Function }}
+ * @returns {{ msg: Function, date: Function, time: Function, credits: Function, errorText: Function }}
  *   msg('sold_out', { title }) fills in %{title}; a text with plural forms
  *   takes the one for `count`. date(iso) is "31 December, 20:00" in Kyiv,
+ *   time(ms) is "14:05:12" by the visitor's own clock,
  *   credits(250) is "250 credits".
  */
 export function createMessages(strings, locale) {
@@ -42,10 +43,18 @@ export function createMessages(strings, locale) {
       timeZone,
     }).format(new Date(iso));
 
+  const time = (ms) =>
+    new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(ms));
+
   const credits = (count) => msg('credits', { count });
 
   const errorText = (code) =>
     msg(strings[`error_${code}`] ? `error_${code}` : 'error_generic');
 
-  return { msg, date, credits, errorText };
+  return { msg, date, time, credits, errorText };
 }

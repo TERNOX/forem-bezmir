@@ -9,7 +9,8 @@ RSpec.describe Giveaway do
       expect(giveaway).to have_attributes(
         status: "draft", slug: "winter-pool", min_reputation: 10, require_account_before_start: true,
         base_rerolls: 0, base_awards: 1, tiers: [], reroll_reset: "never", reroll_daily_cap: 2,
-        extra_awards_delay_hours: 24, credit_award_cost: nil, duplicate_policy: "hold", pool_visibility: "counts"
+        extra_awards_delay_hours: 24, offer_hold_minutes: 3, credit_award_cost: nil,
+        duplicate_policy: "hold", pool_visibility: "counts"
       )
     end
 
@@ -51,6 +52,8 @@ RSpec.describe Giveaway do
       expect(build(:giveaway, base_awards: 0)).not_to be_valid
       expect(build(:giveaway, base_rerolls: 21)).not_to be_valid
       expect(build(:giveaway, credit_award_cost: 0)).not_to be_valid
+      [-1, 61, nil, 2.5].each { |minutes| expect(build(:giveaway, offer_hold_minutes: minutes)).not_to be_valid }
+      [0, 60].each { |minutes| expect(build(:giveaway, offer_hold_minutes: minutes)).to be_valid }
       expect(build(:giveaway, reroll_daily_cap: nil)).to be_valid
     end
 

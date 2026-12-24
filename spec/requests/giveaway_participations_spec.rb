@@ -184,6 +184,47 @@ RSpec.describe "GiveawayParticipations" do
       expect(pool).to include("offerStale" => false, "rerollsUsed" => 0)
     end
 
+    it "tells in seconds how long the cards are kept, and when others give theirs back" do
+      other = create(:user, reputation_score: 12, created_at: 1.year.ago)
+      GiveawayItem.where(id: giveaway.items.ids.last(3)).update_all(active: false)
+      Timecop.freeze do
+        send_action(:offer)
+        expect(pool).to include("holdSeconds" => 180, "holdOver" => false, "busySeconds" => nil)
+        expect(giveaway.participations.sole.offer_held_until).to be_within(1.second).of(3.minutes.from_now)
+        expect(response.body).not_to match(/held_?until/i)
+
+        sign_in other
+        send_action(:offer)
+        expect(response).to have_http_status(:ok)
+        expect(json).to include("phase" => "open", "eligible" => true)
+        expect(json).not_to have_key("error")
+        expect(pool).to include("started" => true, "offer" => [], "holdSeconds" => nil, "busySeconds" => 185)
+      end
+    end
+
+    it "answers on_hold with other cards when the time is over and somebody else is choosing the game" do
+      send_action(:offer)
+      wanted = pool["offer"].first["itemId"]
+      giveaway.participations.sole.update!(offer_held_until: 1.minute.ago)
+      create(:giveaway_participation, giveaway: giveaway, offer_item_ids: [wanted],
+                                      offer_held_until: 2.minutes.from_now)
+      send_action(:claim, item_id: wanted)
+      expect(response).to have_http_status(:conflict)
+      expect(json["error"]).to eq("on_hold")
+      expect(pool["offer"].pluck("itemId")).not_to include(wanted)
+      expect(pool).to include("rerollsUsed" => 0, "holdOver" => false, "holdSeconds" => be_between(170, 180))
+    end
+
+    it "answers others_busy to a reroll and spends nothing" do
+      send_action(:offer)
+      rest = giveaway.items.ids - pool["offer"].pluck("itemId")
+      create(:giveaway_participation, giveaway: giveaway, offer_item_ids: rest, offer_held_until: 2.minutes.from_now)
+      send_action(:reroll, rerolls_used: 0)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["error"]).to eq("others_busy")
+      expect(pool).to include("rerollsUsed" => 0, "noOtherGames" => true, "busySeconds" => be_between(110, 125))
+    end
+
     it "asks for a new offer when a prize was deleted" do
       send_action(:offer)
       GiveawayItem.find(pool["offer"].first["itemId"]).destroy!

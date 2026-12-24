@@ -19,8 +19,8 @@ module Giveaways
         return Result.new if @seen_rerolls_used != participation.rerolls_used
         return refuse(:no_rerolls) unless allowance.rerolls_left_today.positive?
 
-        offer = Offer.new(giveaway, participation)
-        return refuse(:no_other_games) if offer.others.empty?
+        offer = current_offer
+        return refuse(offer.busy_seconds ? :others_busy : :no_other_games) if offer.others.empty?
 
         offer.reroll!
         spend

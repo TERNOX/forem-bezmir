@@ -445,6 +445,10 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     color: var(--base-70);
   }
 
+  &__countdown {
+    font-variant-numeric: tabular-nums;
+  }
+
   .crayons-btn {
     margin-top: var(--su-2);
   }
@@ -453,6 +457,58 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   &--over &__ticket {
     filter: grayscale(1);
     opacity: 0.45;
+  }
+}
+
+// How long the cards are kept for the member. Always on the screen, because on a phone
+// the cards stand under each other.
+.giveaway-hold {
+  position: sticky;
+  top: var(--header-height, 56px);
+  z-index: 5;
+  margin: var(--su-3) calc(-1 * var(--giveaway-gutter)) calc(-1 * var(--su-2));
+  padding: var(--su-2) var(--giveaway-gutter);
+  background: var(--body-bg);
+
+  &__text {
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--base-90);
+  }
+
+  &__bar {
+    height: 4px;
+    margin-top: var(--su-1);
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--base-20);
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--accent-brand);
+      transform-origin: left;
+    }
+  }
+
+  &--soon &__bar span {
+    background: var(--accent-warning);
+  }
+
+  .crayons-notice {
+    padding: var(--su-3);
+  }
+
+  // In the dialog
+  &--inline {
+    position: static;
+    margin: var(--su-3) 0 0;
+    padding: 0;
+    background: none;
+
+    p {
+      margin-top: 0;
+    }
   }
 }
 
@@ -486,8 +542,17 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     }
 
     // Has its own room for a finger.
-    .giveaway-card__body > .giveaway-card__store:has(+ .giveaway-card__take) {
+    .giveaway-card__body > .giveaway-card__links:has(+ .giveaway-card__take) {
       margin-bottom: calc(-1 * var(--su-1));
+    }
+
+    // Next to each other, and wide enough for a finger.
+    .giveaway-card__links {
+      column-gap: var(--su-2);
+
+      .giveaway-card__store {
+        min-height: 44px;
+      }
     }
   }
 }
@@ -539,6 +604,19 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
     min-height: 40px;
     margin-block: calc(-1 * var(--su-1));
     font-size: var(--fs-s);
+  }
+
+  // Under the name of the game: where to read about it before the choice.
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--su-4);
+    margin-block: calc(-1 * var(--su-1));
+
+    .giveaway-card__store {
+      margin-block: 0;
+      font-weight: var(--fw-medium);
+    }
   }
 
   &__state {
@@ -598,6 +676,11 @@ body:not([data-user-status='logged-in']) .giveaway-for-members {
   .giveaway-stage--busy .giveaway-stage__cards,
   .giveaway-stage--busy .giveaway-stage__ticket {
     animation: giveaway-breathe 1.2s ease-in-out infinite alternate;
+  }
+
+  // Runs evenly instead of jumping every second.
+  .giveaway-hold__bar span {
+    transition: transform 1s linear;
   }
 
   @keyframes giveaway-deal {

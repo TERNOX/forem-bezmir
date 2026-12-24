@@ -7,7 +7,7 @@ class GiveawayParticipationsController < ApplicationController
   RAFFLE_ACTIONS = %i[enter leave].freeze
   MEMBER_ACTIONS = (POOL_ACTIONS + RAFFLE_ACTIONS).freeze
   STATUSES = { sign_in: :unauthorized, not_eligible: :forbidden, sold_out: :conflict,
-               price_changed: :conflict }.freeze
+               on_hold: :conflict, price_changed: :conflict }.freeze
 
   before_action :set_giveaway
   limit_requests to: 30, only: MEMBER_ACTIONS

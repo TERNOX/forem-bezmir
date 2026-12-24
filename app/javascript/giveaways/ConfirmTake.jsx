@@ -2,6 +2,7 @@ import { h } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import PropTypes from 'prop-types';
+import { HoldTimer } from './HoldTimer';
 import { Picture } from './Picture';
 import { Modal } from '@crayons';
 
@@ -10,6 +11,7 @@ export const ConfirmTake = ({
   card,
   cost,
   pool,
+  hold,
   texts: { msg, credits },
   taking,
   onConfirm,
@@ -64,6 +66,7 @@ export const ConfirmTake = ({
       <h2 ref={titleRef} tabIndex={-1} className="giveaway-confirm__title">
         {title}
       </h2>
+      {hold && <HoldTimer {...hold} inline msg={msg} />}
       <p>
         {limit} {msg('confirm_final')}
       </p>
@@ -101,6 +104,8 @@ ConfirmTake.propTypes = {
   card: PropTypes.object.isRequired,
   cost: PropTypes.number,
   pool: PropTypes.object.isRequired,
+  // How long the game is kept for the member, see HoldTimer. Nothing: it is not.
+  hold: PropTypes.object,
   texts: PropTypes.object.isRequired,
   taking: PropTypes.bool.isRequired,
   onConfirm: PropTypes.func.isRequired,

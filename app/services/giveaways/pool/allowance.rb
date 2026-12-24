@@ -14,6 +14,7 @@ module Giveaways
 
       def initialize(giveaway, user, participation)
         @giveaway = giveaway
+        @user = user
         @participation = participation
         @rerolls, @awards = giveaway.allowance_for(user.reputation_score).values_at(:rerolls, :awards)
         prices = giveaway.awards.current.where(user_id: user.id).pluck(:paid_credits)
@@ -66,9 +67,17 @@ module Giveaways
         opens_at if opens_at&.future?
       end
 
+      # Could the member take a game at this very moment? Not while they wait for the
+      # next one or have too few credits for it.
+      def can_take_now?
+        return false if limit_reached? || (!first_game? && extra_opens_at)
+
+        free_left? || Credits.balance(user) >= giveaway.credit_award_cost
+      end
+
       private
 
-      attr_reader :giveaway, :participation
+      attr_reader :giveaway, :user, :participation
 
       def daily?
         giveaway.reroll_reset == "daily"

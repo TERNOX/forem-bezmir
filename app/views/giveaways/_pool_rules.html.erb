@@ -3,7 +3,7 @@
   <ol class="giveaway-rules__steps">
     <li>
       <strong><%= t("views.giveaways.show.step_open") %></strong>
-      <%= t("views.giveaways.show.step_open_text") %>
+      <%= t(@giveaway.holds_offers? ? "views.giveaways.show.step_open_text_held" : "views.giveaways.show.step_open_text") %>
     </li>
     <% if steps.any? { |step| step[:rerolls].positive? } %>
       <li>

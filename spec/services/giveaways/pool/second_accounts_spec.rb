@@ -2,7 +2,9 @@ require "rails_helper"
 
 # One person with several accounts, from the first card to the prize.
 RSpec.describe "Second accounts in a giveaway pool" do # rubocop:disable RSpec/DescribeClass
-  let(:giveaway) { create(:giveaway, base_awards: 2, extra_awards_delay_hours: 0) }
+  # Without holds: whoever has a prize keeps cards for a second one, and there would be
+  # none left for the others.
+  let(:giveaway) { create(:giveaway, base_awards: 2, extra_awards_delay_hours: 0, offer_hold_minutes: 0) }
   let(:first) { member("first") }
   let(:second) { member("second") }
 

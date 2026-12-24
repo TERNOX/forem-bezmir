@@ -45,7 +45,8 @@ module Giveaways
         opensAt: giveaway.opens_at&.iso8601,
         closesAt: giveaway.closes_at&.iso8601,
         accountCutoffAt: giveaway.account_cutoff_at&.iso8601,
-        rerollsDaily: giveaway.reroll_reset == "daily"
+        rerollsDaily: giveaway.reroll_reset == "daily",
+        holdMinutes: giveaway.offer_hold_minutes
       }
     end
 

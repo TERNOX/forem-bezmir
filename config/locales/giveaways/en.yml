@@ -168,6 +168,7 @@ en:
         rules_title: How it works
         step_open: Open three games.
         step_open_text: They are random, and everybody gets their own. Cards are not reserved, so somebody faster can take a game you are looking at.
+        step_open_text_held: "They are random, and everybody gets their own."
         step_reroll: Not your thing? Reroll.
         step_reroll_text: You get other games instead of these cards.
         rerolls_daily: Rerolls are renewed every day.
@@ -190,6 +191,9 @@ en:
         tier_games: Games
         tier_from: "from %{value}"
         reputation_hint: Reputation grows when people like your posts and comments. It counts at once, even in the middle of a giveaway.
+        time_to_choose:
+          one: "You have %{count} minute to choose a game: the cards are kept for you that long."
+          other: "You have %{count} minutes to choose a game: the cards are kept for you that long."
         extra_delay:
           one: "The second and later games open %{count} hour after the start."
           other: "The second and later games open %{count} hours after the start."
@@ -232,8 +236,10 @@ en:
         taking: Taking…
         manual_prize: Sent by hand
         store_link: Store page
+        google_link: "Google it"
+        google_word: "game"
         new_tab: opens in a new tab
-        gone: Just taken
+        gone: "No longer available"
         confirm_title: "Take “%{title}”?"
         confirm_last: This is the last game you can take from this giveaway.
         confirm_only: You can take only one game from this giveaway.
@@ -252,11 +258,29 @@ en:
         rerolls_none: No rerolls left.
         rerolls_zero: No rerolls with your reputation yet.
         no_other_games: There are no other games left, so nothing to reroll into.
+        others_busy: "Other members are choosing from the rest of the games. Try again a little later."
+        offer_short: "Other members are choosing from the rest of the games. You get more cards when some of them are free."
         extra_wait: "You can take the next game from %{date}, Kyiv time. The cards are already here to look at."
         nothing_left: There are no other games left for you here.
-        swapped: "One of the games is gone. Your cards now: %{games}."
+        swapped: "Some games are no longer available. Your cards now: %{games}."
+        added: "New cards: %{games}."
         sold_out: "Somebody else has just taken “%{title}”. No reroll was spent, choose another game."
         sold_out_last: "Somebody else has just taken “%{title}”."
+        on_hold: "Somebody else is choosing “%{title}” right now. No reroll was spent, choose another game."
+        on_hold_last: "Somebody else is choosing “%{title}” right now."
+        hold_left: "The games are kept for you: %{time}"
+        hold_soon: "Less than 30 seconds left to choose."
+        hold_over: "The time to choose is over. You can still take a game, but now others can take it too."
+        busy_title: "Other members are choosing from all the games right now"
+        busy_text_minute: "Come back in a minute: when somebody takes a game or runs out of time, their other cards are free again."
+        busy_text:
+          one: "Come back in %{from}–%{to} minutes: when somebody takes a game or runs out of time, their other cards are free again."
+          other: "Come back in %{from}–%{to} minutes: when somebody takes a game or runs out of time, their other cards are free again."
+        busy_next: "The next game may be free in %{time}."
+        busy_maybe: "A game may be free by now."
+        busy_check: "Check again"
+        busy_checking: "Checking…"
+        busy_still: "Checked at %{time}: no free games yet."
         taken: "Done! You took “%{title}”."
         taken_held: "“%{title}” is set aside for you."
         award_title: Your game
