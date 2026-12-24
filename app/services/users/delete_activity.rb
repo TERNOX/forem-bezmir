@@ -19,6 +19,7 @@ module Users
       user.listings.destroy_all
       UserActivity.where(user_id: user.id).delete_all
       delete_feedback_messages(user)
+      Giveaways::UserRemoval.call(user) # Fork-only: prizes not handed over yet go back
     end
 
     # delete_all will nullify the corresponding foreign_key field because of the dependent: :nullify strategy

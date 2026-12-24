@@ -19,6 +19,7 @@ module Users
       Users::SuspendedUsername.create_from_user(user) if user.spam_or_suspended?
 
       user.destroy
+      Giveaways::UserRemoval.return_orphans # Fork-only: a prize taken during the deletion
 
       Rails.cache.delete("user-destroy-token-#{user.id}")
     end

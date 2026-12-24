@@ -1,0 +1,204 @@
+require "rails_helper"
+
+RSpec.describe "GiveawayParticipations" do
+  let(:giveaway) { create(:giveaway, base_rerolls: 1) }
+  let(:member) { create(:user, reputation_score: 12, created_at: 1.year.ago) }
+  let(:headers) { { "Accept" => "application/json" } }
+
+  before do
+    allow(Settings::Giveaways).to receive(:enabled).and_return(true)
+    6.times do |number|
+      item = create(:giveaway_item, giveaway: giveaway, title: "Game #{number}", steam_app_id: number + 1)
+      create(:giveaway_unit, item: item, code: "SECRE-TCODE-0000#{number}")
+    end
+    giveaway.publish
+  end
+
+  def json
+    response.parsed_body
+  end
+
+  def pool
+    json["pool"]
+  end
+
+  def state
+    get giveaway_state_path(giveaway.slug), headers: headers
+  end
+
+  def send_action(name, **params)
+    post "/giveaways/#{giveaway.slug}/#{name}", params: params, headers: headers
+  end
+
+  it "tells a visitor the rules and nothing else" do
+    state
+    expect(response).to have_http_status(:ok)
+    expect(json).to eq("signedIn" => false, "eligible" => false, "reason" => "sign_in", "reputation" => nil,
+                       "minReputation" => 10, "phase" => "open", "pool" => nil, "awards" => [])
+    expect(response.headers["Cache-Control"]).to include("no-store")
+    send_action(:offer)
+    expect(response).to have_http_status(:unauthorized)
+    expect(json).to include("error" => "sign_in", "signedIn" => false)
+    expect(GiveawayParticipation.count).to eq(0)
+  end
+
+  context "when signed in" do
+    before { sign_in member }
+
+    it "draws cards once and rerolls within the budget" do
+      state
+      expect(pool).to include("started" => false, "offer" => [], "rerollsLeft" => 1, "awardsAllowed" => 1)
+      send_action(:offer)
+      cards = pool["offer"]
+      expect(cards.size).to eq(3)
+      state
+      expect(pool["offer"]).to eq(cards)
+
+      send_action(:reroll, rerolls_used: 0)
+      expect(pool).to include("rerollsUsed" => 1, "rerollsLeft" => 0, "rerollsLeftToday" => 0)
+      expect(pool["offer"].pluck("itemId") & cards.pluck("itemId")).to be_empty
+      send_action(:reroll, rerolls_used: 1)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json["error"]).to eq("no_rerolls")
+    end
+
+    it "gives an offered game, once" do
+      send_action(:offer)
+      picked = pool["offer"].first
+      send_action(:claim, item_id: (giveaway.items.ids - pool["offer"].pluck("itemId")).first)
+      expect(json["error"]).to eq("not_offered")
+      2.times do
+        send_action(:claim, item_id: picked["itemId"])
+        expect(response).to have_http_status(:ok)
+        expect(json["awards"]).to contain_exactly(include("itemId" => picked["itemId"], "title" => picked["title"],
+                                                          "status" => "delivered", "delivery" => "key"))
+        expect(pool).to include("offer" => [], "awardsUsed" => 1, "offerStale" => false)
+      end
+      expect(GiveawayAward.count).to eq(1)
+    end
+
+    it "never sends a key, a hint of one or the stock" do
+      bodies = [[:offer], [:reroll, { rerolls_used: 0 }], [:claim, { item_id: 0 }]].map do |name, params|
+        send_action(name, **params.to_h)
+        expect(response.headers["Cache-Control"]).to include("no-store")
+        response.body
+      end
+      expect(pool["offer"].first.keys).to match_array(%w[itemId title imageUrl placeholderTone platform note delivery
+                                                         storeUrl available])
+      send_action(:claim, item_id: pool["offer"].first["itemId"])
+      bodies << response.body
+      state
+      bodies << response.body
+
+      secrets = giveaway.units.flat_map { |unit| [unit.code, unit.code_hint, unit.encrypted_code, unit.code_digest] }
+      expect(json["awards"].size).to eq(1)
+      expect(bodies.join).not_to match(Regexp.union(secrets))
+      expect(bodies.join).not_to match(/code|hint|stock|recipient|digest/i)
+    end
+
+    it "answers sold_out with new cards and marks a card that is gone" do
+      send_action(:offer)
+      gone = pool["offer"].second["itemId"]
+      GiveawayUnit.where(giveaway_item_id: gone).update_all(status: "assigned")
+      state
+      expect(pool["offer"].pluck("available")).to eq([true, false, true])
+      expect(pool["offerStale"]).to be(true)
+
+      send_action(:claim, item_id: gone)
+      expect(response).to have_http_status(:conflict)
+      expect(json["error"]).to eq("sold_out")
+      expect(pool["offer"].pluck("available")).to eq([true, true, true])
+      expect(pool).to include("offerStale" => false, "rerollsUsed" => 0)
+    end
+
+    it "asks for a new offer when a prize was deleted" do
+      send_action(:offer)
+      GiveawayItem.find(pool["offer"].first["itemId"]).destroy!
+      state
+      expect(pool["offer"].size).to eq(2)
+      expect(pool["offerStale"]).to be(true)
+    end
+
+    it "says why the member can't take part" do
+      member.update_columns(reputation_score: 3)
+      state
+      expect(json).to include("eligible" => false, "reason" => "low_reputation", "reputation" => 3)
+      send_action(:offer)
+      expect(response).to have_http_status(:forbidden)
+      expect(json).to include("error" => "not_eligible", "reason" => "low_reputation")
+    end
+
+    it "shows awards of this member only" do
+      create(:giveaway_award, unit: giveaway.units.first)
+      state
+      expect(json["awards"]).to eq([])
+    end
+
+    it "keeps the forgery protection" do
+      ActionController::Base.allow_forgery_protection = true
+      send_action(:offer)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(GiveawayParticipation.count).to eq(0)
+    ensure
+      ActionController::Base.allow_forgery_protection = false
+    end
+
+    it "limits how often one member may ask" do
+      store = ActiveSupport::Cache::MemoryStore.new
+      allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }
+      statuses = Array.new(31) do
+        send_action(:claim, item_id: 0)
+        response.status
+      end
+      expect(statuses.tally).to eq(422 => 30, 429 => 1)
+      expect(json).to eq("error" => "rate_limited")
+    end
+
+    it "asks to try again when a lock is not released in time" do
+      allow(Giveaways::Pool::EnsureOffer).to receive(:call).and_raise(ActiveRecord::QueryCanceled)
+      send_action(:offer)
+      expect(response).to have_http_status(:service_unavailable)
+      expect(json).to eq("error" => "try_again")
+    end
+
+    it "has no pool actions in a raffle" do
+      raffle = create(:giveaway, :raffle, :published)
+      get giveaway_state_path(raffle.slug), headers: headers
+      expect(json).to include("eligible" => true, "pool" => nil)
+      expect { post giveaway_offer_path(raffle.slug), headers: headers }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "what is not public yet" do
+    def expect_not_found
+      expect { state }.to raise_error(ActiveRecord::RecordNotFound)
+      expect { send_action(:offer) }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+
+    it "does not exist while the feature is off, except for the people who manage it" do
+      allow(Settings::Giveaways).to receive(:enabled).and_return(false)
+      expect_not_found
+      sign_in member
+      expect_not_found
+      sign_in create(:user, :tag_moderator)
+      expect_not_found
+
+      sign_in create(:user, :admin)
+      state
+      expect(json["reason"]).to eq("disabled")
+      send_action(:offer)
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "does not exist as a draft or when it was cancelled before publishing" do
+      giveaway.update_columns(status: "draft", published_at: nil)
+      sign_in member
+      expect_not_found
+      giveaway.update_columns(status: "cancelled")
+      expect_not_found
+      giveaway.update_columns(published_at: 1.day.ago)
+      state
+      expect(json).to include("reason" => "cancelled", "phase" => "cancelled")
+    end
+  end
+end

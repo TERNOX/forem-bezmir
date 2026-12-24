@@ -34,4 +34,22 @@ FactoryBot.define do
     item factory: %i[giveaway_item]
     sequence(:code) { |n| format("TESTA-TESTB-%05d", n) }
   end
+
+  factory :giveaway_participation do
+    giveaway
+    user
+  end
+
+  # The unit comes first: its prize and giveaway are the ones of the award.
+  factory :giveaway_award do
+    unit factory: %i[giveaway_unit]
+    item { unit.item }
+    giveaway { item.giveaway }
+    user
+    recipient_label { "@#{user.username}" if user }
+    source { "pick" }
+    status { "delivered" }
+
+    after(:create) { |award| award.unit.update!(status: "assigned") unless award.revoked? }
+  end
 end

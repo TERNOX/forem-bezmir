@@ -21,6 +21,7 @@ module Moderator
       merge_mentions
       merge_profile
       update_social
+      Giveaways::UserMerge.call(keep_user: @keep_user, delete_user: @delete_user, actor: @admin) # Fork-only
       Users::DeleteWorker.new.perform(@delete_user.id, true)
       @keep_user.touch(:profile_updated_at)
       Users::MergeSyncWorker.perform_async(@keep_user.id)

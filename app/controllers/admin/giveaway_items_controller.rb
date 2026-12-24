@@ -29,7 +29,7 @@ module Admin
     end
 
     def destroy
-      GiveawayItem.transaction do
+      @giveaway.with_lock do
         log("item_deleted", item: @item, units: @item.units.count)
         @item.destroy!
       end
@@ -71,7 +71,7 @@ module Admin
                 queue_lookups
                 { success: "Joined into “#{item.title}”." }
               else
-                { danger: "These two can't be joined any more. Look at the list again." }
+                { danger: "These two can't be joined: the list has changed, or somebody already has both." }
               end
       redirect_to admin_giveaway_path(@giveaway), flash: flash
     end
@@ -103,6 +103,8 @@ module Admin
 
       existing = item.persisted?
       GiveawayItem.transaction do
+        # Before the prize itself: the order of locks in Giveaways.
+        @giveaway.lock!("FOR KEY SHARE")
         item.save!
         changed = changed_names(item)
         log("giveaway_settings_changed", item: item, changed: changed) if existing && changed.any?
