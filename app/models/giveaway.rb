@@ -38,7 +38,7 @@ class Giveaway < ApplicationRecord
   before_validation :stamp_status_dates
   before_save :render_description
   before_destroy :refuse_with_given_prizes, prepend: true
-  after_update_commit :refresh_embeds, if: -> { saved_change_to_title? || saved_change_to_banner_image? }
+  after_commit :refresh_embeds, on: %i[update destroy], if: :embeds_outdated?
 
   validates :title, presence: true, length: { maximum: 150 }
   validates :slug, presence: true, length: { maximum: SLUG_LENGTH }, format: { with: SLUG_FORMAT },
@@ -212,8 +212,12 @@ class Giveaway < ApplicationRecord
     errors.add(:base, I18n.t("models.giveaway.notify_email_required"))
   end
 
+  def embeds_outdated?
+    destroyed? || saved_change_to_title? || saved_change_to_banner_image? || saved_change_to_slug?
+  end
+
   def refresh_embeds
-    Giveaways::RefreshEmbedsWorker.perform_async(id)
+    [slug, slug_before_last_save].compact.uniq.each { |name| Giveaways::RefreshEmbedsWorker.perform_async(name) }
   end
 
   # Prizes already given must stay in the log and on "My games": cancel instead.

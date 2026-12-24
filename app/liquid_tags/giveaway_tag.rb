@@ -3,7 +3,8 @@
 #
 # The card becomes part of saved HTML that nobody renders again, so it says nothing
 # that changes: no dates, no number of games, no status, nothing about the reader.
-# When the title or the picture changes, Giveaways::RefreshEmbedsWorker renders it anew.
+# Giveaways::RefreshEmbedsWorker renders it anew when the title, the picture or the
+# address changes and when the giveaway is deleted.
 class GiveawayTag < LiquidTagBase
   PARTIAL = "liquids/giveaway".freeze
   LINK = %r{\A(?:https?://(?<host>[^/\s]+))?/giveaways/(?<slug>[0-9a-z\-_]+)/?(?:[?#]\S*)?\z}i

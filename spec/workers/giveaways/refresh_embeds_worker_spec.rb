@@ -16,7 +16,7 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
 
   it "shows the new title in posts and comments" do
     giveaway.update!(title: "New title")
-    expect(described_class.jobs.pluck("args")).to eq([[giveaway.id]])
+    expect(described_class.jobs.pluck("args")).to eq([["winter"]])
     described_class.drain
     [article, comment].each do |record|
       expect(record.reload.processed_html).to include("New title")
@@ -37,12 +37,12 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
     SyncLiquidEmbedReferencesWorker.new.perform("Comment", reply.id)
     LiquidEmbedReference.where(record: comment).delete_all
     comment.update_column(:updated_at, 1.day.ago)
-    expect { described_class.new.perform(giveaway.id) }.to change { comment.reload.cache_key_with_version }
+    expect { described_class.new.perform("winter") }.to change { comment.reload.cache_key_with_version }
 
     LiquidEmbedReference.where(record: reply).delete_all
     SyncLiquidEmbedReferencesWorker.new.perform("Comment", comment.id)
     comment.update_column(:updated_at, 1.day.ago)
-    expect { described_class.new.perform(giveaway.id) }.to change { comment.reload.cache_key_with_version }
+    expect { described_class.new.perform("winter") }.to change { comment.reload.cache_key_with_version }
   end
 
   it "renews the copy of a reply in notifications, under a new cache key" do
@@ -54,9 +54,23 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
     giveaway.update!(title: "New title")
 
     expect do
-      sidekiq_perform_enqueued_jobs(only: Notifications::UpdateWorker) { described_class.new.perform(giveaway.id) }
+      sidekiq_perform_enqueued_jobs(only: Notifications::UpdateWorker) { described_class.new.perform("winter") }
     end.to change { notification.reload.json_data.dig("comment", "updated_at") }
     expect(notification.json_data.dig("comment", "processed_html")).to include("New title")
+  end
+
+  {
+    "is deleted" => ->(giveaway) { giveaway.destroy! },
+    "moves to another address" => ->(giveaway) { giveaway.update!(slug: "spring") }
+  }.each do |what, change|
+    it "takes the dead link away when the giveaway #{what}" do
+      change.call(Giveaway.find(giveaway.id))
+      described_class.drain
+      [article, comment].each do |record|
+        expect(record.reload.processed_html).to include(I18n.t("liquid_tags.giveaway_tag.gone"))
+        expect(record.processed_html).not_to include("/giveaways/winter")
+      end
+    end
   end
 
   it "is not needed for changes the card doesn't show" do
@@ -68,6 +82,6 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
     giveaway.update!(title: "New title")
     comment.delete
     expect { described_class.drain }.not_to raise_error
-    expect { described_class.new.perform(0) }.not_to raise_error
+    expect { described_class.new.perform("unknown") }.not_to raise_error
   end
 end

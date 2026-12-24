@@ -1,16 +1,14 @@
 module Giveaways
-  # Renders posts and comments with the card of a giveaway again after its title or
-  # picture has changed: the old picture is deleted, and the card would stay without one.
+  # Renders posts and comments with the card of a giveaway again after its title,
+  # picture or address has changed, or after it was deleted: the card would stay with
+  # a picture or a link that is gone. By slug, because that is what the posts have.
   class RefreshEmbedsWorker
     include Sidekiq::Job
 
     sidekiq_options queue: :low_priority, retry: 5, lock: :until_executing, on_conflict: :replace
 
-    def perform(giveaway_id)
-      giveaway = Giveaway.find_by(id: giveaway_id)
-      return unless giveaway
-
-      GiveawayTag.references(giveaway.slug).distinct.pluck(:record_type, :record_id).each do |type, id|
+    def perform(slug)
+      GiveawayTag.references(slug).distinct.pluck(:record_type, :record_id).each do |type, id|
         case type
         when "Article" then refresh_article(Article.find_by(id: id))
         when "Comment" then refresh_comment(Comment.find_by(id: id))
