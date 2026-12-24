@@ -45,6 +45,20 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
     expect { described_class.new.perform(giveaway.id) }.to change { comment.reload.cache_key_with_version }
   end
 
+  it "renews the copy of a reply in notifications, under a new cache key" do
+    reply = create(:comment, commentable: article, parent: comment, body_markdown: "And {% giveaway winter %}")
+    SyncLiquidEmbedReferencesWorker.new.perform("Comment", reply.id)
+    reply.update_column(:updated_at, 1.day.ago)
+    notification = create(:notification, notifiable: reply, user: comment.user,
+                                         json_data: { comment: Notifications.comment_data(reply) })
+    giveaway.update!(title: "New title")
+
+    expect do
+      sidekiq_perform_enqueued_jobs(only: Notifications::UpdateWorker) { described_class.new.perform(giveaway.id) }
+    end.to change { notification.reload.json_data.dig("comment", "updated_at") }
+    expect(notification.json_data.dig("comment", "processed_html")).to include("New title")
+  end
+
   it "is not needed for changes the card doesn't show" do
     giveaway.update!(min_reputation: 50, closes_at: 1.day.from_now, description_markdown: "Hello")
     expect(described_class.jobs).to be_empty

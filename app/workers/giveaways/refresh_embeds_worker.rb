@@ -31,8 +31,10 @@ module Giveaways
       return unless comment
 
       comment.__send__(:evaluate_markdown)
-      comment.update_column(:processed_html, comment.processed_html)
-      # Pages of posts keep whole threads in the Rails cache, by the first comment's time.
+      # Three places keep a copy, by the time of the comment or of the first one in its
+      # thread: notifications, their cached HTML and the cached threads under posts.
+      comment.update_columns(processed_html: comment.processed_html, updated_at: Time.current)
+      Notification.update_notifications(comment)
       comment.__send__(:expire_root_fragment)
       comment.__send__(:bust_cache)
     end
