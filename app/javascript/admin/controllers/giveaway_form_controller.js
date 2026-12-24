@@ -9,9 +9,18 @@ const csrfToken = () =>
  * keys never come back from the server in a page.
  *
  * The server answers { location }, { errors: [] } or, for a preview, { html }.
+ * Errors may come with { doubtful }: the token to send back once somebody has
+ * ticked "these are keys too" (the "ask" targets, where there is no preview).
  */
 export default class GiveawayFormController extends Controller {
-  static targets = ['errors', 'preview', 'previewButton', 'text'];
+  static targets = [
+    'errors',
+    'preview',
+    'previewButton',
+    'text',
+    'ask',
+    'askBox',
+  ];
   static values = { previewUrl: String };
 
   connect() {
@@ -39,26 +48,43 @@ export default class GiveawayFormController extends Controller {
     else window.location.replace(data.location);
   }
 
-  async preview() {
+  // Also when somebody ticks "these are keys too" in the preview: it shows the new
+  // result, made by the server.
+  async preview({ target }) {
     if (!this.element.reportValidity()) return;
 
+    // With the box, which goes away together with the old preview.
+    const form = new FormData(this.element);
     this.clearPreview();
-    const data = await this.send(this.previewUrlValue);
-    if (!data?.html) return;
+    const { version } = this;
+    const data = await this.send(this.previewUrlValue, form);
+    // Something was typed meanwhile: this is no longer about the text on the screen.
+    if (!data?.html || version !== this.version) return;
 
     this.previewTarget.innerHTML = data.html;
     this.previewButtonTarget.classList.add('hidden');
+    if (target?.id) document.getElementById(target.id)?.focus();
   }
 
-  // The preview no longer matches the text.
+  // The preview, or the question about odd keys, no longer matches the text.
   clearPreview() {
+    this.version = (this.version || 0) + 1;
+    this.ask(null);
     if (!this.hasPreviewTarget) return;
 
     this.previewTarget.innerHTML = '';
     this.previewButtonTarget.classList.remove('hidden');
   }
 
-  async send(url) {
+  ask(token) {
+    if (!this.hasAskTarget) return;
+
+    this.askTarget.classList.toggle('hidden', !token);
+    this.askBoxTarget.checked = false;
+    this.askBoxTarget.value = token || '';
+  }
+
+  async send(url, body = new FormData(this.element)) {
     if (this.sending) return null;
 
     this.sending = true;
@@ -67,13 +93,14 @@ export default class GiveawayFormController extends Controller {
     try {
       const response = await fetch(url, {
         method: 'POST',
-        body: new FormData(this.element),
+        body,
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken() },
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok) return data;
 
+      this.ask(data.doubtful);
       this.showErrors(
         data.errors || [
           'This could not be saved. Your text is still here: reload the page in another tab, sign in and try again.',

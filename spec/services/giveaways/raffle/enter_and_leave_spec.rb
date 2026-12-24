@@ -18,6 +18,25 @@ RSpec.describe "Entering and leaving a raffle" do # rubocop:disable RSpec/Descri
     Giveaways::Raffle::Leave.call(giveaway: giveaway, user: member)
   end
 
+  it "lets a winner enter again when the raffle was cancelled and published anew" do
+    unit = create(:giveaway_unit, item: create(:giveaway_item, :manual, giveaway: giveaway))
+    award = create(:giveaway_award, unit: unit, user: member, source: "draw", status: "pending")
+    Giveaways::Cancel.call(giveaway: giveaway, actor: giveaway.created_by)
+    Giveaways::Publish.call(giveaway: giveaway, actor: giveaway.created_by)
+    giveaway.reload
+    expect(enter.error).to be_nil
+    expect(giveaway.entrants_without_prize.pluck(:user_id)).to eq([member.id])
+
+    # Taken back for another reason, or without one.
+    ["Rules", nil].each do |reason|
+      award.reload.update!(revoke_reason: reason)
+      leave
+      expect(enter.error).to eq(:already_won)
+      participation.update!(entered_at: Time.current)
+      expect(giveaway.entrants_without_prize).to be_empty
+    end
+  end
+
   it "enters once, however often it is repeated" do
     expect(enter.error).to be_nil
     entered_at = participation.entered_at

@@ -23,7 +23,7 @@ module Giveaways
     end
 
     def take_back(award, giveaway, actor)
-      award.take_back!(reason: "giveaway_cancelled", actor: actor)
+      award.take_back!(reason: GiveawayAward::CANCELLED, actor: actor)
       Log.call("award_revoked", giveaway: giveaway, user: award.user, actor: actor, award: award, item: award.item,
                                 reason: award.revoke_reason, prize: "can be given again")
     end

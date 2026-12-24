@@ -6,6 +6,8 @@
   <p class="fs-s color-base-70 mb-4">
     <% if notify.nil? %>
       Nobody gets emails about gifts of this giveaway: <%= link_to "type an address in its settings", edit_admin_giveaway_path(@giveaway) %>.
+    <% elsif Giveaways::EmailFailures.about_gifts([award]).any? %>
+      We tried for a day to email <%= notify %> about it and could not: <%= link_to "check the address in the settings", edit_admin_giveaway_path(@giveaway) %>.
     <% elsif award.fulfilment_notified_at %>
       We emailed <%= notify %> about it on <%= giveaway_time(award.fulfilment_notified_at) %>.
     <% elsif !Settings::Giveaways.enabled || !ForemInstance.smtp_enabled? %>

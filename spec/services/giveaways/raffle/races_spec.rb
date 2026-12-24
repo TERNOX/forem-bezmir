@@ -126,6 +126,41 @@ RSpec.describe "Simultaneous changes around the draw of a raffle" do # rubocop:d
     expect(giveaway.units.assigned.count).to eq(giveaway.awards.current.count)
   end
 
+  it "gives one person one chance, whoever enters or is deleted during the draw" do
+    giveaway.update!(duplicate_policy: "block")
+    members.each { |user| Giveaways::Sightings.record(user, Giveaways::Fingerprint.new(device: "pc")) }
+    prepare(keys: 4, entrants: members.first(3))
+    delete = lambda do
+      Giveaways::UserRemoval.call(members[2])
+      User.find(members[2].id).destroy!
+    end
+    close_and_draw = lambda do
+      close
+      draw
+    end
+    result, = together(close_and_draw, -> { enter(members[3]) }, delete)
+    expect(result.awards.map(&:user_id)).to eq([members[0].id])
+    passed = giveaway.events.where(action: "claim_blocked").pluck(:user_id)
+    expect(passed).to include(members[1].id)
+    expect(passed.compact.uniq.size).to eq(passed.compact.size)
+    expect_consistent
+  end
+
+  it "draws for the rest while a held win is decided" do
+    prepare(keys: 1, entrants: members.first(2))
+    members.first(2).each { |user| Giveaways::Sightings.record(user, Giveaways::Fingerprint.new(device: "pc")) }
+    close
+    held = draw.awards.sole
+    expect(held).to be_held
+    result, error = together(-> { draw(actor: creator) },
+                             -> { Giveaways::Awards::Reject.call(award: held, actor: creator) })
+    expect(error).to be_nil
+    # Either too early for the prize that came back, or the other account wins it.
+    expect(result.error || result.awards.map { |award| [award.user_id == held.user_id, award.status] })
+      .to eq("There are no prizes left to draw.").or eq([[false, "delivered"]])
+    expect_consistent
+  end
+
   it "starts anew when a winner's account is locked for longer" do
     prepare(keys: 1, entrants: members.first(1))
     close

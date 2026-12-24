@@ -57,6 +57,25 @@ RSpec.describe "Simultaneous changes of a giveaway prize" do # rubocop:disable R
     expect(award.unit.reload.status).to eq(seen ? "assigned" : "available")
   end
 
+  it "gives nothing from a giveaway once it is cancelled, and publishes it once" do
+    create(:giveaway_unit, item: item)
+    publish = -> { Giveaways::Publish.call(giveaway: Giveaway.find(giveaway.id), actor: admins.first) }
+    expect(together(publish, publish)).to eq([nil, nil])
+    expect(giveaway.events.where(action: "giveaway_published").count).to eq(1)
+
+    admins.first.add_role(:admin)
+    cancelled = lambda do
+      Giveaways::Cancel.call(giveaway: Giveaway.find(giveaway.id), actor: admins.last)
+      GiveawayAward.uncached { giveaway.awards.count }
+    end
+    count, (award, error) = together(cancelled, lambda do
+      Giveaways::Awards::Grant.call(giveaway: Giveaway.find(giveaway.id), actor: admins.first,
+                                    username: member.username, item_id: item.id)
+    end)
+    expect(award.nil?).to eq(error.present?)
+    expect(giveaway.awards.count).to eq(count)
+  end
+
   it "either sends a gift or takes it back" do
     award = award_of("pending", manual: true)
     sent, revoked = together(

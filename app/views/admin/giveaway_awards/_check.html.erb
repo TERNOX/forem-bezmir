@@ -1,11 +1,21 @@
 <%# A held prize: is it one person with two accounts? locals: award, review (Giveaways::DuplicateReview) %>
 <% admin = policy(Giveaway).administer? %>
 <% name = review.member.label %>
+<% drawn = award.source == "draw" %>
+<% winners = review.others.any? { |account| account.awards.any? { |one| !one.revoked? } } %>
 <section class="crayons-card p-4 mb-4">
   <h2 class="fs-xl fw-bold mb-2">Is this one person with two accounts?</h2>
   <% if review.others.any? %>
     <p class="mb-4">
-      When <%= name %> took this prize, another account that looks like the same person already had one from this giveaway.
+      <% if winners && drawn %>
+        <%= name %> won the draw, and an account that looks like the same person has a prize from this raffle too.
+      <% elsif winners %>
+        When <%= name %> took this prize, another account that looks like the same person already had one from this giveaway.
+      <% elsif drawn %>
+        <%= name %> won the draw, but it looks like the same person entered the raffle with another account too, and so had more chances.
+      <% else %>
+        When <%= name %> took this prize, another account that looks like the same person had one from this giveaway. It was taken back since.
+      <% end %>
       Compare them and decide. The member only knows that a moderator is checking the prize.
     </p>
   <% else %>
@@ -37,7 +47,12 @@
       <h3 class="fw-bold">Yes, it is one person</h3>
       <p>
         The prize goes back to the unused ones, and <%= name %> can't take part in this giveaway any more.
-        The first account keeps its prize.
+        <% if drawn %>
+          You can then draw it again on the page of the raffle.
+          <%= winners ? "The other account keeps what it has." : "The other account stays in the draw: block it too if it shouldn't win either." %>
+        <% else %>
+          The first account keeps its prize.
+        <% end %>
         <% if award.paid_credits.positive? %>
           The <%= pluralize(award.paid_credits, "credit") %> paid for this one go back to <%= name %>.
         <% end %>

@@ -6,6 +6,9 @@ module GiveawayRequests
   included do
     before_action :set_no_cache_header
 
+    # /giveaways/mine.xml
+    rescue_from(ActionController::UnknownFormat) { not_found }
+
     # A lock was not released in time, for example during a large key import.
     # Everything was undone, so the same request can simply be sent again.
     rescue_from ActiveRecord::QueryAborted, ActiveRecord::Deadlocked do

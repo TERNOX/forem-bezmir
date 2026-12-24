@@ -322,12 +322,105 @@ RSpec.describe "Admin::GiveawayAwards" do
     expect(Giveaways::DeliverAwardWorker.jobs.size).to eq(1)
   end
 
+  it "offers no prizes of a cancelled giveaway" do
+    sign_in admin
+    unit_of("Celeste")
+    giveaway.publish
+    giveaway.cancel
+    get admin_giveaway_path(giveaway)
+    expect(response.body).not_to include("Give a prize to a member yourself")
+  end
+
+  describe "a win in a raffle that another entrant is suspected of" do
+    let(:raffle) { create(:giveaway, :raffle, :published, title: "Spring", created_by: moderator) }
+    let(:rival) { create(:user, username: "alter") }
+    let(:signals) { { matches: [{ user_id: rival.id, award_id: nil, by: %w[device], entrant: true }] } }
+    let(:win) do
+      create(:giveaway_award, unit: raffle.units.sole, user: member, source: "draw", status: "held", signals: signals)
+    end
+
+    before do
+      [member, rival].each do |user|
+        create(:giveaway_participation, giveaway: raffle, user: user, entered_at: Time.current)
+      end
+      sign_in moderator
+    end
+
+    it "is checked against that entrant" do
+      get admin_giveaway_award_path(win)
+      accounts = Nokogiri::HTML(response.body).css(".giveaway-compare__account").map { |node| node.text.squish }
+      expect(accounts.last).to include("@alter", "Entered the raffle on", "got nothing", "Same device")
+      expect(response.body.squish).to include("so had more chances", "The other account stays in the draw")
+
+      win.update!(signals: signals.merge(more_matches: 3))
+      get admin_giveaway_award_path(win)
+      expect(response.body.squish).to include("And 3 more accounts like that")
+    end
+
+    it "can be drawn again after a rejection" do
+      patch reject_admin_giveaway_award_path(win), headers: json
+      expect(raffle.reload.available_units.count).to eq(1)
+      expect(raffle.entrants_without_prize.pluck(:user_id)).to eq([rival.id])
+    end
+  end
+
+  describe "an email that can't be sent" do
+    before do
+      allow(Settings::Giveaways).to receive(:enabled).and_return(true)
+      allow(ForemInstance).to receive(:smtp_enabled?).and_return(true)
+      sign_in moderator
+      Giveaways::Log.call("winner_email_failed", giveaway: giveaway, award: key_award, user: member)
+    end
+
+    it "is shown in the list, in the file and with the prize, until somebody asks to email again" do
+      get admin_giveaway_awards_path
+      expect(response.body).to include("The email to the member could not be sent")
+      get admin_giveaway_awards_path(format: :csv)
+      expect(csv.sole["Emailed"]).to eq("could not be sent")
+      get admin_giveaway_award_path(key_award)
+      expect(response.body).to include("The email about this prize could not be sent", "We tried for a day")
+      expect(Nokogiri::HTML(response.body).css("form[action$=resend]").size).to eq(1)
+      expect(response.body).not_to include("The member has this key")
+
+      post resend_admin_giveaway_award_path(key_award)
+      [admin_giveaway_award_path(key_award), admin_giveaway_awards_path].each do |path|
+        get path
+        expect(response.body).not_to match(/could not be sent.*<form|We tried for a day/m)
+      end
+    end
+
+    it "offers the button for a gift that waits to be sent too" do
+      Giveaways::Log.call("winner_email_failed", giveaway: giveaway, award: gift, user: member)
+      get admin_giveaway_award_path(gift)
+      expect(Nokogiri::HTML(response.body).css("form[action$=resend]").size).to eq(1)
+    end
+
+    it "says when whoever runs the giveaway could not be reached" do
+      gift
+      get admin_giveaway_path(giveaway)
+      expect(response.body).not_to include("We tried for a day")
+      Giveaways::Log.call("fulfilment_request_failed", giveaway: giveaway, award: gift, user: member)
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("We tried for a day", moderator.email)
+      get admin_giveaway_award_path(gift)
+      expect(response.body).to include("We tried for a day to email #{moderator.email}")
+      giveaway.update!(notify_email: "team@example.com")
+      get admin_giveaway_path(giveaway)
+      expect(response.body).not_to include("We tried for a day")
+    end
+  end
+
   it "gives an unused prize to a member and blocks and unblocks one" do
     sign_in moderator
     unit = unit_of("Celeste", code: "SECRE-TCODE-00002")
     giveaway.publish
     get admin_giveaway_path(giveaway)
-    expect(response.body).to include("Give a prize to a member yourself")
+    expect(response.body).to include("Give a prize to a member yourself", "Only to a member who has opened their games")
+    post admin_giveaway_giveaway_awards_path(giveaway), headers: json, params: {
+      username: member.username, item_id: unit.item.id
+    }
+    expect(errors.sole).to include("hasn't taken part")
+    create(:giveaway_participation, giveaway: giveaway, user: member, offer_drawn_at: Time.current)
     post admin_giveaway_giveaway_awards_path(giveaway), headers: json, params: {
       username: member.username, item_id: unit.item.id
     }

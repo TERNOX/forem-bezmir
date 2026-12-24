@@ -1,4 +1,15 @@
-const TIME_ZONE = 'Europe/Kyiv';
+/**
+ * Browsers from before 2022 know Kyiv only by its old name and throw a RangeError
+ * for the new one.
+ */
+export function kyivTimeZone() {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: 'Europe/Kyiv' });
+    return 'Europe/Kyiv';
+  } catch {
+    return 'Europe/Kiev';
+  }
+}
 
 /**
  * Texts of the page (views.giveaways.app). `msg` rather than `t`, so that
@@ -11,6 +22,7 @@ const TIME_ZONE = 'Europe/Kyiv';
  */
 export function createMessages(strings, locale) {
   const plural = new Intl.PluralRules(locale);
+  const timeZone = kyivTimeZone();
 
   const msg = (key, vars = {}) => {
     let text = strings[key] ?? key;
@@ -27,7 +39,7 @@ export function createMessages(strings, locale) {
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
-      timeZone: TIME_ZONE,
+      timeZone,
     }).format(new Date(iso));
 
   const credits = (count) => msg('credits', { count });

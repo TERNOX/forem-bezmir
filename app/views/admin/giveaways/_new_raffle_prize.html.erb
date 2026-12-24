@@ -9,7 +9,18 @@
   <label class="crayons-field__label" for="raffle_secret_lines">Keys</label>
   <p class="crayons-field__description">One per line. There will be as many winners as keys.</p>
   <textarea id="raffle_secret_lines" name="raffle[secret_lines]" class="crayons-textfield giveaway-form__keys" rows="3"
-            autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AAAAA-BBBBB-CCCCC"></textarea>
+            autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AAAAA-BBBBB-CCCCC"
+            data-action="giveaway-form#clearPreview"></textarea>
+  <%# Shown when the site has asked about some of the keys, see Giveaways::RaffleCreator. %>
+  <label class="crayons-field crayons-field--checkbox mt-2 hidden" data-giveaway-form-target="ask">
+    <input type="checkbox" name="raffle[doubtful]" class="crayons-checkbox" autocomplete="off" data-giveaway-form-target="askBox">
+    <div class="crayons-field__label">
+      These are keys too
+      <p class="crayons-field__description">
+        Some lines don't look like keys, they are listed at the top of the form. The winner would get exactly this text.
+      </p>
+    </div>
+  </label>
 </div>
 <div class="crayons-field">
   <label class="crayons-field__label" for="raffle_copies">Or copies you will send by hand</label>

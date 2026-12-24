@@ -5,7 +5,14 @@
     <summary class="fs-xl fw-bold">Give a prize to a member yourself</summary>
     <% if prizes.any? %>
       <p class="color-base-70 my-3">
-        The member doesn't have to take part or have enough reputation. The prize counts as one of the games they may take here.
+        <% if policy(Giveaway).administer? %>
+          The member doesn't have to take part or have enough reputation.
+        <% elsif @giveaway.raffle? %>
+          Only to a member who has entered this raffle.
+        <% else %>
+          Only to a member who has opened their games here. They don't need enough reputation.
+        <% end %>
+        The prize counts as one of the games they may take here.
       </p>
       <%= form_with local: true, url: admin_giveaway_giveaway_awards_path(@giveaway), class: "giveaway-form",
                     data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>

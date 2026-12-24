@@ -7,7 +7,7 @@
   <% if @state == "pending" %>
     <p class="color-base-60">Members won these, and somebody has to send them by hand. The ones waiting longest come first.</p>
   <% elsif @state == "held" %>
-    <p class="color-base-60">These members look like second accounts of people who already have a prize. Open each one and decide. The ones waiting longest come first.</p>
+    <p class="color-base-60">These members look like second accounts of other participants. Open each one and decide. The ones waiting longest come first.</p>
   <% end %>
 </header>
 
@@ -62,6 +62,9 @@
               <%= giveaway_time(award.created_at) %><% unless @giveaway %> · <%= link_to award.giveaway.title, admin_giveaway_path(award.giveaway) %><% end %>
             </p>
             <p class="fs-s"><%= giveaway_award_news(award) %></p>
+            <% if @not_emailed.include?(award.id) && !award.revoked? %>
+              <p class="fs-s fw-bold color-accent-danger">The email to the member could not be sent.</p>
+            <% end %>
             <% marks = giveaway_marks(award) %>
             <% if marks.any? %>
               <p class="fs-s color-base-70">Mark: <%= marks.join(" · ") %></p>

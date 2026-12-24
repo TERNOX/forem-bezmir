@@ -21,6 +21,10 @@ module Admin
       "key_revealed_by_admin" => "Key looked at", "keys_exported" => "Unused keys downloaded",
       "offer_drawn" => "Cards shown", "award_created" => "Got a prize", "key_revealed" => "Member opened the prize",
       "winner_email_sent" => "Member was emailed", "winner_email_requested" => "Asked to email the member again",
+      "winner_email_failed" => "The email to the member could not be sent",
+      "fulfilment_request_failed" => "The email “please send the gift” could not be sent",
+      "review_request_failed" => "The email “please check held prizes” could not be sent",
+      "raffle_summary_failed" => "The email about the end of the raffle could not be sent",
       "fulfilment_requested" => "Email: please send the gift", "gift_sent" => "Marked as sent",
       "gift_text_seen_by_admin" => "Text of a gift looked at", "award_revoked" => "Prize taken back",
       "award_held" => "Prize held for a check", "review_requested" => "Email: please check held prizes",
@@ -61,11 +65,20 @@ module Admin
                             "mailbox, and one of them already has a prize. Hold is the safest: a couple with " \
                             "one computer waits a little instead of being refused. Refused tries are in the " \
                             "log. The first account never notices anything.".freeze
-    # The draw refuses nobody openly: it takes the next entrant.
+    # For the settings, which are about both kinds.
+    DUPLICATE_POLICY_IN_RAFFLES = "In a raffle, hold means that a win of such an account is checked first, and " \
+                                  "refuse that only the account that entered first is in the draw.".freeze
+    # The draw refuses nobody openly: it passes over a second account.
+    RAFFLE_DUPLICATE_POLICIES = [
+      ["Hold the win until somebody checks it", "hold"],
+      ["Give the prize, only mark it in the list", "log"],
+      ["One chance per person: only the account that entered first is in the draw", "block"],
+    ].freeze
     RAFFLE_DUPLICATE_POLICY_HINT = "It looks like one person when two accounts used the same browser or have the " \
-                                   "same mailbox. Anybody may enter; this is about winning when the other account " \
-                                   "has already won. Hold is the safest: you look at both accounts and decide. " \
-                                   "With refuse, the draw takes the next entrant instead.".freeze
+                                   "same mailbox. Both may enter, and that would give one person more chances to " \
+                                   "win. Hold is the safest: when one of them wins, you compare the accounts and " \
+                                   "decide. With one chance per person nobody has to check anything, but a couple " \
+                                   "with one computer has one chance too. The log says who was left out.".freeze
     CREATOR_ROLES = {
       "super_moderator" => "Super moderators", "tag_moderator" => "Tag moderators", "trusted" => "Trusted members"
     }.freeze
@@ -184,6 +197,15 @@ module Admin
         news = "The winners were drawn on #{giveaway_time(giveaway.drawn_at)}."
         left.positive? ? "#{news} #{giveaway_left_prizes_news(left, can_win)}" : news
       end
+    end
+
+    # "line 3", "lines 2–40, 43"
+    def giveaway_line_numbers(numbers)
+      numbers = numbers.uniq.sort
+      ranges = numbers.slice_when { |one, other| other != one + 1 }.map do |run|
+        run.size > 2 ? "#{run.first}–#{run.last}" : run.join(", ")
+      end
+      "#{'line'.pluralize(numbers.size)} #{ranges.join(', ')}"
     end
 
     # For the filter of the log.

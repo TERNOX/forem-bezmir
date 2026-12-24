@@ -5,6 +5,11 @@
     <%= render "account", account: account, title: "Looks like the same person" %>
   <% end %>
 </div>
+<% if review.more.positive? %>
+  <p class="fs-s mt-4">
+    And <%= pluralize(review.more, "more account") %> like that. <%= link_to "Look at all entrants", admin_giveaway_giveaway_participations_path(@giveaway) %>.
+  </p>
+<% end %>
 <% if review.onlookers.any? %>
   <p class="fs-s mt-4">
     Also looks like them, but got nothing here:

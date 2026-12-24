@@ -41,7 +41,8 @@ module Giveaways
 
       # won: the draw chose the member; given: a prize without the draw; taken_back:
       # nothing is left of what they got. All three keep them out of another draw here.
-      # lost: they took part, and somebody else won.
+      # lost: they took part, and somebody else won. A prize taken back with the whole
+      # raffle is only mentioned while the raffle is cancelled.
       def result
         if own_awards.any?
           current = own_awards.reject(&:revoked?)
@@ -54,7 +55,12 @@ module Giveaways
       end
 
       def own_awards
-        @own_awards ||= user ? giveaway.awards.where(user_id: user.id).to_a : []
+        @own_awards ||= if user
+                          awards = giveaway.cancelled? ? giveaway.awards : giveaway.awards.counted
+                          awards.where(user_id: user.id).to_a
+                        else
+                          []
+                        end
       end
 
       def winners

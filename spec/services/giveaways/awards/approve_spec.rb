@@ -26,6 +26,7 @@ RSpec.describe Giveaways::Awards::Approve do
   end
 
   it "passes a gift on to whoever sends it, and tells them anew" do
+    allow(ForemInstance).to receive(:smtp_enabled?).and_return(true)
     award.item.update_columns(delivery: "manual")
     expect(approve).to be_nil
     expect(award.reload).to have_attributes(status: "pending", delivered_at: nil, fulfilment_notified_at: nil)

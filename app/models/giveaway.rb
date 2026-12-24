@@ -123,9 +123,9 @@ class Giveaway < ApplicationRecord
   end
 
   # Whom a draw chooses from. Nobody wins twice in one raffle, also not after their
-  # prize was taken back.
+  # prize was taken back (GiveawayAward.counted).
   def entrants_without_prize
-    participations.entrants.where.not(user_id: awards.where.not(user_id: nil).select(:user_id))
+    participations.entrants.where.not(user_id: awards.counted.where.not(user_id: nil).select(:user_id))
   end
 
   # May everybody see the list of prizes? What a raffle is about is no secret.

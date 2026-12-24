@@ -1,0 +1,32 @@
+<%# Cells that don't look like a key, and the question whether they are. The box carries the token of this very list
+    (Giveaways::KeyImporter); ticking it makes the preview again. locals: result %>
+<% possible, hopeless = result.doubtful.partition(&:possible) %>
+<div class="crayons-notice crayons-notice--warning">
+  <% if possible.any? %>
+    <p class="fw-bold">
+      <%= result.doubtful_taken ? "These don't look like keys, but will be added as keys:" : "These don't look like keys, so they are left out:" %>
+    </p>
+    <ul class="giveaway-doubtful" tabindex="0">
+      <% possible.group_by(&:text).each do |text, cells| %>
+        <li><strong><%= text %></strong>, <%= giveaway_line_numbers(cells.map(&:line)) %></li>
+      <% end %>
+    </ul>
+    <label class="crayons-field crayons-field--checkbox mt-2">
+      <%= check_box_tag "giveaway_import[doubtful]", result.doubtful_token, result.doubtful_taken, id: "giveaway_import_doubtful",
+                                                                                                   class: "crayons-checkbox", autocomplete: "off",
+                                                                                                   data: { action: "giveaway-form#preview" } %>
+      <div class="crayons-field__label">
+        These are keys too
+        <p class="crayons-field__description">A member would get exactly this text as the key.</p>
+      </div>
+    </label>
+  <% end %>
+  <% if hopeless.any? %>
+    <p class="fw-bold">Too short or too long for a key, always left out:</p>
+    <ul class="giveaway-doubtful" tabindex="0">
+      <% hopeless.group_by(&:text).each do |text, cells| %>
+        <li><strong><%= text %></strong>, <%= giveaway_line_numbers(cells.map(&:line)) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

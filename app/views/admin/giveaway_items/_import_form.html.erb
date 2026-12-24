@@ -9,7 +9,8 @@
       <%= f.label :secret_lines, "One line per game: the game, then “|”, then its key", class: "crayons-field__label" %>
       <p class="crayons-field__description">
         The game is a title, a Steam link or a Steam number. Several keys of one game go on one line, with “|” between them.
-        Two columns copied from a spreadsheet work too.
+        A table copied from a spreadsheet works too. What doesn't look like a key, such as a store or a price, is shown
+        to you before anything is added.
       </p>
       <%= f.text_area :secret_lines, rows: 8, class: "crayons-textfield giveaway-form__keys", autocomplete: "off",
                                      autocapitalize: "off", spellcheck: false, required: true,

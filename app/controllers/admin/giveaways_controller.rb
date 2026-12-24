@@ -33,6 +33,7 @@ module Admin
       @same_games = @giveaway.pool? ? Giveaways::SameGames.pairs(@items) : []
       @events = @giveaway.events.order(created_at: :desc, id: :desc).limit(5)
       @awards_count = @giveaway.awards.group(:status).count
+      @organizer_not_emailed = Giveaways::EmailFailures.to_organizer?(@giveaway)
       return unless @giveaway.raffle?
 
       @entrants_count = @giveaway.participations.entrants.count
@@ -56,7 +57,7 @@ module Admin
       @giveaway = Giveaway.with_defaults(kind: kind, created_by: current_user)
       @giveaway.assign_attributes(giveaway_params(kind))
       errors = kind == "raffle" ? create_raffle : save_errors
-      return respond_invalid(errors, new_admin_giveaway_path(kind: kind)) if errors.any?
+      return respond_invalid(errors, new_admin_giveaway_path(kind: kind), doubtful: @doubtful) if errors.any?
 
       Giveaways::FetchItemMetadataWorker.queue_for(@giveaway)
       next_step = @giveaway.items.exists? ? "Check it and publish." : "Now add the prizes, then publish."
@@ -84,13 +85,9 @@ module Admin
     end
 
     def publish
-      if @giveaway.publish
-        log("giveaway_published")
-        redirect_to admin_giveaway_path(@giveaway), flash: { success: "Published." }
-      else
-        redirect_to admin_giveaway_path(@giveaway),
-                    flash: { danger: "Not published yet: #{@giveaway.errors.full_messages.to_sentence}." }
-      end
+      error = Giveaways::Publish.call(giveaway: @giveaway, actor: current_user)
+      flash = error ? { danger: "Not published yet: #{error}." } : { success: "Published." }
+      redirect_to admin_giveaway_path(@giveaway), flash: flash
     end
 
     def cancel
@@ -140,9 +137,11 @@ module Admin
 
     # The parameter with the keys is named secret_* so that logs filter it.
     def create_raffle
-      prize = params.fetch(:raffle, {}).permit(:prize, :secret_lines, :copies)
-      Giveaways::RaffleCreator.call(giveaway: @giveaway, prize: prize[:prize], keys: prize[:secret_lines],
-                                    copies: prize[:copies], actor: current_user)
+      prize = params.fetch(:raffle, {}).permit(:prize, :secret_lines, :copies, :doubtful)
+      creator = Giveaways::RaffleCreator.new(giveaway: @giveaway, prize: prize[:prize], keys: prize[:secret_lines],
+                                             copies: prize[:copies], doubtful: prize[:doubtful].presence,
+                                             actor: current_user)
+      creator.call.tap { @doubtful = creator.doubtful_token }
     end
   end
 end

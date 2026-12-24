@@ -13,7 +13,7 @@
 #      until they are done: status, dates, tiers, prizes;
 #    - FOR UPDATE for changes to its prizes or awards as a whole: key import,
 #      joining two prizes, deleting a prize or the giveaway, removing or merging
-#      an account, the draw of a raffle, and for everything an admin does with a
+#      an account, publishing, the draw of a raffle, and for everything an admin does with a
 #      member's prize (.exclusively). No member is in the middle of something then.
 #      A plain UPDATE of the giveaway (saving the form, cancelling) waits for
 #      members just the same;
@@ -32,8 +32,8 @@
 #    Credit.add_to and .remove_from (badges, admins) take the same lock.
 #
 # Sightings are written before all this, in a transaction of their own. Raffle::Draw
-# learns who wins only after step 2, so it locks the winners' accounts with NOWAIT:
-# whoever never waits can't be waited for in a circle.
+# learns who wins, and who is a second account, only after step 2, so it locks these
+# accounts with NOWAIT: whoever never waits can't be waited for in a circle.
 #
 # After waiting for a lock read again whatever the decision depends on.
 module Giveaways

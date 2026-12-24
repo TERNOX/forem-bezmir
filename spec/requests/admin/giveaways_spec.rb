@@ -281,7 +281,7 @@ RSpec.describe "Admin::Giveaways" do
 
     it "has a form without the settings of a pool, and explains the draw time after the draw" do
       get edit_admin_giveaway_path(raffle)
-      expect(text).to include("Draw winners at", "Kyiv time", "takes the next entrant instead")
+      expect(text).to include("Draw winners at", "Kyiv time", "One chance per person")
       expect(text).not_to match(/reroll/i)
       raffle.update_columns(closes_at: 1.hour.ago, drawn_at: 1.minute.ago)
       get edit_admin_giveaway_path(raffle)
@@ -400,13 +400,28 @@ RSpec.describe "Admin::Giveaways" do
 
     it "takes the game and its keys in one go and names the raffle after the game" do
       create_raffle({ prize: "https://store.steampowered.com/app/1145360/Hades_II/",
-                      secret_lines: "#{code}\r\n\r\nKEYA2" })
+                      secret_lines: "#{code}\r\n\r\nKEYAA-KEYAA-00002" })
       giveaway = Giveaway.last
       expect(giveaway).to have_attributes(kind: "raffle", title: "Hades II", created_by_id: moderator.id)
       expect(giveaway.items.first).to have_attributes(steam_app_id: 1_145_360, delivery: "key")
-      expect(giveaway.units.map(&:code)).to eq([code, "KEYA2"])
+      expect(giveaway.units.map(&:code)).to eq([code, "KEYAA-KEYAA-00002"])
       patch publish_admin_giveaway_path(giveaway)
       expect(giveaway.reload).to be_published
+    end
+
+    it "asks about keys that don't look like keys before it saves anything" do
+      raffle = { prize: "Hades", secret_lines: "#{code}\nSteam gift\nEU" }
+      create_raffle(raffle)
+      expect(errors).to eq(["Line 3: a key must have 4 to 500 characters",
+                            "Line 2: “Steam gift” doesn't look like a key."])
+      token = response.parsed_body["doubtful"]
+      expect([Giveaway.where(kind: "raffle").count, GiveawayUnit.count]).to eq([0, 0])
+
+      raffle[:secret_lines] = "#{code}\nSteam gift"
+      create_raffle({ **raffle, doubtful: token })
+      expect(Giveaway.last.units.map(&:code)).to contain_exactly(code, "Steam gift")
+      create_raffle({ **raffle, secret_lines: "Another text", doubtful: token })
+      expect(errors.sole).to include("not the one you checked")
     end
 
     it "takes copies to send by hand" do
@@ -422,7 +437,7 @@ RSpec.describe "Admin::Giveaways" do
     end
 
     it "saves nothing and never repeats a key when something is wrong" do
-      create(:giveaway_unit, code: "KEYSTORED1")
+      create(:giveaway_unit, code: "KEYST-ORED1-00001")
       count = Giveaway.count
       {
         { prize: "", secret_lines: code } => "Say what the prize is: a Steam link or a title.",
@@ -432,8 +447,8 @@ RSpec.describe "Admin::Giveaways" do
         { prize: "Hades", copies: "0" } => "Copies to send by hand: a number from 1 to 100.",
         { prize: "https://gog.com/hades", secret_lines: code } =>
           "Prize: the link is not a Steam game page: write the title instead.",
-        { prize: "Hades", secret_lines: "#{code}\nKEYSTORED1\n#{code}" } =>
-          "Line 2: the key …ED1 is already in a giveaway",
+        { prize: "Hades", secret_lines: "#{code}\nKEYST-ORED1-00001\n#{code}" } =>
+          "Line 2: the key …0001 is already in a giveaway",
         { prize: "1145360", secret_lines: code } => "Title can't be blank"
       }.each do |raffle, message|
         create_raffle(raffle)
@@ -462,6 +477,22 @@ RSpec.describe "Admin::Giveaways" do
       expect(giveaway.events.order(:id).pluck(:action)).to eq(%w[giveaway_published giveaway_cancelled])
     end
 
+    it "publishes once when the button is pressed twice" do
+      2.times { patch publish_admin_giveaway_path(giveaway) }
+      expect(flash[:success]).to eq("Published.")
+      expect(giveaway.events.where(action: "giveaway_published").count).to eq(1)
+    end
+
+    it "has no pages in other formats" do
+      sign_in create(:user, :admin)
+      [admin_giveaways_path(format: :json), admin_giveaway_path(giveaway, format: :json),
+       new_admin_giveaway_path(format: :xml), edit_admin_giveaway_path(giveaway, format: :json),
+       admin_giveaway_awards_path(format: :json), admin_giveaway_settings_path(format: :json),
+       admin_giveaway_giveaway_units_path(giveaway, format: :json)].each do |path|
+        expect { get path }.to raise_error(ActiveRecord::RecordNotFound), path
+      end
+    end
+
     it "says why an empty giveaway can't be published" do
       empty = create(:giveaway, created_by: moderator)
       patch publish_admin_giveaway_path(empty)
@@ -484,7 +515,7 @@ RSpec.describe "Admin::Giveaways" do
 
   describe "prizes and keys" do
     let(:giveaway) { create(:giveaway, created_by: moderator) }
-    let(:paste) { "Hades | #{code}\n2048 | KEYNUMBER1\nHades | #{code.downcase}\nno separator here" }
+    let(:paste) { "Hades | #{code}\n2048 | KEYNN-UMBER-00001\nHades | #{code.downcase}\nno separator here" }
 
     before { sign_in moderator }
 
@@ -499,9 +530,50 @@ RSpec.describe "Admin::Giveaways" do
       expect(html).to include("Hades", "Add 2 keys", "Line 3: the key …xcvb is repeated in this paste",
                               "Line 4: no key", "Steam app 2048", "https://store.steampowered.com/app/2048/",
                               "“2048 (2014)”")
-      expect(html).not_to match(/#{code}|KEYNUMBER1/i)
+      expect(html).not_to match(/#{code}|KEYNN-UMBER-00001/i)
       expect(response.headers["Cache-Control"]).to include("no-store")
       expect(GiveawayItem.count).to eq(0)
+    end
+
+    describe "with cells that don't look like keys" do
+      let(:paste) { "Game\tStore\tCode\nHades\tSteam\t#{code}\nTunic\t<b>GOG.com</b>\tKEYNN-UMBER-00001" }
+      let(:path) { preview_import_admin_giveaway_giveaway_items_path(giveaway) }
+
+      def fragment(**options)
+        post path, headers: json, params: { giveaway_import: { secret_lines: paste, **options } }
+        Nokogiri::HTML.fragment(response.parsed_body["html"])
+      end
+
+      it "names them in the preview and leaves them out, unless the box in it is ticked" do
+        preview = fragment
+        expect(preview.text.squish).to include("Steam, line 2", "<b>GOG.com</b>, line 3", "Add 2 keys",
+                                               "Line 1: this is the header of the table")
+        box = preview.at_css("input[type=checkbox]")
+        expect(box["checked"]).to be_nil
+
+        ticked = fragment(doubtful: box["value"])
+        expect(ticked.text).to include("will be added as keys", "Add 4 keys")
+        expect(ticked.at_css("input[type=checkbox]")["checked"]).to be_present
+
+        import
+        expect(flash[:success]).to eq("Added 2 keys for 2 games. Skipped: 2 cells that didn't look like a key; " \
+                                      "Line 1: this is the header of the table.")
+        expect(giveaway.units.map(&:code)).to contain_exactly(code, "KEYNN-UMBER-00001")
+      end
+
+      it "imports what was shown with the ticked box, and nothing after the text has changed" do
+        token = fragment.at_css("input[type=checkbox]")["value"]
+        post import_admin_giveaway_giveaway_items_path(giveaway), headers: json, params: {
+          giveaway_import: { secret_lines: paste.sub("Steam", "Epic"), doubtful: token }
+        }
+        expect(errors).to eq(["The list is not the one you checked. Look at it again."])
+        expect(giveaway.units.count).to eq(0)
+
+        post import_admin_giveaway_giveaway_items_path(giveaway), headers: json, params: {
+          giveaway_import: { secret_lines: paste, doubtful: token }
+        }
+        expect(giveaway.units.map(&:code)).to contain_exactly(code, "KEYNN-UMBER-00001", "Steam", "<b>GOG.com</b>")
+      end
     end
 
     it "imports, and no page shows a key afterwards" do
@@ -514,7 +586,7 @@ RSpec.describe "Admin::Giveaways" do
                edit_admin_giveaway_giveaway_item_path(giveaway, giveaway.items.first)]
       pages.each do |path|
         get path
-        expect(response.body).not_to match(/#{code}|KEYNUMBER1/i), path
+        expect(response.body).not_to match(/#{code}|KEYNN-UMBER-00001/i), path
         expect(response.body).not_to include(giveaway.units.first.encrypted_code, giveaway.units.first.code_digest)
         expect(response.headers["Cache-Control"]).to include("no-store")
       end
@@ -559,7 +631,7 @@ RSpec.describe "Admin::Giveaways" do
     end
 
     it "downloads unused keys of this giveaway only" do
-      import(text: "=cmd | #{code}\nTunic | KEYUSED1")
+      import(text: "=cmd | #{code}\nTunic | KEYUS-ED111-00001")
       giveaway.units.last.update!(status: "assigned")
       create(:giveaway_unit, code: "KEYELSEWHERE")
       post export_admin_giveaway_giveaway_units_path(giveaway)
@@ -571,7 +643,8 @@ RSpec.describe "Admin::Giveaways" do
     end
 
     it "never lets a pasted key run as a formula in a downloaded file" do
-      import(text: "Hades | =1+1+1 | +2+2+2 | -3+3+3 | @SUM(1)")
+      item = create(:giveaway_item, giveaway: giveaway)
+      %w[=1+1+1 +2+2+2 -3+3+3 @SUM(1)].each { |formula| create(:giveaway_unit, item: item, code: formula) }
       post export_admin_giveaway_giveaway_units_path(giveaway)
 
       expect(CSV.parse(response.body, headers: true).pluck("Key")).to eq(%w['=1+1+1 '+2+2+2 '-3+3+3 '@SUM(1)])

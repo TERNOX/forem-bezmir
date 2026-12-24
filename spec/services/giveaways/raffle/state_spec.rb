@@ -40,6 +40,17 @@ RSpec.describe Giveaways::Raffle::State do
     expect(state[:result]).to eq(:given)
   end
 
+  it "forgets a prize that was taken back only because the raffle was cancelled, once it is open again" do
+    enter
+    giveaway.cancel
+    prize = award(member, status: "revoked", revoke_reason: "giveaway_cancelled")
+    expect(state[:result]).to eq(:taken_back)
+    giveaway.publish
+    expect(state[:result]).to be_nil
+    prize.update!(revoke_reason: "Rules")
+    expect(state[:result]).to eq(:taken_back)
+  end
+
   it "doesn't say that a member lost while a new draw is ahead" do
     enter
     giveaway.update_columns(closes_at: 1.hour.from_now, drawn_at: 1.day.ago)

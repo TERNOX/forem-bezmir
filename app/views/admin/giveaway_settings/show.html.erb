@@ -25,7 +25,16 @@
     <% s::CREATOR_ROLE_CHOICES.each do |role| %>
       <label class="crayons-field crayons-field--checkbox">
         <input type="checkbox" class="crayons-checkbox" name="giveaway_settings[creator_roles][]" value="<%= role %>" <%= "checked" if s.allowed_creator_roles.include?(role) %>>
-        <span class="crayons-field__label"><%= Admin::GiveawaysHelper::CREATOR_ROLES[role] %></span>
+        <div class="crayons-field__label">
+          <%= Admin::GiveawaysHelper::CREATOR_ROLES[role] %>
+          <% if role == "trusted" %>
+            <p class="crayons-field__description">
+              Think twice: these are ordinary members. Their giveaways appear on the site at once, nobody approves them.
+              They see which participants of their giveaways may be second accounts of each other, and the email addresses
+              of members who won a prize they send by hand.
+            </p>
+          <% end %>
+        </div>
       </label>
     <% end %>
     <p class="crayons-field__description">
@@ -54,7 +63,7 @@
       <% end %>
     </div>
     <%= giveaway_checkbox(f, :default_require_account_before_start, "Only accounts registered before the giveaway", checked: s.default_require_account_before_start) %>
-    <%= giveaway_field(f, :default_duplicate_policy, "If a member looks like a second account of somebody who already has a prize", Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT) do %>
+    <%= giveaway_field(f, :default_duplicate_policy, "If a member looks like a second account of somebody who already has a prize", "#{Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT} #{Admin::GiveawaysHelper::DUPLICATE_POLICY_IN_RAFFLES}") do %>
       <%= f.select :default_duplicate_policy, options_for_select(Admin::GiveawaysHelper::DUPLICATE_POLICIES, s.default_duplicate_policy), {}, class: "crayons-select" %>
     <% end %>
     <%= render "admin/giveaways/tiers", name: "giveaway_settings[default_tiers]", rows: s.default_tiers, title: "More for higher reputation (pools)" %>

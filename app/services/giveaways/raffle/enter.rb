@@ -15,7 +15,7 @@ module Giveaways
       def perform
         return refuse_ineligible unless eligibility.eligible?
         # Also a prize that was taken back: the draw would skip them (Giveaway#entrants_without_prize).
-        return refuse(:already_won) if giveaway.awards.exists?(user_id: user.id)
+        return refuse(:already_won) if giveaway.awards.counted.exists?(user_id: user.id)
 
         start unless participation
         return Result.new if participation.entered_at
