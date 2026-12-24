@@ -56,6 +56,19 @@ const answer = (status, data) =>
 describe('AwardCard', () => {
   beforeEach(() => request.mockReset());
 
+  it('links to the giveaway only when it has a page', () => {
+    const from = { giveawayTitle: 'Winter', takenAt: '2026-12-24T10:00:00Z' };
+    const page = show({ ...from, giveawayUrl: '/giveaways/winter' });
+    expect(screen.getByRole('link', { name: 'Winter' })).toHaveAttribute(
+      'href',
+      '/giveaways/winter',
+    );
+    page.unmount();
+
+    show({ ...from, giveawayUrl: null });
+    expect(screen.getByText(/Winter/).closest('a')).toBeNull();
+  });
+
   it('asks for the key only when told to, and never links to it', async () => {
     const activateUrl = `https://store.steampowered.com/account/registerkey?key=${CODE}`;
     answer(200, { code: CODE, activateUrl });

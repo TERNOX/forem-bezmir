@@ -1,9 +1,11 @@
-<%# Fork-only: see Notifications::GiveawayAwards. While giveaways are switched off their pages don't exist, so there are no links. %>
+<%# Fork-only: see Notifications::GiveawayAwards. While giveaways are switched off their pages don't exist, so there are no links.
+    Not every kind of giveaway has a page (Giveaway::KINDS_WITH_PAGE). %>
 <% data = notification.json_data %>
 <% enabled = Settings::Giveaways.enabled %>
 <% action = notification.action %>
 <% title = data.dig("giveaway", "title") %>
-<% giveaway = enabled ? link_to(title, giveaway_path(data.dig("giveaway", "slug")), class: "crayons-link fw-bold") : tag.strong(title) %>
+<% page = enabled && data.dig("giveaway", "kind").in?(Giveaway::KINDS_WITH_PAGE) %>
+<% giveaway = page ? link_to(title, giveaway_path(data.dig("giveaway", "slug")), class: "crayons-link fw-bold") : tag.strong(title) %>
 <% reason = Giveaways::Cards.revoke_reason(data["revoke_reason"]) if action == "revoked" %>
 <div class="crayons-card notification">
   <%= render "notifications/shared/profile_pic", json_data: data if data["user"] %>

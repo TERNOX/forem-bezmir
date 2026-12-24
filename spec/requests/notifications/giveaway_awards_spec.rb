@@ -99,6 +99,14 @@ RSpec.describe "Notifications about giveaway prizes" do
     expect(cards.css("a[href^='/giveaways']")).to be_empty
   end
 
+  it "doesn't link to a giveaway without a page" do
+    giveaway.update_columns(kind: "raffle")
+    grant
+    deliver
+    expect(texts.sole).to include("Winter <b>giveaway</b>", "gives you “Hades”")
+    expect(cards.css("a[href^='/giveaways']").pluck("href")).to eq(["/giveaways/mine"])
+  end
+
   it "is not among comments and posts" do
     grant
     deliver

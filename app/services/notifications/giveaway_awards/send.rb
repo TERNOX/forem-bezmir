@@ -32,7 +32,7 @@ module Notifications
         mascot = User.mascot_account
         {
           user: (Notifications.user_data(mascot) if mascot),
-          giveaway: { title: award.giveaway.title, slug: award.giveaway.slug },
+          giveaway: { title: award.giveaway.title, slug: award.giveaway.slug, kind: award.giveaway.kind },
           item: { title: award.item.title, delivery: award.item.delivery },
           has_message: award.encrypted_admin_message.present?,
           revoke_reason: award.revoke_reason

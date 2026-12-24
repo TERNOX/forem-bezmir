@@ -190,7 +190,11 @@ export const AwardCard = ({ award, texts }) => {
         {award.giveawayTitle && (
           <p className="giveaway-award__hint">
             {`${msg('from_giveaway')}: `}
-            <a href={award.giveawayUrl}>{award.giveawayTitle}</a>
+            {award.giveawayUrl ? (
+              <a href={award.giveawayUrl}>{award.giveawayTitle}</a>
+            ) : (
+              award.giveawayTitle
+            )}
             {`, ${date(award.takenAt)}`}
           </p>
         )}

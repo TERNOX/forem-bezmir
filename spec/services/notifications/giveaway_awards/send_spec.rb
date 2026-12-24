@@ -11,7 +11,7 @@ RSpec.describe Notifications::GiveawayAwards::Send, type: :service do
     notification = Notification.sole
     expect(notification).to have_attributes(user_id: award.user_id, notifiable: award, action: "granted", read: false)
     expect(notification.json_data).to include(
-      "giveaway" => { "title" => award.giveaway.title, "slug" => award.giveaway.slug },
+      "giveaway" => { "title" => award.giveaway.title, "slug" => award.giveaway.slug, "kind" => "pool" },
       "item" => { "title" => award.item.title, "delivery" => "key" }, "has_message" => false
     )
     expect(notification.json_data["user"]).to include("username" => mascot.username)
