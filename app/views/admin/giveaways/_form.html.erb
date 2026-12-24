@@ -61,6 +61,9 @@
             <%= giveaway_field(f, :extra_awards_delay_hours, "Second game after, hours", "Everybody gets a first pick before anybody takes a second game.") do %>
               <%= f.number_field :extra_awards_delay_hours, class: "crayons-textfield", min: 0, max: 8760, required: true %>
             <% end %>
+            <%= giveaway_field(f, :offer_hold_minutes, "Time to choose, minutes", "The cards are kept for the member this long, and nobody else can take these games. 0 turns it off.") do %>
+              <%= f.number_field :offer_hold_minutes, class: "crayons-textfield", min: 0, max: 60, required: true %>
+            <% end %>
           </div>
         </fieldset>
 

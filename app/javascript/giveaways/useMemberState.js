@@ -28,9 +28,11 @@ export function useMemberState(url, dates) {
   const loadedAtRef = useRef(0);
 
   const accept = useCallback((data) => {
-    loadedAtRef.current = Date.now();
+    const receivedAt = Date.now();
+    loadedAtRef.current = receivedAt;
     setLoadError(null);
-    setState(data);
+    // "So many seconds left" is counted from here.
+    setState({ ...data, receivedAt });
     showFacts(data.facts);
   }, []);
 

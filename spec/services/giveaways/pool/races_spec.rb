@@ -6,7 +6,10 @@ RSpec.describe "Simultaneous requests in a giveaway pool" do # rubocop:disable R
   self.use_transactional_tests = false
 
   let!(:creator) { create(:user) }
-  let!(:giveaway) { create(:giveaway, created_by: creator) }
+  # Without holds everybody may have the same last key on a card, and members with
+  # nothing in common don't wait for each other. With them: see the end of the file.
+  let!(:giveaway) { create(:giveaway, created_by: creator, offer_hold_minutes: hold_minutes) }
+  let(:hold_minutes) { 0 }
   let!(:members) { create_list(:user, members_count, reputation_score: 10, created_at: 1.year.ago) }
   let(:members_count) { 2 }
 
@@ -208,6 +211,80 @@ RSpec.describe "Simultaneous requests in a giveaway pool" do # rubocop:disable R
     reroll = -> { Giveaways::Pool::Reroll.call(giveaway: giveaway, user: member, rerolls_used: 0).error }
     expect(together(*Array.new(5) { reroll })).to eq([nil] * 5)
     expect(participation.reload).to have_attributes(rerolls_used: 1, seen_item_ids: have_attributes(size: 6))
+  end
+
+  context "when the cards are kept for whoever is choosing" do
+    let(:hold_minutes) { 3 }
+    let(:members_count) { 8 }
+
+    def held_ids
+      giveaway.participations.holding.pluck(:offer_item_ids).flatten
+    end
+
+    def reroll(user)
+      Giveaways::Pool::Reroll.call(giveaway: giveaway, user: user, rerolls_used: 0)
+    end
+
+    it "never keeps one key for two members who draw at the same moment" do
+      games = Array.new(7) { add_game(1) }
+      shared = add_game(2)
+      giveaway.publish
+      results = together(*members.map { |member| -> { offer(member) } })
+      expect(results.filter_map(&:error)).to eq([])
+      # Every key is on somebody's card, and none on two.
+      expect(held_ids.tally).to eq(games.to_h { |item| [item.id, 1] }.merge(shared.id => 2))
+      expect(giveaway.participations.count).to eq(8)
+    end
+
+    it "never keeps one key for two members who reroll at the same moment" do
+      giveaway.update!(base_rerolls: 1)
+      14.times { add_game(1) }
+      giveaway.publish
+      members.first(4).each { |member| offer(member) }
+      results = together(*members.first(4).map { |member| -> { reroll(member) } },
+                         *members.last(4).map { |member| -> { offer(member) } })
+      expect(results.filter_map(&:error) - [:others_busy]).to eq([])
+      expect(held_ids.tally.values.uniq).to eq([1])
+    end
+
+    it "gives a game to whoever it is kept for while others draw" do
+      games = Array.new(3) { add_game(1) }
+      giveaway.publish
+      owner, *others = members
+      offer(owner)
+      results = together(-> { claim(owner, games.first) }, *others.map { |member| -> { offer(member) } })
+      expect(results.filter_map(&:error)).to eq([])
+      expect(giveaway.awards.sole).to have_attributes(user_id: owner.id, giveaway_item_id: games.first.id)
+      expect(held_ids.uniq).to eq(held_ids)
+      expect(held_ids - games.last(2).map(&:id)).to eq([])
+    end
+
+    it "gives a game whose time is over either to its old owner or to the cards of another" do
+      item = add_game(1)
+      add_game(1)
+      giveaway.publish
+      owner, other = members
+      offer(owner)
+      giveaway.participations.update_all(offer_held_until: 1.minute.ago)
+      claimed, = together(-> { claim(owner, item) }, -> { offer(other) })
+      if claimed.award
+        expect(held_ids).not_to include(item.id)
+      else
+        expect(claimed.error).to eq(:on_hold)
+        expect(giveaway.participations.find_by(user_id: other.id).offer_item_ids).to include(item.id)
+      end
+    end
+
+    it "opens and rerolls once for parallel requests of one member" do
+      8.times { add_game(1) }
+      giveaway.update!(base_rerolls: 1)
+      giveaway.publish
+      member = members.first
+      expect(together(*Array.new(6) { -> { offer(member) } }).map(&:error)).to eq([nil] * 6)
+      expect(giveaway.participations.sole.seen_item_ids.size).to eq(3)
+      expect(together(*Array.new(5) { -> { reroll(member) } }).map(&:error)).to eq([nil] * 5)
+      expect(giveaway.participations.sole.rerolls_used).to eq(1)
+    end
   end
 
   it "either joins two prizes or gives a key, never loses one" do

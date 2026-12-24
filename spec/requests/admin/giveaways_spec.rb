@@ -381,6 +381,27 @@ RSpec.describe "Admin::Giveaways" do
       expect(response.parsed_body["location"]).to eq(admin_giveaway_path(giveaway))
     end
 
+    it "sets how long the cards are kept for a member, for pools only" do
+      giveaway = create(:giveaway, created_by: moderator)
+      get edit_admin_giveaway_path(giveaway)
+      field = Nokogiri::HTML(response.body).at_css("input[name='giveaway[offer_hold_minutes]']")
+      expect(field.to_h).to include("value" => "3", "min" => "0", "max" => "60")
+
+      patch admin_giveaway_path(giveaway), headers: json, params: { giveaway: { offer_hold_minutes: "10" } }
+      expect(giveaway.reload.offer_hold_minutes).to eq(10)
+      expect(giveaway.events.last.data["changed"]).to eq(["offer_hold_minutes"])
+
+      ["61", ""].each do |value|
+        patch admin_giveaway_path(giveaway), headers: json, params: { giveaway: { offer_hold_minutes: value } }
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+      expect(giveaway.reload.offer_hold_minutes).to eq(10)
+
+      raffle = create(:giveaway, :raffle, created_by: moderator)
+      get edit_admin_giveaway_path(raffle)
+      expect(response.body).not_to include("offer_hold_minutes")
+    end
+
     it "asks for an address when the creator's account has none" do
       moderator.update_columns(email: nil)
       get new_admin_giveaway_path(kind: "pool")

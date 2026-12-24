@@ -168,6 +168,7 @@ pt:
         rules_title: Como funciona
         step_open: Abra três jogos.
         step_open_text: Eles são aleatórios e cada um recebe os seus. Nada fica reservado, então alguém mais rápido pode pegar um jogo da sua tela.
+        step_open_text_held: "Eles são aleatórios e cada um recebe os seus."
         step_reroll: Não gostou? Troque as cartas.
         step_reroll_text: Outros jogos entram no lugar delas.
         rerolls_daily: As trocas se renovam todos os dias.
@@ -190,6 +191,9 @@ pt:
         tier_games: Jogos
         tier_from: "a partir de %{value}"
         reputation_hint: A reputação cresce quando curtem seus posts e comentários. Ela vale na hora, mesmo no meio da distribuição.
+        time_to_choose:
+          one: "Você tem %{count} minuto para escolher um jogo: durante esse tempo as cartas ficam reservadas para você."
+          other: "Você tem %{count} minutos para escolher um jogo: durante esse tempo as cartas ficam reservadas para você."
         extra_delay:
           one: "O segundo jogo e os seguintes abrem %{count} hora depois do início."
           other: "O segundo jogo e os seguintes abrem %{count} horas depois do início."
@@ -232,8 +236,10 @@ pt:
         taking: Pegando…
         manual_prize: Enviado à mão
         store_link: Na loja
+        google_link: "Buscar no Google"
+        google_word: "jogo"
         new_tab: abre em nova aba
-        gone: Acabou agora
+        gone: "Não está mais disponível"
         confirm_title: "Pegar “%{title}”?"
         confirm_last: Este é o último jogo que você pode pegar nesta distribuição.
         confirm_only: Você pode pegar só um jogo desta distribuição.
@@ -252,11 +258,29 @@ pt:
         rerolls_none: Suas trocas acabaram.
         rerolls_zero: Com a sua reputação ainda não há trocas.
         no_other_games: Não restam outros jogos, então não há o que trocar.
+        others_busy: "Outras pessoas estão escolhendo entre os jogos restantes. Tente de novo daqui a pouco."
+        offer_short: "Outras pessoas estão escolhendo entre os jogos restantes. Novas cartas entram quando eles ficarem livres."
         extra_wait: "O próximo jogo pode ser pego a partir de %{date}, horário de Kyiv. As cartas já estão aqui."
         nothing_left: Não restam outros jogos para você aqui.
-        swapped: "Um dos jogos já foi. Suas cartas agora: %{games}."
+        swapped: "Alguns jogos não estão mais disponíveis. Suas cartas agora: %{games}."
+        added: "Novas cartas: %{games}."
         sold_out: "Alguém acabou de pegar “%{title}”. Nenhuma troca foi gasta, escolha outro jogo."
         sold_out_last: "Alguém acabou de pegar “%{title}”."
+        on_hold: "Outra pessoa está escolhendo “%{title}” agora. Nenhuma troca foi gasta, escolha outro jogo."
+        on_hold_last: "Outra pessoa está escolhendo “%{title}” agora."
+        hold_left: "Jogos reservados para você: %{time}"
+        hold_soon: "Restam menos de 30 segundos para escolher."
+        hold_over: "O tempo para escolher acabou. Você ainda pode pegar um jogo, mas agora outras pessoas também podem."
+        busy_title: "Outras pessoas estão escolhendo entre todos os jogos agora"
+        busy_text_minute: "Volte em um minuto: quando alguém pega um jogo ou o tempo da pessoa acaba, as outras cartas dela ficam livres."
+        busy_text:
+          one: "Volte em %{from}–%{to} minutos: quando alguém pega um jogo ou o tempo da pessoa acaba, as outras cartas dela ficam livres."
+          other: "Volte em %{from}–%{to} minutos: quando alguém pega um jogo ou o tempo da pessoa acaba, as outras cartas dela ficam livres."
+        busy_next: "Um jogo pode ficar livre em %{time}."
+        busy_maybe: "Algum jogo já pode estar livre."
+        busy_check: "Verificar de novo"
+        busy_checking: "Verificando…"
+        busy_still: "Verificado às %{time}: ainda não há jogos livres."
         taken: "Pronto! Você pegou “%{title}”."
         taken_held: "“%{title}” está reservado para você."
         award_title: Seu jogo

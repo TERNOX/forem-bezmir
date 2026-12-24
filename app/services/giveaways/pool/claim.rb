@@ -44,12 +44,14 @@ module Giveaways
         signals.lock!
         return refuse_duplicate(signals) if signals.verdict == :refuse
 
+        return on_hold if current_offer.held_by_others?(item_id)
+
         unit = take_unit
         return sold_out unless unit
 
         award = Awards::Give.call(unit: unit, user: user, source: "pick", signals: signals, actor: user)
         Credits.spend(award, giveaway.credit_award_cost) unless current.free_left?
-        allowance.limit_reached? ? Offer.new(giveaway, participation).clear! : refresh_offer
+        allowance.limit_reached? ? current_offer.clear! : refresh_offer
         Result.new(award: award)
       end
 
@@ -81,6 +83,12 @@ module Giveaways
       def sold_out
         refresh_offer
         refuse(:sold_out)
+      end
+
+      # The time to choose ran out, and now the game is on somebody else's cards.
+      def on_hold
+        refresh_offer
+        refuse(:on_hold)
       end
 
       # A free unit nobody else is taking right now. If all of them are being

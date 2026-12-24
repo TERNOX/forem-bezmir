@@ -54,6 +54,7 @@ class Giveaway < ApplicationRecord
   validates :base_awards, numericality: { only_integer: true, in: 1..5 }
   validates :reroll_daily_cap, numericality: { only_integer: true, in: 0..20 }, allow_nil: true
   validates :extra_awards_delay_hours, numericality: { only_integer: true, in: 0..8760 }
+  validates :offer_hold_minutes, numericality: { only_integer: true, in: 0..60 }
   validates :credit_award_cost, numericality: { only_integer: true, in: 1..100_000 }, allow_nil: true
   validates :credit_awards_max, numericality: { only_integer: true, in: 0..5 }
   validate :kind_unchanged, on: :update
@@ -173,6 +174,11 @@ class Giveaway < ApplicationRecord
   # May members buy a game for credits after their free ones? A raffle ignores the price.
   def sells_games?
     pool? && credit_award_cost.present? && credit_awards_max.positive?
+  end
+
+  # Are the cards of a pool kept for the member who is choosing? See Giveaways::Pool::Offer.
+  def holds_offers?
+    pool? && offer_hold_minutes.positive?
   end
 
   # Where "please send this prize by hand" and the raffle summary go. These emails

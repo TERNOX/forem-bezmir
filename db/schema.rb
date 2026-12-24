@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_24_180100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_24_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -1130,6 +1130,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_180100) do
     t.jsonb "flags", default: {}, null: false
     t.bigint "giveaway_id", null: false
     t.datetime "offer_drawn_at"
+    t.datetime "offer_held_until"
     t.bigint "offer_item_ids", default: [], null: false, array: true
     t.integer "rerolls_used", default: 0, null: false
     t.date "rerolls_used_on"
@@ -1194,6 +1195,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_180100) do
     t.string "kind", null: false
     t.integer "min_reputation", default: 10, null: false
     t.string "notify_email"
+    t.integer "offer_hold_minutes", default: 3, null: false
     t.datetime "opens_at"
     t.string "pool_visibility", default: "counts", null: false
     t.datetime "published_at"
@@ -1217,6 +1219,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_180100) do
     t.check_constraint "extra_awards_delay_hours >= 0", name: "giveaways_extra_awards_delay_hours_check"
     t.check_constraint "kind::text = ANY (ARRAY['pool'::character varying, 'raffle'::character varying]::text[])", name: "giveaways_kind_check"
     t.check_constraint "min_reputation >= 0", name: "giveaways_min_reputation_check"
+    t.check_constraint "offer_hold_minutes >= 0 AND offer_hold_minutes <= 60", name: "giveaways_offer_hold_minutes_check"
     t.check_constraint "pool_visibility::text = ANY (ARRAY['counts'::character varying, 'titles'::character varying, 'hidden'::character varying]::text[])", name: "giveaways_pool_visibility_check"
     t.check_constraint "reroll_daily_cap >= 0", name: "giveaways_reroll_daily_cap_check"
     t.check_constraint "reroll_reset::text = ANY (ARRAY['never'::character varying, 'daily'::character varying]::text[])", name: "giveaways_reroll_reset_check"

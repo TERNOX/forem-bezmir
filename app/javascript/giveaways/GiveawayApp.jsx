@@ -8,16 +8,27 @@ import {
 } from 'preact/hooks';
 import PropTypes from 'prop-types';
 import { AwardCard } from './AwardCard';
+import { BusyStage } from './BusyStage';
 import { ConfirmTake } from './ConfirmTake';
 import { CreditsShort } from './CreditsShort';
+import { HoldTimer } from './HoldTimer';
 import { createMessages } from './messages';
 import { OfferCard } from './OfferCard';
 import { RerollBar } from './RerollBar';
 import { signIn } from './signIn';
 import { Invitation, Notice } from './Stage';
+import { useFreeGames } from './useFreeGames';
 import { useMemberState } from './useMemberState';
+import { useSecondsLeft } from './useSecondsLeft';
+import { useVisible } from './useVisible';
+
+const CARDS = 3;
 
 const titlesOf = (cards) => cards.map((card) => card.title).join(', ');
+
+// The server says how many seconds are left, because the clock here may be wrong.
+const moment = (state, seconds) =>
+  seconds ? state.receivedAt + seconds * 1000 : null;
 
 /**
  * Fork-only: a pool giveaway, "like in a roguelike": the member opens three
@@ -42,6 +53,13 @@ export function GiveawayApp({ payload }) {
   // whatever comes to the page while the question is open. No cost: free.
   const [chosen, setChosen] = useState(null);
   const close = useCallback(() => setChosen(null), []);
+  const visible = useVisible();
+  // When the member last asked for cards by hand and there were none.
+  const [checkedAt, setCheckedAt] = useState(null);
+
+  const holdLeft = useSecondsLeft(moment(state, state?.pool?.holdSeconds));
+  const freeAt = moment(state, state?.pool?.busySeconds);
+  const freeIn = useSecondsLeft(freeAt);
 
   // Cards that come after an action are dealt with an animation; the ones that
   // were already there when the page opened are not.
@@ -73,8 +91,12 @@ export function GiveawayApp({ payload }) {
       text = msg(answer?.pool?.offer.length ? 'sold_out' : 'sold_out_last', {
         title,
       });
-    } else if (error === 'no_other_games') {
-      text = msg('no_other_games');
+    } else if (error === 'on_hold') {
+      text = msg(answer?.pool?.offer.length ? 'on_hold' : 'on_hold_last', {
+        title,
+      });
+    } else if (error === 'no_other_games' || error === 'others_busy') {
+      text = msg(error);
     } else if (error === 'extra_not_open_yet' && answer?.pool?.extraOpensAt) {
       text = msg('extra_wait', { date: date(answer.pool.extraOpensAt) });
     } else if (error === 'price_changed' && price) {
@@ -90,6 +112,12 @@ export function GiveawayApp({ payload }) {
     setNotice({ text, error });
   };
 
+  // Without cards there is a title that says why, and it gets the focus.
+  const announceCards = (cards) =>
+    setAnnouncement(
+      cards.length ? msg('offer_announcement', { games: titlesOf(cards) }) : '',
+    );
+
   // An action whose answer got lost may still have worked: what counts is the
   // state afterwards, not the error.
   const open = async () => {
@@ -99,9 +127,7 @@ export function GiveawayApp({ payload }) {
     if (result.error && !result.state?.pool?.started) {
       return failed(result.error, result.state);
     }
-    setAnnouncement(
-      msg('offer_announcement', { games: titlesOf(result.state.pool.offer) }),
-    );
+    announceCards(result.state.pool.offer);
     setFocusOn('offers');
   };
 
@@ -113,9 +139,7 @@ export function GiveawayApp({ payload }) {
     if (result.error && !(result.state?.pool?.rerollsUsed > rerollsUsed)) {
       return failed(result.error, result.state);
     }
-    setAnnouncement(
-      msg('offer_announcement', { games: titlesOf(result.state.pool.offer) }),
-    );
+    announceCards(result.state.pool.offer);
   };
 
   const take = async () => {
@@ -152,30 +176,68 @@ export function GiveawayApp({ payload }) {
     setFocusOn('awards');
   };
 
-  // A card on the screen can't be taken any more: another one comes for free.
-  // Asked once; if that fails, the notice offers to try again.
+  // A card on the screen can't be taken any more: another one comes for free. Or there
+  // is a game for an empty place, or the time to choose can start.
+  // Asked once; if that fails, the notice offers to try again. Not in a background tab:
+  // the games would be kept for somebody who isn't here.
   const price = priceOf(state);
   // Too few credits for the next game: no cards, but what is missing.
   const missing = price ? Math.max(price.cost - price.balance, 0) : 0;
   const stale = Boolean(state?.eligible && state.pool?.offerStale && !missing);
-  const replace = async () => {
+  const replace = async ({ byHand = false } = {}) => {
+    const before = state.pool.offer;
+    // The button that has the focus may go away with its screen.
+    const focused = offersRef.current
+      ?.closest('section')
+      ?.contains(document.activeElement);
     setAnnouncement('');
     setNotice(null);
+    setCheckedAt(null);
     const result = await act('offer');
     if (!result) return;
     if (result.error) {
       failed(result.error, result.state);
       setNotice((last) => ({ ...last, retry: true }));
-    } else if (result.state.pool.offer.length) {
-      setNotice({
-        text: msg('swapped', { games: titlesOf(result.state.pool.offer) }),
-      });
+      return;
+    }
+    const cards = result.state.pool.offer;
+    if (!cards.length) {
+      if (byHand) setCheckedAt(Date.now());
+    } else if (!before.length) {
+      announceCards(cards);
+      if (byHand || focused) setFocusOn('offers');
+    } else {
+      const has = (list, card) =>
+        list.some((one) => one.itemId === card.itemId);
+      const added = cards.filter((card) => !has(before, card));
+      if (before.some((card) => !has(cards, card))) {
+        setNotice({ text: msg('swapped', { games: titlesOf(cards) }) });
+      } else if (added.length) {
+        setNotice({ text: msg('added', { games: titlesOf(added) }) });
+      }
     }
   };
+  const asking = stale && visible;
   useEffect(() => {
-    if (stale) replace();
+    if (asking) replace();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stale]);
+  }, [asking]);
+
+  // Other members are choosing from the games that are missing here.
+  const othersBusy = Boolean(state?.eligible && freeAt);
+  const cardsCount = state?.pool?.offer.length ?? 0;
+  const noCards = Boolean(state?.pool?.started) && !cardsCount;
+  const cardsMissing = othersBusy && cardsCount < CARDS && holdLeft > 0;
+  useFreeGames({
+    // With cards only while they are kept: otherwise a forgotten page would get new
+    // ones, and more time for them, again and again.
+    watching:
+      visible && !busy && !chosen && othersBusy && (noCards || cardsMissing),
+    freeAt: noCards ? freeAt : null,
+    due: freeIn === 0,
+    reload,
+    ask: replace,
+  });
 
   const noticeBox = (
     <Notice
@@ -184,7 +246,7 @@ export function GiveawayApp({ payload }) {
         (state && loadError && { text: errorText(loadError), error: loadError })
       }
       msg={msg}
-      onRetry={notice?.retry ? replace : null}
+      onRetry={notice?.retry ? () => replace() : null}
     />
   );
 
@@ -204,10 +266,20 @@ export function GiveawayApp({ payload }) {
   const freeLeft = eligible ? pool.awardsAllowed - pool.awardsUsed : 0;
   const canTakeMore = freeLeft > 0 || Boolean(price);
   const nextTier = tiers.find((tier) => tier.reputation > state.reputation);
-  const nothingLeft = pool?.started && !pool.offer.length;
+  // Also between "a game is free" and the answer with the cards.
+  const waiting = eligible && noCards && (othersBusy || pool.offerStale);
+  const nothingLeft = noCards && !waiting;
   // Second and later games wait, so that everybody gets a first pick.
   const waitUntil = awards.length > 0 && pool?.extraOpensAt;
   const short = missing > 0 && !nothingLeft;
+  const holdOver = Boolean(pool?.holdOver) || holdLeft === 0;
+  const hold = !waitUntil &&
+    cardsCount > 0 &&
+    (holdOver || holdLeft > 0) && {
+      left: holdLeft,
+      total: giveaway.holdMinutes * 60,
+      over: holdOver,
+    };
 
   return (
     <div>
@@ -295,7 +367,19 @@ export function GiveawayApp({ payload }) {
         />
       )}
 
-      {canTakeMore && !short && pool.started && (
+      {canTakeMore && !short && waiting && (
+        <BusyStage
+          minutes={giveaway.holdMinutes}
+          left={freeIn}
+          checking={busy === 'offer'}
+          checkedAt={checkedAt}
+          titleRef={offersRef}
+          texts={texts}
+          onCheck={() => replace({ byHand: true })}
+        />
+      )}
+
+      {canTakeMore && !short && pool.started && !waiting && (
         <section
           className="giveaway-section giveaway-offers"
           aria-labelledby="giveaway-offers"
@@ -325,6 +409,7 @@ export function GiveawayApp({ payload }) {
           ) : (
             <p className="giveaway-section__lead">{msg('nothing_left')}</p>
           )}
+          {hold && <HoldTimer {...hold} quiet={Boolean(chosen)} msg={msg} />}
           <ul
             className={`giveaway-cards${busy === 'reroll' ? ' giveaway-cards--leaving' : ''}`}
           >
@@ -342,6 +427,11 @@ export function GiveawayApp({ payload }) {
               />
             ))}
           </ul>
+          {cardsMissing && (
+            <p id="giveaway-missing" className="giveaway-section__footer">
+              {msg('offer_short')}
+            </p>
+          )}
           {pool.offer.length > 0 && (
             <RerollBar
               pool={pool}
@@ -350,6 +440,8 @@ export function GiveawayApp({ payload }) {
               // reputation gives.
               hint={!price && nextTier && tierText(nextTier, msg)}
               busy={busy}
+              othersBusy={othersBusy && freeIn > 0}
+              noteId={cardsMissing ? 'giveaway-missing' : undefined}
               msg={msg}
               onReroll={reroll}
             />
@@ -362,6 +454,7 @@ export function GiveawayApp({ payload }) {
           card={chosen.card}
           cost={chosen.cost}
           pool={pool}
+          hold={hold || null}
           texts={texts}
           taking={busy === 'claim'}
           onConfirm={take}

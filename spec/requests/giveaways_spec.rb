@@ -54,6 +54,22 @@ RSpec.describe "Giveaways" do
       expect(page.at_css('meta[name="robots"]')).to be_nil
     end
 
+    it "says how long the cards are kept for a member, or that they are not" do
+      rules = lambda do
+        open_page
+        Nokogiri::HTML(response.body).at_css("section[aria-labelledby='giveaway-rules']").text.squish
+      end
+      expect(rules.call).to include("You have 3 minutes to choose a game")
+      expect(rules.call).not_to include("Cards are not reserved")
+      expect(payload["giveaway"]).to include("holdMinutes" => 3)
+
+      giveaway.update!(offer_hold_minutes: 1)
+      expect(rules.call).to include("You have 1 minute to choose a game")
+      giveaway.update!(offer_hold_minutes: 0)
+      expect(rules.call).not_to include("to choose a game")
+      expect(rules.call).to include("Cards are not reserved")
+    end
+
     it "keeps the language of the page in the answers to the app" do
       get "/locale/fr/giveaways/winter"
       facts = page.css("#giveaway-facts li").map(&:text)

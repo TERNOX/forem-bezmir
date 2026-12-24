@@ -40,13 +40,20 @@ module Giveaways
 
     def pool
       own = participation || GiveawayParticipation.new(giveaway: giveaway, user: user)
-      offer = Pool::Offer.new(giveaway, own)
       allowance = Pool::Allowance.new(giveaway, user, own)
+      offer = Pool::Offer.new(giveaway, own, allowance)
       {
         started: own.offer_started?,
         offer: cards(offer),
-        # Some card is gone or there is room for more: ask for the offer again, it is free.
+        # Some card is gone, there is room for more or the time to choose has not started
+        # yet: ask for the offer again, it is free.
         offerStale: own.offer_started? && !allowance.limit_reached? && offer.stale?,
+        # Seconds left, never a time: the clocks of visitors are wrong. holdOver: the cards
+        # are no longer kept for the member. busySeconds: when a game that others are
+        # choosing from may become free.
+        holdSeconds: offer.hold_seconds,
+        holdOver: offer.hold_over?,
+        busySeconds: (offer.busy_seconds if own.offer_started?),
         rerollsUsed: own.rerolls_used,
         rerollsLeft: allowance.rerolls_left,
         rerollsLeftToday: allowance.rerolls_left_today,

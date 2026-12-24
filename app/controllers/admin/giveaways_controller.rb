@@ -10,7 +10,7 @@ module Admin
     ].freeze
     POOL_ATTRIBUTES = %i[
       base_rerolls base_awards reroll_reset reroll_daily_cap extra_awards_delay_hours
-      credit_award_cost credit_awards_max pool_visibility
+      offer_hold_minutes credit_award_cost credit_awards_max pool_visibility
     ].freeze
 
     before_action :set_giveaway, only: %i[show edit update destroy publish cancel draw]
