@@ -6,7 +6,8 @@ class GiveawayParticipationsController < ApplicationController
   POOL_ACTIONS = %i[offer reroll claim].freeze
   RAFFLE_ACTIONS = %i[enter leave].freeze
   MEMBER_ACTIONS = (POOL_ACTIONS + RAFFLE_ACTIONS).freeze
-  STATUSES = { sign_in: :unauthorized, not_eligible: :forbidden, sold_out: :conflict }.freeze
+  STATUSES = { sign_in: :unauthorized, not_eligible: :forbidden, sold_out: :conflict,
+               price_changed: :conflict }.freeze
 
   before_action :set_giveaway
   limit_requests to: 30, only: MEMBER_ACTIONS
@@ -35,9 +36,13 @@ class GiveawayParticipationsController < ApplicationController
   end
 
   # POST /giveaways/:slug/claim  { item_id: }
+  # For credits: { item_id:, pay_with_credits: true, expected_cost: <pool.credit.cost of the state on the screen> }
   def claim
-    respond_with_result Giveaways::Pool::Claim.call(giveaway: @giveaway, user: current_user,
-                                                    item_id: integer_param(:item_id), fingerprint: @fingerprint)
+    respond_with_result Giveaways::Pool::Claim.call(
+      giveaway: @giveaway, user: current_user, item_id: integer_param(:item_id), fingerprint: @fingerprint,
+      pay: ActiveModel::Type::Boolean.new.cast(params[:pay_with_credits]) == true,
+      expected_cost: integer_param(:expected_cost)
+    )
   end
 
   # POST /giveaways/:slug/entry

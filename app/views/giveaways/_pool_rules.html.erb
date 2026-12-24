@@ -21,6 +21,16 @@
       <%= t("views.giveaways.show.step_take_text") %>
       <%= t("views.giveaways.show.key_in_email") if @payload[:keyInEmail] %>
     </li>
+    <% if @giveaway.sells_games? %>
+      <li>
+        <strong><%= t("views.giveaways.show.step_buy") %></strong>
+        <%= t("views.giveaways.show.step_buy_text", count: @giveaway.credit_awards_max,
+                                                    games: t("views.giveaways.app.games_to_take", count: @giveaway.credit_awards_max),
+                                                    credits: t("views.giveaways.app.credits", count: @giveaway.credit_award_cost)) %>
+        <%= t("views.giveaways.app.credits_earn") %>
+        <a href="<%= badges_path %>"><%= t("views.giveaways.app.badges_link") %></a>
+      </li>
+    <% end %>
   </ol>
 
   <% if steps.many? %>

@@ -46,6 +46,7 @@
               reputation <%= user.reputation_score %>
               <% if participation.offer_drawn_at %>· last cards <%= giveaway_time(participation.offer_drawn_at) %> · <%= pluralize(participation.rerolls_used, "reroll") %><% end %>
               · <%= link_to pluralize(@prizes[user.id].to_i, "prize"), admin_giveaway_awards_path(giveaway_id: @giveaway.id, q: user.username) %>
+              <% if @paid[user.id].to_i.positive? %>· paid <%= pluralize(@paid[user.id], "credit") %><% end %>
             </p>
             <% marks = giveaway_entry_marks(@pairs[user.id], @accounts) if @pairs&.key?(user.id) %>
             <% if marks.present? %>

@@ -183,6 +183,10 @@ en:
         step_win: Get your prize.
         step_win_text: If you win, you get a notification, and the prize waits on the “My games” page.
         key_in_email: The key also comes by email.
+        step_buy: "Want one more?"
+        step_buy_text:
+          one: "Once you have taken your free games, you can get one more for %{credits}."
+          other: "Once you have taken your free games, you can get another %{games} for %{credits} each."
         tiers_title: What reputation gives you
         tier_reputation: Reputation
         tier_rerolls: Rerolls
@@ -237,7 +241,7 @@ en:
         confirm_last: This is the last game you can take from this giveaway.
         confirm_only: You can take only one game from this giveaway.
         confirm_more: "After this you can take %{games} more."
-        confirm_final: You can't return it or swap it for another one.
+        confirm_final: You can't return the game or swap it for another one.
         confirm_key: You get the key at once.
         confirm_manual: This prize is sent by hand, so it won't come at once. To send it, the organizer of the giveaway will see your email address.
         confirm_yes: Yes, take it
@@ -307,6 +311,32 @@ en:
         reason_staff: Admins don't take part in this giveaway.
         reason_low_reputation: "You need reputation %{required}, you have %{current}. It grows when people like your posts and comments."
         reason_account_too_new: "Only accounts created before %{date} can take part in this giveaway. Come to the next one!"
+        credits:
+          one: "%{count} credit"
+          other: "%{count} credits"
+        credits_missing:
+          one: "%{count} credit is missing."
+          other: "%{count} credits are missing."
+        free_taken:
+          one: "You have already taken your free game."
+          other: "You have already taken your free games."
+        credit_title: "One more game for %{credits}"
+        balance: "You have %{credits}."
+        credit_more: "You can get another %{games} this way."
+        credits_earn: "You get credits for badges."
+        badges_link: "See the badges"
+        credits_link: "My credits"
+        extra_wait_short: "You can take this game from %{date}, Kyiv time."
+        take_paid: "Take for %{credits}"
+        confirm_title_paid: "Take “%{title}” for %{credits}?"
+        confirm_credits: "You have %{balance}, after this it will be %{left}."
+        confirm_last_free: "This is the last game you can take for free. The next one costs %{credits}."
+        taken_paid: "Done! You took “%{title}” for %{credits}. Now you have %{balance}."
+        taken_held_paid: "“%{title}” is set aside for you, and %{credits} were charged. A moderator will check the prize, and then you will get a notification. If it is not approved, the credits come back."
+        price_changed: "The price has just changed: the game now costs %{credits}. Nothing was charged."
+        free_used_up: "You have already taken your free games from this giveaway. Nothing was charged, and you can get this game for %{credits}."
+        paid: "Taken for %{credits}."
+        credits_returned: "You got %{credits} back."
         error_sign_in: You are signed out. Sign in again, your cards and games are safe.
         error_not_offered: This game is no longer among your cards. Choose one of those on the screen.
         error_limit_reached: You have already taken all you can from this giveaway.
@@ -322,6 +352,8 @@ en:
         error_gone: This isn't available right now. Reload the page.
         error_not_ready: Something has changed about this prize. Reload the page.
         error_unreadable: We couldn't read the key or the message. The prize stays yours, write to the site's team.
+        error_not_enough_credits: "You don't have enough credits for this game. Nothing was charged."
+        error_price_changed: "The price has just changed. Nothing was charged."
         error_generic: Something went wrong. Try again.
         raffle_invitation: "Enter the raffle"
         raffle_enter: "Enter"

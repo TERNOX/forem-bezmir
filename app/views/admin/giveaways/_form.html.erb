@@ -66,12 +66,16 @@
 
         <fieldset>
           <legend class="fs-l fw-bold">One more game for credits</legend>
+          <p class="crayons-field__description">
+            Members who have taken their free games can get another one for the credits they earned with badges. Off until
+            you type a price. If you take such a prize back, you can return the credits.
+          </p>
           <div class="giveaway-form__columns">
             <% suggested = Settings::Giveaways.default_credit_award_cost %>
-            <%= giveaway_field(f, :credit_award_cost, "Price in credits", "Members get credits for badges. Empty means not for sale; #{suggested} is a fair price.") do %>
-              <%= f.number_field :credit_award_cost, class: "crayons-textfield", min: 1, max: 100_000 %>
+            <%= giveaway_field(f, :credit_award_cost, "Price in credits", "Empty: off. If you want to sell, try #{suggested}. A new price counts at once.") do %>
+              <%= f.number_field :credit_award_cost, class: "crayons-textfield", min: 1, max: 100_000, placeholder: "Off" %>
             <% end %>
-            <%= giveaway_field(f, :credit_awards_max, "How many one member may buy", "On top of the games they may take for free.") do %>
+            <%= giveaway_field(f, :credit_awards_max, "How many one member may buy", "On top of the free games. They wait like any second game.") do %>
               <%= f.number_field :credit_awards_max, class: "crayons-textfield", min: 0, max: 5, required: true %>
             <% end %>
           </div>

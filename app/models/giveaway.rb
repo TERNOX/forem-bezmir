@@ -162,6 +162,11 @@ class Giveaway < ApplicationRecord
     { rerolls: tier ? tier["rerolls"] : base_rerolls, awards: tier ? tier["awards"] : base_awards }
   end
 
+  # May members buy a game for credits after their free ones? A raffle ignores the price.
+  def sells_games?
+    pool? && credit_award_cost.present? && credit_awards_max.positive?
+  end
+
   # Where "please send this prize by hand" and the raffle summary go. These emails
   # hold the winner's address, so a creator who may no longer manage giveaways
   # doesn't get them.

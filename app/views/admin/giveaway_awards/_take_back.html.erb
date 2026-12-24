@@ -34,6 +34,16 @@
           </label>
         <% end %>
       </fieldset>
+      <% if award.paid_credits.positive? && award.user %>
+        <input type="hidden" name="refund" value="0">
+        <label class="crayons-field crayons-field--checkbox">
+          <%= check_box_tag :refund, 1, true, id: nil, class: "crayons-checkbox" %>
+          <div class="crayons-field__label">
+            Give the <%= pluralize(award.paid_credits, "credit") %> back
+            <p class="crayons-field__description">That is what the member paid for it. They are told when the credits come back.</p>
+          </div>
+        </label>
+      <% end %>
       <div class="crayons-field">
         <label class="crayons-field__label" for="revoke_reason">Reason</label>
         <p class="crayons-field__description">The member sees it in the notification and on “My games”. Can be empty.</p>

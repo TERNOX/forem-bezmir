@@ -1,5 +1,5 @@
 <table class="ledger">
-  <caption>Purchase history</caption>
+  <caption><%= t("views.credits.ledger.caption") %></caption>
 
   <thead>
     <tr>
@@ -20,7 +20,7 @@
         <% end %>
           <td>
             <% if item.purchase %>
-              <%= item.purchase.instance_of?(Listing) ? t("views.credits.ledger.class.listing") : item.purchase.class.name.titleize %>
+              <%= t("views.credits.ledger.class.#{item.purchase.class.name.underscore}", default: item.purchase.class.name.titleize) %>
             <% end %>
           </td>
           <td>

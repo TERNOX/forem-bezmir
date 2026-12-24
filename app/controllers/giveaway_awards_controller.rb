@@ -57,9 +57,12 @@ class GiveawayAwardsController < ApplicationController
     return [] unless current_user
 
     awards = GiveawayAward.where(user_id: current_user.id).includes(:giveaway, item: :game)
-    awards.order(created_at: :desc, id: :desc).map do |award|
-      Giveaways::Cards.award(award).merge(takenAt: award.created_at.iso8601, giveawayTitle: award.giveaway.title,
-                                          giveawayUrl: (giveaway_path(award.giveaway.slug) if award.giveaway.page?))
+      .order(created_at: :desc, id: :desc).to_a
+    returned = Giveaways::Credits.returned_ids(awards)
+    awards.map do |award|
+      card = Giveaways::Cards.award(award, credits_returned: returned.include?(award.id))
+      card.merge(takenAt: award.created_at.iso8601, giveawayTitle: award.giveaway.title,
+                 giveawayUrl: (giveaway_path(award.giveaway.slug) if award.giveaway.page?))
     end
   end
 end

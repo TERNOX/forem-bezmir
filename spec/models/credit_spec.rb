@@ -71,6 +71,16 @@ RSpec.describe Credit do
     end
   end
 
+  # Fork-only
+  it "saves the right counters when the owner was loaded before another change" do
+    described_class.add_to(user, 5)
+    stale = User.find(user.id)
+    described_class.remove_from(user, 2)
+    # The new count is the one the stale object remembers.
+    described_class.add_to(stale, 2)
+    expect(user.reload).to have_attributes(credits_count: 5, unspent_credits_count: 5, spent_credits_count: 0)
+  end
+
   describe "#remove_from" do
     let(:user_credits) { create_list(:credit, 2, user: user) }
     let(:org_credits) { create_list(:credit, 1, organization: organization) }

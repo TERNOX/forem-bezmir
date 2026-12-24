@@ -17,7 +17,9 @@ module Admin
       end
       @participations = participations.order(created_at: :desc, id: :desc).page(params[:page]).per(PER_PAGE)
       load_accounts
-      @prizes = @giveaway.awards.current.where(user_id: @participations.map(&:user_id)).group(:user_id).count
+      prizes = @giveaway.awards.current.where(user_id: @participations.map(&:user_id)).group(:user_id)
+      @prizes = prizes.count
+      @paid = prizes.sum(:paid_credits)
     end
 
     def block

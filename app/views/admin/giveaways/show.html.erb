@@ -8,7 +8,7 @@
       <%= giveaway_phase_badge(@giveaway, in_stock: left.positive?) %>
       <span class="c-indicator"><%= Admin::GiveawaysHelper::KIND_LABELS[@giveaway.kind] %></span>
       <span class="fs-s color-base-60">
-        from reputation <%= @giveaway.min_reputation %><% if @giveaway.closes_at %> · <%= @giveaway.raffle? ? "draw" : "closes" %> <%= giveaway_time(@giveaway.closes_at) %><% end %>
+        from reputation <%= @giveaway.min_reputation %><% if @giveaway.closes_at %> · <%= @giveaway.raffle? ? "draw" : "closes" %> <%= giveaway_time(@giveaway.closes_at) %><% end %><% if @giveaway.sells_games? %> · one more game for <%= pluralize(@giveaway.credit_award_cost, "credit") %><% end %>
       </span>
     </p>
   </div>

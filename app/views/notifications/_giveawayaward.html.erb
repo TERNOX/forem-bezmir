@@ -25,6 +25,9 @@
       <% if reason.present? %>
         <p class="color-base-70"><%= t("views.giveaways.app.revoke_reason", reason: reason) %></p>
       <% end %>
+      <% if data["credits_returned"] %>
+        <p class="color-base-70"><%= t("views.giveaways.app.credits_returned", credits: t("views.giveaways.app.credits", count: data["credits_returned"])) %></p>
+      <% end %>
       <% if rejected %>
         <p class="color-base-70"><%= t("views.giveaways.notification.mistake") %></p>
       <% end %>

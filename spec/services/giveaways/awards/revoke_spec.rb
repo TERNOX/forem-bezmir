@@ -4,8 +4,9 @@ RSpec.describe Giveaways::Awards::Revoke do
   let(:admin) { create(:user, :admin) }
   let(:award) { create(:giveaway_award) }
 
-  def revoke(to_stock: true, known: false, reason: nil)
-    described_class.call(award: award, actor: admin, to_stock: to_stock, known_handed_over: known, reason: reason)
+  def revoke(to_stock: true, known: false, reason: nil, **options)
+    described_class.call(award: award, actor: admin, to_stock: to_stock, known_handed_over: known, reason: reason,
+                         **options)
   end
 
   it "puts an unseen key back and logs who did it and why" do
@@ -48,6 +49,35 @@ RSpec.describe Giveaways::Awards::Revoke do
     expect(revoke(to_stock: false, known: true)).to include("already taken back by @#{admin.username}")
     expect(award.unit.reload).to be_assigned
     expect(GiveawayEvent.where(action: "award_revoked").count).to eq(1)
+  end
+
+  context "when the member paid for it" do
+    let(:member) { award.user }
+
+    before do
+      Credit.add_to(member, 4)
+      Giveaways::Credits.spend(award, 3)
+    end
+
+    it "gives the credits back, once" do
+      expect(revoke).to be_nil
+      expect(revoke).to include("already taken back")
+      expect(Giveaways::Credits.balance(member)).to eq(4)
+      expect(GiveawayEvent.where(action: "credits_refunded").sole.actor_id).to eq(admin.id)
+    end
+
+    it "keeps them when asked to, and writes that down" do
+      expect(revoke(refund: false)).to be_nil
+      expect(Giveaways::Credits.balance(member)).to eq(1)
+      expect(GiveawayEvent.pluck(:action)).to match_array(%w[credits_spent award_revoked])
+      expect(GiveawayEvent.find_by(action: "award_revoked").data).to include("credits" => "kept")
+    end
+
+    it "gives nothing back when the prize could not be taken back" do
+      award.update!(revealed_at: Time.current)
+      expect(revoke).to include("since you opened this page")
+      expect(Giveaways::Credits.balance(member)).to eq(1)
+    end
   end
 
   it "lets the member take another game" do

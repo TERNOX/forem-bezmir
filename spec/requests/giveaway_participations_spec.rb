@@ -77,6 +77,70 @@ RSpec.describe "GiveawayParticipations" do
       expect(GiveawayAward.count).to eq(1)
     end
 
+    describe "a game for credits" do
+      before do
+        giveaway.update!(credit_award_cost: 3, extra_awards_delay_hours: 0)
+        Credit.add_to(member, 4)
+        send_action(:offer)
+        send_action(:claim, item_id: pool["offer"].first["itemId"])
+      end
+
+      let(:card) { pool["offer"].first["itemId"] }
+
+      it "keeps the cards and sells one, once, with the price, the balance and how many are left" do
+        expect(pool).to include("awardsUsed" => 1, "awardsAllowed" => 1,
+                                "credit" => { "cost" => 3, "balance" => 4, "left" => 1 })
+        expect(pool["offer"].size).to eq(3)
+        expect(json["awards"].sole).to include("paidCredits" => 0)
+
+        item_id = card
+        2.times do
+          send_action(:claim, item_id: item_id, pay_with_credits: true, expected_cost: 3)
+          expect(response).to have_http_status(:ok)
+          expect(pool).to include("awardsUsed" => 1, "offer" => [],
+                                  "credit" => { "cost" => 3, "balance" => 1, "left" => 0 })
+        end
+        expect(json["awards"].pluck("paidCredits")).to eq([0, 3])
+        expect(member.reload.unspent_credits_count).to eq(1)
+      end
+
+      it "charges nothing without the member's clear yes to this price" do
+        [[{}, "limit_reached", 422], [{ expected_cost: 3 }, "limit_reached", 422],
+         [{ pay_with_credits: "false", expected_cost: 3 }, "limit_reached", 422],
+         [{ pay_with_credits: true }, "price_changed", 409],
+         [{ pay_with_credits: true, expected_cost: "free" }, "price_changed", 409],
+         [{ pay_with_credits: true, expected_cost: 2 }, "price_changed", 409]].each do |params, error, status|
+          send_action(:claim, item_id: card, **params)
+          expect([json["error"], response.status]).to eq([error, status]), params.to_s
+          expect(pool["credit"]).to include("balance" => 4, "left" => 1)
+        end
+        expect(GiveawayAward.count).to eq(1)
+      end
+
+      it "says that there are too few credits and keeps the cards" do
+        Credit.remove_from(member, 2)
+        send_action(:claim, item_id: card, pay_with_credits: true, expected_cost: 3)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(json).to include("error" => "not_enough_credits", "eligible" => true)
+        expect(pool["credit"]).to include("balance" => 2)
+        expect(pool["offer"].size).to eq(3)
+      end
+
+      it "still rerolls the cards" do
+        giveaway.update!(base_rerolls: 1)
+        send_action(:reroll, rerolls_used: 0)
+        expect(response).to have_http_status(:ok)
+        expect(pool["rerollsUsed"]).to eq(1)
+      end
+
+      it "makes the member wait like for any second game" do
+        giveaway.update!(extra_awards_delay_hours: 24)
+        send_action(:claim, item_id: card, pay_with_credits: true, expected_cost: 3)
+        expect(json["error"]).to eq("extra_not_open_yet")
+        expect(pool).to include("extraOpensAt" => (giveaway.published_at + 24.hours).iso8601)
+      end
+    end
+
     it "never sends a key, a hint of one or the stock" do
       bodies = [[:offer], [:reroll, { rerolls_used: 0 }], [:claim, { item_id: 0 }]].map do |name, params|
         send_action(name, **params.to_h)
@@ -207,6 +271,28 @@ RSpec.describe "GiveawayParticipations" do
         send_action(:offer)
         expect([set_cookie, GiveawaySighting.count]).to eq([nil, 0])
       end
+    end
+
+    it "holds a paid prize for a check, and a second account pays nothing when it is refused" do
+      giveaway.update!(credit_award_cost: 3, extra_awards_delay_hours: 0)
+      state
+      other = create(:user, reputation_score: 12, created_at: 1.year.ago)
+      sign_in other
+      send_action(:offer)
+      send_action(:claim, item_id: pool["offer"].first["itemId"])
+      Credit.add_to(member, 8)
+      sign_in member
+      send_action(:offer)
+      send_action(:claim, item_id: pool["offer"].first["itemId"])
+      giveaway.update!(duplicate_policy: "block", credit_awards_max: 2)
+      send_action(:claim, item_id: pool["offer"].first["itemId"], pay_with_credits: true, expected_cost: 3)
+      expect(json["error"]).to eq("duplicate_suspected")
+      expect(pool["credit"]).to include("balance" => 8)
+
+      giveaway.update!(duplicate_policy: "hold")
+      send_action(:claim, item_id: pool["offer"].first["itemId"], pay_with_credits: true, expected_cost: 3)
+      expect(json["awards"].last).to include("status" => "held", "paidCredits" => 3)
+      expect(pool["credit"]).to include("balance" => 5)
     end
 
     it "says why the member can't take part" do

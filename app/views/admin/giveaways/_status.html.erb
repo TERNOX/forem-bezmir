@@ -41,6 +41,7 @@
     <% unless @giveaway.cancelled? %>
       <% ask = "Cancel this giveaway? Members won't be able to take part. Unused keys stay here." %>
       <% ask += " #{pluralize(undelivered, 'prize')} not sent yet will be taken back from the winners. If you still want to send them, do it first." if undelivered.positive? %>
+      <% ask += " The credits paid for them go back to the members." if undelivered.positive? && @giveaway.awards.undelivered.exists?(paid_credits: 1..) %>
       <%= button_to "Cancel giveaway", cancel_admin_giveaway_path(@giveaway),
                     method: :patch, class: "crayons-btn crayons-btn--ghost", form: { data: { confirm: ask } } %>
     <% end %>

@@ -40,6 +40,44 @@ RSpec.describe "Credits" do
         expect(response.body).to include("Purchase history")
         expect(response.body).to include("Miscellaneous items")
       end
+
+      context "with a game from a giveaway" do # rubocop:disable RSpec/NestedGroups
+        let(:award) do
+          item = create(:giveaway_item, title: "Hades & <b>friends</b>")
+          create(:giveaway_award, unit: create(:giveaway_unit, item: item, code: "SECRE-TCODE-00001"), user: user)
+        end
+        let(:rows) { Nokogiri::HTML(response.body).css(".ledger tbody tr").map { |row| row.text.squish } }
+
+        before do
+          Credit.add_to(user, 5)
+          Giveaways::Credits.spend(award, 3)
+          sign_in user
+        end
+
+        it "shows the game and links to the giveaway when it has a page" do
+          get credits_path
+          expect(rows.sole).to start_with("Giveaway game Hades & <b>friends</b> 3 20")
+          expect(response.body).not_to include(giveaway_path(award.giveaway.slug))
+          expect(response.body).not_to match(/SECRE|00001/)
+
+          allow(Settings::Giveaways).to receive(:enabled).and_return(true)
+          award.giveaway.update_columns(published_at: 1.day.ago)
+          get credits_path
+          expect(response.body).to include(%(href="#{giveaway_path(award.giveaway.slug)}"))
+        end
+
+        it "works after the award is gone" do
+          award.delete
+          get credits_path
+          expect(response).to have_http_status(:ok)
+          expect(rows.sole).to start_with("Miscellaneous items 3")
+        end
+
+        it "has the plural forms Ukrainian needs" do
+          texts = [1, 3, 5].map { |count| I18n.t("views.credits.status.user", count: count, locale: :uk) }
+          expect(texts).to match([/1 особистий бал /, /3 особисті бали /, /5 особистих балів /])
+        end
+      end
     end
   end
 

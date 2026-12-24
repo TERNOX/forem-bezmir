@@ -24,6 +24,14 @@ RSpec.describe Giveaways::Awards::Reject do
     expect(Giveaways::DeliverAwardWorker.jobs).to be_empty
   end
 
+  it "gives back the credits it cost, once" do
+    Credit.add_to(member, 3)
+    Giveaways::Credits.spend(award, 3)
+    2.times { reject }
+    expect(member.reload).to have_attributes(unspent_credits_count: 3, spent_credits_count: 0)
+    expect(giveaway.events.where(action: "credits_refunded").count).to eq(1)
+  end
+
   it "is done once" do
     reject
     expect(reject).to eq("This prize was already taken back by @#{moderator.username}.")

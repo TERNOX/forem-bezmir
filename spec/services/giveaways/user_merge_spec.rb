@@ -47,6 +47,30 @@ RSpec.describe Giveaways::UserMerge do
     expect(promised.unit.reload).to be_available
   end
 
+  it "moves the credits with the prizes they paid for, so that they can still come back" do
+    paid = award(removed)
+    [removed, keep].each { |user| Credit.add_to(user, 5) }
+    Giveaways::Credits.spend(paid, 3)
+
+    merge
+    expect(keep.reload).to have_attributes(credits_count: 8, spent_credits_count: 3, unspent_credits_count: 5)
+    expect(Credit.where(user_id: nil)).to be_empty
+    Giveaways::Awards::Revoke.call(award: paid.reload, actor: admin, to_stock: true, known_handed_over: false)
+    expect(keep.reload).to have_attributes(credits_count: 8, spent_credits_count: 0, unspent_credits_count: 8)
+  end
+
+  it "leaves no credits behind for a prize that did not move" do
+    award(keep)
+    paid = award(removed, "held")
+    Credit.add_to(removed, 3)
+    Giveaways::Credits.spend(paid, 3)
+
+    merge
+    expect(paid.reload).to have_attributes(status: "revoked", user_id: nil, paid_credits: 3)
+    expect(Credit.count).to eq(0)
+    expect(keep.reload.credits_count).to eq(0)
+  end
+
   it "keeps a block and a raffle entry of the removed account" do
     to = create(:giveaway_participation, giveaway: giveaway, user: keep, rerolls_used: 1)
     create(:giveaway_participation, giveaway: giveaway, user: removed, entered_at: 1.day.ago,

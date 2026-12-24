@@ -5,7 +5,9 @@ uk:
       meta:
         title: Бали
       ledger:
+        caption: "Історія витрат"
         class:
+          giveaway_award: "Гра з роздачі"
           listing: Оголошення
         category: Категорія
         item: Елемент
@@ -52,7 +54,11 @@ uk:
       status:
         user:
           one: "У вас %{count} особистий бал для витрат"
+          few: "У вас %{count} особисті бали для витрат"
+          many: "У вас %{count} особистих балів для витрат"
           other: "У вас %{count} особистих балів для витрат"
         org_html:
           one: "%{name} має %{num} бал для витрат"
+          few: "%{name} має %{num} бали для витрат"
+          many: "%{name} має %{num} балів для витрат"
           other: "%{name} має %{num} балів для витрат"

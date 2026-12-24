@@ -27,6 +27,17 @@ describe('giveaway messages', () => {
     expect(msg('games_to_take', { count })).toBe(games);
   });
 
+  it.each([
+    [1, '1 бал', 'Бракує 1 бала.'],
+    [3, '3 бали', 'Бракує 3 балів.'],
+    [250, '250 балів', 'Бракує 250 балів.'],
+    [21, '21 бал', 'Бракує 21 бала.'],
+  ])('counts credits in Ukrainian: %i', (count, credits, missing) => {
+    const texts = createMessages(stringsOf('uk'), 'uk');
+    expect(texts.credits(count)).toBe(credits);
+    expect(texts.msg('credits_missing', { count })).toBe(missing);
+  });
+
   it('shows dates in Kyiv time', () => {
     const { date } = createMessages({}, 'uk');
     expect(date('2026-12-31T18:00:00Z')).toMatch(/^31 грудня.*20:00$/);

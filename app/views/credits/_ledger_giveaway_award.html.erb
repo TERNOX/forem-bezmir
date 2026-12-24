@@ -1,0 +1,7 @@
+<%# Fork-only: a game bought in a giveaway. Only its title: the key is on "My games". %>
+<% giveaway = purchase.giveaway %>
+<% if giveaway.page? && Giveaways::Access.public?(giveaway) %>
+  <a href="<%= giveaway_path(giveaway.slug) %>" title="<%= giveaway.title %>"><%= purchase.item.title %></a>
+<% else %>
+  <span><%= purchase.item.title %></span>
+<% end %>

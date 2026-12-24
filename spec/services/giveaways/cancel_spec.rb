@@ -21,4 +21,16 @@ RSpec.describe Giveaways::Cancel do
     expect(received.reload).to be_delivered
     expect(giveaway.events.order(:id).pluck(:action)).to eq(%w[award_revoked award_revoked giveaway_cancelled])
   end
+
+  it "gives back the credits for prizes that were not handed over, and only for them" do
+    awards = %w[pending held delivered].map { |status| award(status) }
+    awards.each do |one|
+      Credit.add_to(one.user, 3)
+      Giveaways::Credits.spend(one, 2)
+    end
+    2.times { described_class.call(giveaway: giveaway, actor: admin) }
+    expect(awards.map { |one| one.user.reload.unspent_credits_count }).to eq([3, 3, 1])
+    expect(giveaway.events.where(action: "credits_refunded").pluck(:giveaway_award_id))
+      .to match_array(awards.first(2).map(&:id))
+  end
 end

@@ -19,7 +19,10 @@ module Admin
       @awards = awards.includes(:giveaway, :user, :fulfilled_by, :revoked_by, item: :game)
         .order(created_at: direction, id: direction)
       respond_to do |format|
-        format.html { @awards = @awards.page(params[:page]).per(PER_PAGE) }
+        format.html do
+          @awards = @awards.page(params[:page]).per(PER_PAGE)
+          @credits_returned = Giveaways::Credits.returned_ids(@awards)
+        end
         format.csv { send_awards }
       end
     end
@@ -28,6 +31,7 @@ module Admin
       @events = @giveaway.events.where(giveaway_award_id: @award.id).order(created_at: :desc, id: :desc).limit(50)
       @blocked = @giveaway.participations.where.not(blocked_at: nil).exists?(user_id: @award.user_id) if @award.user_id
       @review = Giveaways::DuplicateReview.new(@award)
+      @credits_returned = Giveaways::Credits.returned_ids([@award])
     end
 
     # Gives an unused prize to a member by hand.
@@ -54,9 +58,10 @@ module Admin
 
       error = Giveaways::Awards::Revoke.call(
         award: @award, actor: current_user, reason: params[:reason], to_stock: params[:prize] == "return",
-        known_handed_over: params[:handed_over] == "1"
+        known_handed_over: params[:handed_over] == "1", refund: params[:refund] != "0"
       )
-      respond_result(error, admin_giveaway_award_path(@award), "Taken back from #{@award.recipient_label}.")
+      respond_result(error, admin_giveaway_award_path(@award),
+                     "Taken back from #{@award.recipient_label}.#{refund_notice}")
     end
 
     # A held prize: the member is not somebody's second account.
@@ -73,7 +78,7 @@ module Admin
       error = Giveaways::Awards::Reject.call(award: @award, actor: current_user, reason: params[:reason], ban: ban)
       respond_result(error, admin_giveaway_award_path(@award),
                      "Rejected. The prize is unused again, and #{@award.recipient_label} can't take part " \
-                     "in #{ban ? 'any giveaway' : 'this giveaway'} any more.")
+                     "in #{ban ? 'any giveaway' : 'this giveaway'} any more.#{refund_notice}")
     end
 
     def resend
@@ -121,19 +126,29 @@ module Admin
         .where(columns.map { |column| "#{column} ILIKE :words" }.join(" OR "), words: words)
     end
 
+    # What has really happened: the account may have lost its credits since.
+    def refund_notice
+      return if Giveaways::Credits.returned_ids([@award.reload]).empty?
+
+      " They got #{helpers.pluralize(@award.paid_credits, 'credit')} back."
+    end
+
     def email_notice(award)
       "They get a notification on the site. #{email_problem(award.user) || 'An email is on its way too.'}"
     end
 
     def send_awards
       header = ["Member", "Prize", "Giveaway", "When", "How", "State", "Emailed", "Seen by the member", "Sent by",
-                "Taken back because", "Marks", "Checked by"]
-      rows = @awards.includes(:reviewed_by).limit(CSV_LIMIT).map do |award|
+                "Taken back because", "Marks", "Checked by", "Paid, credits", "Credits given back"]
+      awards = @awards.includes(:reviewed_by).limit(CSV_LIMIT).to_a
+      returned = Giveaways::Credits.returned_ids(awards)
+      rows = awards.map do |award|
         [award.recipient_label.to_s.delete_prefix("@"), award.item.title, award.giveaway.title,
          csv_time(award.created_at), Admin::GiveawaysHelper::AWARD_SOURCES[award.source],
          helpers.giveaway_award_state(award), csv_time(award.delivery_emailed_at), csv_time(award.revealed_at),
          award.fulfilled_by&.username, helpers.giveaway_revoke_reason(award),
-         helpers.giveaway_marks(award).join(", "), award.reviewed_by&.username]
+         helpers.giveaway_marks(award).join(", "), award.reviewed_by&.username,
+         (award.paid_credits if award.paid_credits.positive?), ("yes" if returned.include?(award.id))]
       end
       send_csv("#{@giveaway&.slug || 'giveaways'}-who-got-what", header, rows)
     end

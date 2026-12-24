@@ -2,8 +2,11 @@ import { h } from 'preact';
 import PropTypes from 'prop-types';
 import { Picture } from './Picture';
 
-/** One of the cards to choose from. Without onTake it is only an example. */
-export const OfferCard = ({ card, msg, dealt, disabled, onTake }) => (
+/**
+ * One of the cards to choose from. Without onTake it is only an example. price is
+ * "250 credits", nothing for a free game.
+ */
+export const OfferCard = ({ card, msg, price, dealt, disabled, onTake }) => (
   <li
     className={`giveaway-card${dealt ? ' giveaway-card--dealt' : ''}${card.available === false ? ' giveaway-card--gone' : ''}`}
   >
@@ -34,11 +37,11 @@ export const OfferCard = ({ card, msg, dealt, disabled, onTake }) => (
           <button
             type="button"
             className="crayons-btn crayons-btn--l giveaway-card__take"
-            aria-label={`${msg('take')}: ${card.title}`}
+            aria-label={`${takeText(price, msg)}: ${card.title}`}
             aria-disabled={disabled}
             onClick={() => !disabled && onTake(card)}
           >
-            {msg('take')}
+            {takeText(price, msg)}
           </button>
         )
       )}
@@ -46,9 +49,13 @@ export const OfferCard = ({ card, msg, dealt, disabled, onTake }) => (
   </li>
 );
 
+const takeText = (price, msg) =>
+  price ? msg('take_paid', { credits: price }) : msg('take');
+
 OfferCard.propTypes = {
   card: PropTypes.object.isRequired,
   msg: PropTypes.func.isRequired,
+  price: PropTypes.string,
   dealt: PropTypes.bool,
   disabled: PropTypes.bool,
   onTake: PropTypes.func,

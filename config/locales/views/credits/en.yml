@@ -5,7 +5,9 @@ en:
       meta:
         title: Credits
       ledger:
+        caption: "Purchase history"
         class:
+          giveaway_award: "Giveaway game"
           listing: Listing
         category: Category
         item: Item
