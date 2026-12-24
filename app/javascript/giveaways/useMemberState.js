@@ -15,7 +15,8 @@ export function useMemberState(url, dates) {
   const [state, setState] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [busy, setBusy] = useState(null);
-  // An answer to a reload that was asked before an action is out of date.
+  // An answer to a reload that was asked before an action, or while it was
+  // running, is out of date: the count changes at both ends of an action.
   const actionRef = useRef({ running: false, count: 0 });
   const aliveRef = useRef(true);
   const loadedAtRef = useRef(0);
@@ -50,6 +51,7 @@ export function useMemberState(url, dates) {
         method: 'POST',
         body,
       });
+      action.count += 1;
       let newState = data?.phase ? data : null;
       if (aliveRef.current) {
         if (newState) accept(newState);

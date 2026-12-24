@@ -46,5 +46,6 @@ describe('giveaway pack', () => {
     jest.resetModules();
     await import('../giveaway');
     expect(request).toHaveBeenCalledTimes(2);
-  });
+    // Both imports load every module anew, which is slow on a slow disk.
+  }, 30000);
 });

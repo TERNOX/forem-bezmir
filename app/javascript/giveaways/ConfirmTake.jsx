@@ -1,6 +1,6 @@
 import { h } from 'preact';
 import { createPortal } from 'preact/compat';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import PropTypes from 'prop-types';
 import { Picture } from './Picture';
 import { Modal } from '@crayons';
@@ -30,14 +30,23 @@ export const ConfirmTake = ({
   const titleRef = useRef(null);
   useLayoutEffect(() => titleRef.current.focus(), []);
 
+  // The dialog stays while the game is being taken. It has to be the same
+  // function, and the same `backdropDismissible`, all the time: the focus trap
+  // of Modal starts anew when they change, and closes the dialog on the way.
+  const takingRef = useRef(taking);
+  takingRef.current = taking;
+  const close = useCallback(() => {
+    if (!takingRef.current) onClose();
+  }, [onClose]);
+
   // In the body: the site's header would cover the dialog inside the page.
   return createPortal(
     <Modal
       title={title}
       prompt
       showHeader={false}
-      backdropDismissible={!taking}
-      onClose={onClose}
+      backdropDismissible
+      onClose={close}
       className="giveaway-confirm"
       focusTrapSelector=".giveaway-confirm .crayons-modal__box"
     >
@@ -64,7 +73,7 @@ export const ConfirmTake = ({
           type="button"
           className="crayons-btn crayons-btn--secondary"
           aria-disabled={taking}
-          onClick={() => !taking && onClose()}
+          onClick={close}
         >
           {msg('confirm_no')}
         </button>

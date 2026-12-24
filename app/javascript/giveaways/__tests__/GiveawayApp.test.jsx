@@ -129,7 +129,8 @@ const refused = (reason, extra) => ({
   ...extra,
 });
 
-// Answers in turn per address: [status, body] or an Error; the last one stays.
+// Answers in turn per address: [status, body], a promise of it or an Error; the
+// last one stays.
 let answers;
 let calls;
 beforeEach(() => {
@@ -142,12 +143,21 @@ beforeEach(() => {
     const answer = queue.length > 1 ? queue.shift() : queue[0];
     if (!answer) throw new Error(`Unexpected request to ${url}`);
     if (answer instanceof Error) throw answer;
-    const [status, data] = answer;
+    const [status, data] = await answer;
     return { status, ok: status < 400, json: async () => data };
   });
   document.head.innerHTML = '<meta name="csrf-token" content="old">';
 });
 afterEach(() => jest.useRealTimers());
+
+// An answer that comes when the test says so.
+function later() {
+  let resolve;
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 const ok = (state) => [200, state];
 const refusal = (error, state) => [422, { ...state, error }];
@@ -236,6 +246,57 @@ describe('GiveawayApp', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Your game' })).toHaveFocus(),
     );
+  });
+
+  it('keeps the dialog open while the game is being taken', async () => {
+    const claim = later();
+    answers = { state: [ok(stateWith())], claim: [claim.promise] };
+    open();
+    await pick('Game 2');
+    const taking = await screen.findByRole('button', { name: 'Taking' });
+    expect(taking).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(button('Let me think'));
+    fireEvent.click(screen.getByTestId('modal-overlay'));
+    fireEvent.keyDown(window, { code: 'Escape', key: 'Escape' });
+    await act(async () => {});
+    expect(screen.getByRole('dialog')).toContainElement(taking);
+
+    claim.resolve(
+      ok(stateWith({ offer: [], awardsUsed: 1 }, { awards: [award(2)] })),
+    );
+    await screen.findByText('You took “Game 2”.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ignores a reload that was asked while the game was being taken', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const claim = later();
+    const reload = later();
+    answers = {
+      state: [ok(stateWith()), reload.promise],
+      claim: [claim.promise],
+    };
+    // The page asks for the state again a second after the giveaway closes.
+    const closesAt = new Date(Date.now() + 500).toISOString();
+    open({ giveaway: { ...giveaway, closesAt } });
+    await pick('Game 2');
+    await waitFor(() => expect(named('state')).toHaveLength(2), {
+      timeout: 4000,
+    });
+
+    claim.resolve(
+      ok(stateWith({ offer: [], awardsUsed: 1 }, { awards: [award(2)] })),
+    );
+    await screen.findByText('You took “Game 2”.');
+    await act(async () => {
+      reload.resolve(ok(stateWith()));
+      // Long enough for the answer to reach the page.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(button('Show the key: Game 2')).toBeVisible();
+    expect(screen.queryByText('Choose a game')).toBeNull();
+    Math.random.mockRestore();
   });
 
   it('sends one request for a double click', async () => {
