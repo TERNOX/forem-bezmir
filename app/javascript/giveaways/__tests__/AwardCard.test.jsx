@@ -30,6 +30,9 @@ const texts = createMessages(
     note_private: 'Only the organizer sees it.',
     note_save: 'Save',
     note_saved: 'Saved.',
+    credits: { one: '%{count} credit', other: '%{count} credits' },
+    paid: 'Taken for %{credits}.',
+    credits_returned: '%{credits} are back.',
     error_not_ready: 'Something has changed.',
     error_offline: 'No connection.',
   },
@@ -55,6 +58,20 @@ const answer = (status, data) =>
 
 describe('AwardCard', () => {
   beforeEach(() => request.mockReset());
+
+  it('says what a game cost, and when the credits came back', () => {
+    const page = show({ paidCredits: 250 });
+    expect(screen.getByText('Taken for 250 credits.')).toBeInTheDocument();
+    expect(screen.queryByText(/are back/)).toBeNull();
+    page.unmount();
+
+    const free = show({ paidCredits: 0, status: 'revoked' });
+    expect(screen.queryByText(/credit/)).toBeNull();
+    free.unmount();
+
+    show({ paidCredits: 250, status: 'revoked', creditsReturned: true });
+    expect(screen.getByText('250 credits are back.')).toBeInTheDocument();
+  });
 
   it('links to the giveaway only when it has a page', () => {
     const from = { giveawayTitle: 'Winter', takenAt: '2026-12-24T10:00:00Z' };

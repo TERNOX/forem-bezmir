@@ -5,7 +5,9 @@ fr:
       meta:
         title: Credits
       ledger:
+        caption: "Historique des achats"
         class:
+          giveaway_award: "Jeu d'une distribution"
           listing: Listing
         category: Category
         item: Item

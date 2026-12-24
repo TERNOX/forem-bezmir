@@ -165,6 +165,47 @@ RSpec.describe "Admin::GiveawayAwards" do
       expect(key_award.unit.reload).to be_available
     end
 
+    describe "a prize that cost credits" do
+      before do
+        Credit.add_to(member, 5)
+        Giveaways::Credits.spend(key_award, 3)
+      end
+
+      def refund_box
+        get admin_giveaway_award_path(key_award)
+        Nokogiri::HTML(response.body).at_css("form[action$=revoke] input[type=checkbox][name=refund]")
+      end
+
+      it "offers to give them back, and does unless unticked" do
+        expect(refund_box["checked"]).to be_present
+        patch revoke_admin_giveaway_award_path(key_award), headers: json, params: { prize: "void", refund: "1" }
+        expect(flash[:success]).to eq("Taken back from @gabe. They got 3 credits back.")
+        expect(member.reload.unspent_credits_count).to eq(5)
+        get admin_giveaway_awards_path
+        expect(response.body.squish).to include("for 3 credits, given back")
+        get admin_giveaway_awards_path(format: :csv)
+        expect(csv.sole.to_h).to include("Paid, credits" => "3", "Credits given back" => "yes")
+      end
+
+      it "keeps them when unticked" do
+        patch revoke_admin_giveaway_award_path(key_award), headers: json, params: { prize: "void", refund: "0" }
+        expect(flash[:success]).to eq("Taken back from @gabe.")
+        expect(member.reload.unspent_credits_count).to eq(2)
+        get admin_giveaway_award_path(key_award)
+        expect(response.body).to include("<dd>3 credits</dd>", "Paid with credits")
+      end
+
+      it "shows the price next to the member, and no box for a free prize or a deleted account" do
+        create(:giveaway_participation, giveaway: giveaway, user: member)
+        get admin_giveaway_giveaway_participations_path(giveaway)
+        expect(response.body).to include("paid 3 credits")
+        key_award.update_columns(user_id: nil)
+        expect(refund_box).to be_nil
+        key_award.update_columns(user_id: member.id, paid_credits: 0)
+        expect(refund_box).to be_nil
+      end
+    end
+
     it "asks what happens to the prize" do
       patch revoke_admin_giveaway_award_path(key_award), headers: json
       expect(errors).to eq(["Choose what happens to the prize."])

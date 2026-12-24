@@ -22,6 +22,8 @@ module Giveaways
         tiers: Tiers.steps(giveaway),
         preview: preview_cards,
         myGamesUrl: my_giveaway_awards_path,
+        badgesUrl: badges_path,
+        creditsUrl: credits_path,
         keyInEmail: ::Settings::Giveaways.key_in_email && ForemInstance.smtp_enabled?,
         locale: I18n.locale,
         strings: I18n.t("views.giveaways.app")

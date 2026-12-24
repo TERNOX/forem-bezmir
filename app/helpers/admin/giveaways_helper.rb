@@ -25,6 +25,7 @@ module Admin
       "gift_text_seen_by_admin" => "Text of a gift looked at", "award_revoked" => "Prize taken back",
       "award_held" => "Prize held for a check", "review_requested" => "Email: please check held prizes",
       "award_approved" => "Approved after a check", "award_rejected" => "Rejected after a check",
+      "credits_spent" => "Paid with credits", "credits_refunded" => "Credits given back",
       "claim_blocked" => "Refused: looks like a second account",
       "raffle_entered" => "Entered the raffle", "raffle_left" => "Left the raffle", "raffle_drawn" => "Winners drawn",
       "raffle_summary_sent" => "Email: how the raffle ended",
@@ -120,6 +121,16 @@ module Admin
       when "revoked" then giveaway_revoked_news(award)
       else award.item.manual? ? giveaway_sent_news(award) : giveaway_key_news(award)
       end
+    end
+
+    # "250 credits, given back"; nil for a free prize.
+    #
+    # @param returned [Set<Integer>] see Giveaways::Credits.returned_ids
+    def giveaway_price(award, returned)
+      return if award.paid_credits.zero?
+
+      price = pluralize(award.paid_credits, "credit")
+      returned.include?(award.id) ? "#{price}, given back" : price
     end
 
     def giveaway_revoke_reason(award)

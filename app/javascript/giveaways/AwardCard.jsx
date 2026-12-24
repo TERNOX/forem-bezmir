@@ -174,7 +174,7 @@ const NoteForm = ({ award, texts: { msg, errorText } }) => {
 
 /** A prize the member has: its key, or what is happening with it. */
 export const AwardCard = ({ award, texts }) => {
-  const { msg, date } = texts;
+  const { msg, date, credits } = texts;
   const delivered = award.status === 'delivered';
   const hasKey = delivered && award.delivery !== 'manual';
   let status = `status_${award.status}`;
@@ -198,9 +198,19 @@ export const AwardCard = ({ award, texts }) => {
             {`, ${date(award.takenAt)}`}
           </p>
         )}
+        {award.paidCredits > 0 && (
+          <p className="giveaway-award__hint">
+            {msg('paid', { credits: credits(award.paidCredits) })}
+          </p>
+        )}
         {!hasKey && <p>{msg(status)}</p>}
         {award.status === 'revoked' && award.revokeReason && (
           <p>{msg('revoke_reason', { reason: award.revokeReason })}</p>
+        )}
+        {award.creditsReturned && (
+          <p>
+            {msg('credits_returned', { credits: credits(award.paidCredits) })}
+          </p>
         )}
         {(hasKey || (delivered && award.hasMessage)) && (
           <SecretBox award={award} texts={texts} />

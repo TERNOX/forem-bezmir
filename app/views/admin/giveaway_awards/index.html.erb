@@ -55,6 +55,8 @@
               <strong><%= award.recipient_label || "A deleted account" %></strong>
               <%= Admin::GiveawaysHelper::AWARD_SOURCES[award.source] == "given directly" ? "was given" : "got" %>
               <strong><%= award.item.title %></strong>
+              <% price = giveaway_price(award, @credits_returned) %>
+              <%= "for #{price}" if price %>
             </p>
             <p class="fs-s color-base-70">
               <%= giveaway_time(award.created_at) %><% unless @giveaway %> · <%= link_to award.giveaway.title, admin_giveaway_path(award.giveaway) %><% end %>

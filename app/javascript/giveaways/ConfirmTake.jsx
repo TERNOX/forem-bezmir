@@ -8,22 +8,32 @@ import { Modal } from '@crayons';
 /** The last question before a game is taken: what it costs, and that it is final. */
 export const ConfirmTake = ({
   card,
+  cost,
   pool,
-  msg,
+  texts: { msg, credits },
   taking,
   onConfirm,
   onClose,
 }) => {
   const moreAfter = pool.awardsAllowed - pool.awardsUsed - 1;
   let limit = msg('confirm_only');
-  if (moreAfter > 0) {
+  if (cost) {
+    limit = msg('confirm_credits', {
+      balance: credits(pool.credit?.balance ?? 0),
+      left: credits(Math.max((pool.credit?.balance ?? 0) - cost, 0)),
+    });
+  } else if (moreAfter > 0) {
     limit = msg('confirm_more', {
       games: msg('games_to_take', { count: moreAfter }),
     });
+  } else if (pool.credit?.left > 0) {
+    limit = msg('confirm_last_free', { credits: credits(pool.credit.cost) });
   } else if (pool.awardsUsed > 0) {
     limit = msg('confirm_last');
   }
-  const title = msg('confirm_title', { title: card.title });
+  const title = cost
+    ? msg('confirm_title_paid', { title: card.title, credits: credits(cost) })
+    : msg('confirm_title', { title: card.title });
 
   // The focus starts at the question, not at "Yes": the choice is final, and
   // Enter held a moment too long on the card must not make it.
@@ -67,7 +77,11 @@ export const ConfirmTake = ({
           aria-disabled={taking}
           onClick={() => !taking && onConfirm()}
         >
-          {msg(taking ? 'taking' : 'confirm_yes')}
+          {taking && msg('taking')}
+          {!taking &&
+            (cost
+              ? msg('take_paid', { credits: credits(cost) })
+              : msg('confirm_yes'))}
         </button>
         <button
           type="button"
@@ -85,8 +99,9 @@ export const ConfirmTake = ({
 
 ConfirmTake.propTypes = {
   card: PropTypes.object.isRequired,
+  cost: PropTypes.number,
   pool: PropTypes.object.isRequired,
-  msg: PropTypes.func.isRequired,
+  texts: PropTypes.object.isRequired,
   taking: PropTypes.bool.isRequired,
   onConfirm: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,

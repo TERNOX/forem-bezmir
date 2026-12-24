@@ -98,6 +98,20 @@ RSpec.describe "Giveaways" do
       expect(response.body).not_to include("lucky_one")
     end
 
+    it "says in the rules that more games cost credits, only when they do" do
+      open_page
+      rules = page.at_css(".giveaway-rules").text.squish
+      expect(rules).not_to include("credit")
+      expect(payload).to include("badgesUrl" => "/badges", "creditsUrl" => "/credits")
+
+      { 1 => "you can get one more for 250 credits.", 2 => "you can get another 2 games for 250 credits each." }
+        .each do |count, text|
+          giveaway.update!(credit_award_cost: 250, credit_awards_max: count)
+          open_page
+          expect(Nokogiri::HTML(response.body).at_css(".giveaway-rules").text.squish).to include(text)
+        end
+    end
+
     it "stays after it is closed or cancelled" do
       giveaway.update!(closes_at: 1.minute.ago)
       open_page

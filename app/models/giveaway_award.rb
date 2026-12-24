@@ -105,7 +105,7 @@ class GiveawayAward < ApplicationRecord
   end
 
   # Takes the prize back. Its key or copy goes to the unused ones, or is put aside
-  # for good.
+  # for good. The credits it cost are another matter, see Giveaways::Credits.refund.
   def take_back!(reason:, actor: nil, to_stock: true)
     transaction do
       update!(status: "revoked", revoked_at: Time.current, revoked_by: actor, revoke_reason: reason)

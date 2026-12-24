@@ -38,6 +38,9 @@
       <p>
         The prize goes back to the unused ones, and <%= name %> can't take part in this giveaway any more.
         The first account keeps its prize.
+        <% if award.paid_credits.positive? %>
+          The <%= pluralize(award.paid_credits, "credit") %> paid for this one go back to <%= name %>.
+        <% end %>
       </p>
       <%= form_with local: true, url: reject_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form",
                     data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>

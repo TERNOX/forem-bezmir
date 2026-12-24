@@ -69,6 +69,15 @@ RSpec.describe "Notifications about giveaway prizes" do
     expect(texts.sole).to include("“Hades”", "was cancelled", "Reason: A <i>second</i> account")
   end
 
+  it "says that the credits came back together with the bad news" do
+    award = grant
+    Credit.add_to(member, 5)
+    Giveaways::Credits.spend(award, 5)
+    revoke(award)
+    deliver
+    expect(texts.sole).to include("was cancelled", "You got 5 credits back.")
+  end
+
   it "translates the site's own reason, and tells only those whose prize is gone" do
     grant
     grant(manual: true)

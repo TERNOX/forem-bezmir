@@ -183,6 +183,10 @@ fr:
         step_win: Recevez votre prix.
         step_win_text: Si vous gagnez, vous recevez une notification, et le prix vous attend sur la page « Mes jeux ».
         key_in_email: La clé arrive aussi par e-mail.
+        step_buy: "Encore un jeu ?"
+        step_buy_text:
+          one: "Une fois vos jeux gratuits pris, vous pouvez en avoir un de plus pour %{credits}."
+          other: "Une fois vos jeux gratuits pris, vous pouvez encore prendre %{games}, pour %{credits} chacun."
         tiers_title: Ce que donne la réputation
         tier_reputation: Réputation
         tier_rerolls: Relances
@@ -237,7 +241,7 @@ fr:
         confirm_last: C'est le dernier jeu que vous pouvez prendre dans cette distribution.
         confirm_only: Vous ne pouvez prendre qu'un seul jeu dans cette distribution.
         confirm_more: "Vous pourrez ensuite prendre encore %{games}."
-        confirm_final: Il ne peut être ni rendu ni échangé.
+        confirm_final: Ce jeu ne peut être ni rendu ni échangé.
         confirm_key: Vous recevez la clé tout de suite.
         confirm_manual: Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite. Pour l'envoyer, l'organisateur de la distribution verra votre adresse e-mail.
         confirm_yes: Oui, le prendre
@@ -307,6 +311,32 @@ fr:
         reason_staff: Les administrateurs ne participent pas à cette distribution.
         reason_low_reputation: "Il faut une réputation de %{required}, vous avez %{current}. Elle augmente quand vos publications et commentaires sont aimés."
         reason_account_too_new: "Seuls les comptes créés avant le %{date} participent à cette distribution. Rendez-vous à la prochaine !"
+        credits:
+          one: "%{count} crédit"
+          other: "%{count} crédits"
+        credits_missing:
+          one: "Il vous manque %{count} crédit."
+          other: "Il vous manque %{count} crédits."
+        free_taken:
+          one: "Vous avez déjà pris votre jeu gratuit."
+          other: "Vous avez déjà pris vos jeux gratuits."
+        credit_title: "Encore un jeu pour %{credits}"
+        balance: "Vous avez %{credits}."
+        credit_more: "Vous pouvez encore prendre %{games} de cette façon."
+        credits_earn: "Les badges rapportent des crédits."
+        badges_link: "Voir les badges"
+        credits_link: "Mes crédits"
+        extra_wait_short: "Ce jeu pourra être pris à partir du %{date}, heure de Kyiv."
+        take_paid: "Prendre pour %{credits}"
+        confirm_title_paid: "Prendre « %{title} » pour %{credits} ?"
+        confirm_credits: "Vous avez %{balance}, il vous restera %{left}."
+        confirm_last_free: "C'est le dernier jeu que vous pouvez prendre gratuitement. Le prochain coûtera %{credits}."
+        taken_paid: "C'est fait ! Vous avez pris « %{title} » pour %{credits}. Vous avez maintenant %{balance}."
+        taken_held_paid: "« %{title} » est mis de côté pour vous, et %{credits} ont été débités. Un modérateur va le vérifier, puis vous recevrez une notification. S'il n'est pas validé, les crédits vous seront rendus."
+        price_changed: "Le prix vient de changer : le jeu coûte maintenant %{credits}. Rien n'a été débité."
+        free_used_up: "Vous avez déjà pris vos jeux gratuits dans cette distribution. Rien n'a été débité, et vous pouvez avoir ce jeu pour %{credits}."
+        paid: "Pris pour %{credits}."
+        credits_returned: "%{credits} vous ont été rendus."
         error_sign_in: Vous êtes déconnecté. Reconnectez-vous, vos cartes et vos jeux sont toujours là.
         error_not_offered: Ce jeu n'est plus parmi vos cartes. Choisissez-en un à l'écran.
         error_limit_reached: Vous avez déjà pris tout ce que vous pouviez dans cette distribution.
@@ -322,6 +352,8 @@ fr:
         error_gone: Ce n'est pas disponible pour le moment. Rechargez la page.
         error_not_ready: L'état de ce prix a changé. Rechargez la page.
         error_unreadable: Impossible de lire la clé ou le message. Le prix reste à vous, écrivez à l'équipe du site.
+        error_not_enough_credits: "Vous n'avez pas assez de crédits pour ce jeu. Rien n'a été débité."
+        error_price_changed: "Le prix vient de changer. Rien n'a été débité."
         error_generic: Une erreur s'est produite. Réessayez.
         raffle_invitation: "Participez au tirage au sort"
         raffle_enter: "Participer"

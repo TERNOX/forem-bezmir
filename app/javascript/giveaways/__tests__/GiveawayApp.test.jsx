@@ -77,6 +77,26 @@ const strings = {
   error_not_eligible: 'You can not take part now.',
   error_sign_in: 'You are signed out.',
   error_generic: 'Something went wrong.',
+  credits: plural('%{count} credit'),
+  credits_missing: { other: '%{count} missing.' },
+  free_taken: { one: 'The free one is taken.', other: 'The free ones are.' },
+  credit_title: 'One more for %{credits}',
+  balance: 'You have %{credits}.',
+  credit_more: '%{games} more like this.',
+  credits_earn: 'Badges give credits.',
+  badges_link: 'Badges',
+  credits_link: 'My credits',
+  extra_wait_short: 'From %{date}.',
+  take_paid: 'Take for %{credits}',
+  confirm_title_paid: 'Take “%{title}” for %{credits}?',
+  confirm_credits: 'You have %{balance}, then %{left}.',
+  confirm_last_free: 'The next one costs %{credits}.',
+  taken_paid: '“%{title}” for %{credits}, now %{balance}.',
+  taken_held_paid: '“%{title}” is set aside for %{credits}.',
+  price_changed: 'Now it costs %{credits}.',
+  free_used_up: 'No free ones left, but for %{credits}.',
+  paid: 'Paid %{credits}.',
+  error_not_enough_credits: 'Too few credits.',
 };
 
 const giveaway = {
@@ -177,6 +197,8 @@ function open(payload) {
         preview: null,
         keyInEmail: false,
         myGamesUrl: '/giveaways/mine',
+        badgesUrl: '/badges',
+        creditsUrl: '/credits',
         ...payload,
       }}
     />,
@@ -454,6 +476,190 @@ describe('GiveawayApp', () => {
     open();
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  describe('games for credits', () => {
+    const selling = (credit, pool, extra) =>
+      stateWith(
+        {
+          awardsUsed: 1,
+          credit: { cost: 250, balance: 300, left: 1, ...credit },
+          ...pool,
+        },
+        { awards: [award(9)], ...extra },
+      );
+    const buy = async (title = 'Game 2', price = '250 credits') => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: `Take for ${price}: ${title}`,
+        }),
+      );
+      return screen.findByRole('dialog');
+    };
+
+    it('says the price and the balance, asks, pays and shows what is left', async () => {
+      const paid = { ...award(2), id: 91, paidCredits: 250 };
+      answers = {
+        state: [ok(selling())],
+        claim: [
+          ok(
+            selling(
+              { balance: 50, left: 0 },
+              { offer: [] },
+              { awards: [award(9), paid] },
+            ),
+          ),
+        ],
+      };
+      open();
+      expect(
+        await screen.findByRole('heading', {
+          name: 'One more for 250 credits',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('The free one is taken. You have 300 credits.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/That is all/)).toBeNull();
+
+      const dialog = await buy();
+      expect(dialog).toHaveTextContent('Take “Game 2” for 250 credits?');
+      expect(dialog).toHaveTextContent(
+        'You have 300 credits, then 50 credits.',
+      );
+      expect(named('claim')).toHaveLength(0);
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Take for 250 credits' }),
+      );
+      expect(
+        await screen.findByText('“Game 2” for 250 credits, now 50 credits.'),
+      ).toBeInTheDocument();
+      expect(named('claim')).toEqual([
+        ['claim', { item_id: 2, pay_with_credits: true, expected_cost: 250 }],
+      ]);
+      expect(screen.getByText('Paid 250 credits.')).toBeInTheDocument();
+      expect(screen.getByText(/That is all/)).toBeInTheDocument();
+    });
+
+    it('never offers to pay while a free game is left, but says that the next one costs', async () => {
+      answers = {
+        state: [
+          ok(stateWith({ credit: { cost: 250, balance: 300, left: 1 } })),
+        ],
+        claim: [ok(selling())],
+      };
+      open();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Take: Game 1' }),
+      );
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
+        'The next one costs 250 credits.',
+      );
+      fireEvent.click(button('Yes, take it'));
+      await waitFor(() => expect(named('claim')).toHaveLength(1));
+      expect(named('claim')[0][1]).toEqual({ item_id: 1 });
+      await screen.findByText('One more for 250 credits');
+    });
+
+    it('says how many credits are missing and shows no cards', async () => {
+      answers = {
+        state: [ok(selling({ balance: 180 }, { offerStale: true }))],
+      };
+      open();
+      expect(await screen.findByText('70 missing.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Badges' })).toHaveAttribute(
+        'href',
+        '/badges',
+      );
+      expect(screen.getByRole('link', { name: 'My credits' })).toHaveAttribute(
+        'href',
+        '/credits',
+      );
+      expect(screen.queryByText('Game 1')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Reroll' })).toBeNull();
+      expect(named('offer')).toHaveLength(0);
+    });
+
+    it('pays the price that was in the question, and says when it is another one', async () => {
+      answers = {
+        state: [ok(selling())],
+        claim: [
+          [409, { ...selling({ cost: 280 }), error: 'price_changed' }],
+          refusal('not_enough_credits', selling({ cost: 280, balance: 10 })),
+        ],
+      };
+      open();
+      await buy();
+      fireEvent.click(button('Take for 250 credits'));
+      expect(
+        await screen.findByText('Now it costs 280 credits.'),
+      ).toBeInTheDocument();
+
+      await buy('Game 2', '280 credits');
+      fireEvent.click(button('Take for 280 credits'));
+      expect(await screen.findByText('Too few credits.')).toBeInTheDocument();
+      expect(screen.getByText('270 missing.')).toBeInTheDocument();
+      expect(named('claim').map(([, body]) => body.expected_cost)).toEqual([
+        250, 280,
+      ]);
+    });
+
+    it('explains when the free game was taken in another tab', async () => {
+      answers = {
+        state: [
+          ok(stateWith({ credit: { cost: 250, balance: 300, left: 1 } })),
+        ],
+        claim: [refusal('limit_reached', selling())],
+      };
+      open();
+      await pick('Game 1');
+      expect(
+        await screen.findByText('No free ones left, but for 250 credits.'),
+      ).toBeInTheDocument();
+    });
+
+    it('says that a held game is paid for', async () => {
+      const held = {
+        ...award(2),
+        id: 91,
+        status: 'held',
+        paidCredits: 250,
+      };
+      answers = {
+        state: [ok(selling())],
+        claim: [
+          ok(
+            selling({ balance: 50, left: 0 }, {}, { awards: [award(9), held] }),
+          ),
+        ],
+      };
+      open();
+      await buy();
+      fireEvent.click(button('Take for 250 credits'));
+      expect(
+        await screen.findByText('“Game 2” is set aside for 250 credits.'),
+      ).toBeInTheDocument();
+    });
+
+    it('says when it starts, and how many can be bought', async () => {
+      answers = { state: [ok(selling({ left: 2 }))] };
+      const page = open();
+      expect(
+        await screen.findByText(/2 games more like this/),
+      ).toBeInTheDocument();
+      page.unmount();
+
+      answers = {
+        state: [ok(selling({}, { extraOpensAt: '2026-12-02T18:00:00Z' }))],
+      };
+      open();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Take for 250 credits: Game 1',
+        }),
+      ).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByText(/The next one from/)).toBeInTheDocument();
+    });
   });
 
   it('asks visitors to sign in', async () => {

@@ -183,6 +183,10 @@ pt:
         step_win: Receba o prêmio.
         step_win_text: Se ganhar, você recebe uma notificação, e o prêmio fica esperando na página “Meus jogos”.
         key_in_email: A chave também chega por e-mail.
+        step_buy: "Quer mais um?"
+        step_buy_text:
+          one: "Depois de pegar seus jogos grátis, você pode ter mais um por %{credits}."
+          other: "Depois de pegar seus jogos grátis, você ainda pode pegar %{games}, por %{credits} cada."
         tiers_title: O que a reputação dá
         tier_reputation: Reputação
         tier_rerolls: Trocas
@@ -237,7 +241,7 @@ pt:
         confirm_last: Este é o último jogo que você pode pegar nesta distribuição.
         confirm_only: Você pode pegar só um jogo desta distribuição.
         confirm_more: "Depois disso você ainda pode pegar %{games}."
-        confirm_final: Não dá para devolver nem trocar por outro.
+        confirm_final: Não dá para devolver o jogo nem trocar por outro.
         confirm_key: Você recebe a chave na hora.
         confirm_manual: Este prêmio é enviado à mão, então não chega na hora. Para enviá-lo, o organizador da distribuição verá o seu endereço de e-mail.
         confirm_yes: Sim, pegar
@@ -307,6 +311,32 @@ pt:
         reason_staff: Administradores não participam desta distribuição.
         reason_low_reputation: "É preciso ter reputação %{required}, você tem %{current}. Ela cresce quando curtem seus posts e comentários."
         reason_account_too_new: "Só participam desta distribuição contas criadas antes de %{date}. Venha na próxima!"
+        credits:
+          one: "%{count} crédito"
+          other: "%{count} créditos"
+        credits_missing:
+          one: "Falta %{count} crédito."
+          other: "Faltam %{count} créditos."
+        free_taken:
+          one: "Você já pegou seu jogo grátis."
+          other: "Você já pegou seus jogos grátis."
+        credit_title: "Mais um jogo por %{credits}"
+        balance: "Você tem %{credits}."
+        credit_more: "Assim você ainda pode pegar %{games}."
+        credits_earn: "Você ganha créditos com emblemas."
+        badges_link: "Ver os emblemas"
+        credits_link: "Meus créditos"
+        extra_wait_short: "Este jogo pode ser pego a partir de %{date}, horário de Kyiv."
+        take_paid: "Pegar por %{credits}"
+        confirm_title_paid: "Pegar “%{title}” por %{credits}?"
+        confirm_credits: "Você tem %{balance}, depois disso terá %{left}."
+        confirm_last_free: "Este é o último jogo que você pode pegar de graça. O próximo custará %{credits}."
+        taken_paid: "Pronto! Você pegou “%{title}” por %{credits}. Agora você tem %{balance}."
+        taken_held_paid: "“%{title}” está reservado para você, e %{credits} foram cobrados. Um moderador vai verificar o prêmio, e depois você receberá uma notificação. Se ele não for aprovado, os créditos voltam."
+        price_changed: "O preço acabou de mudar: agora o jogo custa %{credits}. Nada foi cobrado."
+        free_used_up: "Você já pegou seus jogos grátis nesta distribuição. Nada foi cobrado, e você pode ter este jogo por %{credits}."
+        paid: "Pego por %{credits}."
+        credits_returned: "Você recebeu %{credits} de volta."
         error_sign_in: Você saiu da conta. Entre de novo, suas cartas e jogos continuam aqui.
         error_not_offered: Este jogo não está mais entre suas cartas. Escolha um dos que estão na tela.
         error_limit_reached: Você já pegou tudo o que podia nesta distribuição.
@@ -322,6 +352,8 @@ pt:
         error_gone: Isto não está disponível agora. Recarregue a página.
         error_not_ready: Algo mudou neste prêmio. Recarregue a página.
         error_unreadable: Não foi possível ler a chave ou a mensagem. O prêmio continua seu, escreva para a equipe do site.
+        error_not_enough_credits: "Você não tem créditos suficientes para este jogo. Nada foi cobrado."
+        error_price_changed: "O preço acabou de mudar. Nada foi cobrado."
         error_generic: Algo deu errado. Tente de novo.
         raffle_invitation: "Participe do sorteio"
         raffle_enter: "Participar"

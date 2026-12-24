@@ -48,6 +48,11 @@
     <dd><%= link_to @giveaway.title, admin_giveaway_path(@giveaway) %></dd>
     <dt>When</dt>
     <dd><%= giveaway_time(@award.created_at) %>, <%= Admin::GiveawaysHelper::AWARD_SOURCES[@award.source] %></dd>
+    <% price = giveaway_price(@award, @credits_returned) %>
+    <% if price %>
+      <dt>Price</dt>
+      <dd><%= price %></dd>
+    <% end %>
     <% marks = giveaway_marks(@award) %>
     <% if marks.any? %>
       <dt>Marks</dt>

@@ -1,8 +1,8 @@
 module Giveaways
   module Awards
     # A moderator found that a held prize was taken with a second account: the prize
-    # goes back to the unused ones, and the account can't take part in this giveaway
-    # any more.
+    # goes back to the unused ones, the credits it cost to the member, and the account
+    # can't take part in this giveaway any more.
     class Reject
       BLOCK_REASON = "Second account of another participant".freeze
 
@@ -24,6 +24,7 @@ module Giveaways
                                      item: current.item, reason: reason)
           Block.add(giveaway: giveaway, user: current.user, actor: actor, reason: BLOCK_REASON)
           Ban.add(user: current.user, actor: actor, reason: BLOCK_REASON) if ban
+          Credits.refund([current], actor: actor)
           rejected = current
           nil
         end

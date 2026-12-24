@@ -25,6 +25,11 @@
 #    while holding a prize or a key, and whoever holds the giveaway FOR UPDATE does
 #    not need them: no member is taking anything then.
 # 5. Prizes by id, then awards, then units.
+# 6. Whose credits change (Giveaways::Credits): users again, by id, this time FOR NO KEY
+#    UPDATE, then the credits. Always the last step, so whoever holds this lock waits
+#    for nobody. It goes well with the FOR KEY SHARE of step 1, which doesn't stand in
+#    the way of another transaction either. One member may pay in two giveaways, and
+#    Credit.add_to and .remove_from (badges, admins) take the same lock.
 #
 # Sightings are written before all this, in a transaction of their own. Raffle::Draw
 # learns who wins only after step 2, so it locks the winners' accounts with NOWAIT:

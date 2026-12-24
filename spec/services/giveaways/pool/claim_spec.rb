@@ -123,6 +123,135 @@ RSpec.describe Giveaways::Pool::Claim do
     end
   end
 
+  context "when extra games cost credits" do
+    before do
+      giveaway.update!(credit_award_cost: 3, credit_awards_max: 1, extra_awards_delay_hours: 0)
+      Credit.add_to(member, 5)
+    end
+
+    def buy(item_id = cards.first, cost: 3)
+      described_class.call(giveaway: giveaway, user: member, item_id: item_id, pay: true, expected_cost: cost)
+    end
+
+    def balance
+      Giveaways::Credits.balance(member)
+    end
+
+    it "sells one after the free one, and not more than allowed" do
+      expect(claim.award.paid_credits).to eq(0)
+      expect(cards.size).to eq(3)
+
+      bought = buy.award
+      expect(bought).to have_attributes(paid_credits: 3, slot: 2, status: "delivered")
+      expect(member.credits.spent.pluck(:purchase_type, :purchase_id).uniq).to eq([["GiveawayAward", bought.id]])
+      expect(member.reload.unspent_credits_count).to eq(2)
+      expect(cards).to eq([])
+
+      Credit.add_to(member, 5)
+      participation.update!(offer_item_ids: [(giveaway.items.ids - giveaway.awards.pluck(:giveaway_item_id)).first])
+      expect(buy.error).to eq(:limit_reached)
+      expect(balance).to eq(7)
+    end
+
+    it "never charges without being told to" do
+      claim
+      expect(claim(cards.first)).to have_attributes(error: :limit_reached, award: nil)
+      expect([giveaway.awards.count, balance]).to eq([1, 5])
+    end
+
+    it "gives a free game for free, also to a member who agreed to pay" do
+      expect(buy.award.paid_credits).to eq(0)
+      expect(balance).to eq(5)
+    end
+
+    it "charges once for a repeated request" do
+      claim
+      item_id = cards.first
+      award = buy(item_id).award
+      expect(buy(item_id)).to have_attributes(error: nil, award: award)
+      expect(claim(item_id).award).to eq(award)
+      expect(balance).to eq(2)
+    end
+
+    it "refuses another price than the member saw" do
+      claim
+      [2, 4, nil].each { |cost| expect(buy(cost: cost).error).to eq(:price_changed) }
+      giveaway.update!(credit_award_cost: 4)
+      expect(buy(cost: 3).error).to eq(:price_changed)
+      expect(balance).to eq(5)
+      expect(buy(cost: 4).award.paid_credits).to eq(4)
+    end
+
+    it "does nothing when there are too few credits, and keeps the cards" do
+      claim
+      giveaway.update!(credit_award_cost: 6)
+      before = cards
+      expect { expect(buy(cost: 6).error).to eq(:not_enough_credits) }.not_to change(GiveawayEvent, :count)
+      expect(giveaway.units.assigned.count).to eq(1)
+      expect([giveaway.awards.count, balance, cards]).to eq([1, 5, before])
+      Credit.add_to(member, 1)
+      expect(buy(before.first, cost: 6).award).to be_present
+    end
+
+    it "does not charge for a game that is gone or was never offered" do
+      claim
+      gone, second = cards
+      GiveawayUnit.where(giveaway_item_id: gone).update_all(status: "void")
+      expect(buy(gone).error).to eq(:sold_out)
+      expect(buy(giveaway.awards.sole.giveaway_item_id - 1_000_000).error).to eq(:not_offered)
+      giveaway.update!(extra_awards_delay_hours: 24)
+      expect(buy(second).error).to eq(:extra_not_open_yet)
+      member.update_columns(reputation_score: 0)
+      expect(buy(second).error).to eq(:not_eligible)
+      expect(balance).to eq(5)
+    end
+
+    it "does not charge when something breaks on the way" do
+      claim
+      allow(Giveaways::Log).to receive(:call).and_call_original
+      allow(Giveaways::Log).to receive(:call).with("credits_spent", any_args).and_raise("no log")
+      expect { buy }.to raise_error("no log")
+      expect([giveaway.awards.count, balance, member.reload.unspent_credits_count]).to eq([1, 5, 5])
+    end
+
+    it "is over when the price is removed" do
+      claim
+      giveaway.update!(credit_award_cost: nil)
+      expect(buy.error).to eq(:limit_reached)
+      giveaway.update!(credit_award_cost: 3, credit_awards_max: 0)
+      expect(buy.error).to eq(:limit_reached)
+      expect(balance).to eq(5)
+    end
+
+    it "leaves the free game of a higher reputation to be taken later" do
+      claim
+      buy
+      member.update_columns(reputation_score: 50)
+      offer
+      expect(claim.award.paid_credits).to eq(0)
+      expect(giveaway.awards.count).to eq(3)
+      expect(balance).to eq(2)
+    end
+
+    it "counts a game given by an admin as a free one" do
+      admin = create(:user, :super_admin)
+      Giveaways::Awards::Grant.call(giveaway: giveaway, actor: admin, username: member.username,
+                                    item_id: (giveaway.items.ids - cards).first)
+      expect(claim.error).to eq(:limit_reached)
+      expect(buy.award.paid_credits).to eq(3)
+    end
+
+    it "sells nothing beyond the places a member has" do
+      item = create(:giveaway_item, giveaway: giveaway)
+      GiveawayAward::SLOTS.each do |slot|
+        create(:giveaway_award, unit: create(:giveaway_unit, item: create(:giveaway_item, giveaway: giveaway)),
+                                user: member, slot: slot, source: "grant")
+      end
+      participation.update!(offer_item_ids: [create(:giveaway_unit, item: item).giveaway_item_id])
+      expect(buy.error).to eq(:limit_reached)
+    end
+  end
+
   it "brings other cards for free when somebody was faster" do
     first, second, third = cards
     GiveawayUnit.where(giveaway_item_id: first).update_all(status: "assigned")

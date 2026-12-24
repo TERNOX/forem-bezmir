@@ -39,6 +39,18 @@ RSpec.describe Notifications::GiveawayAwards::Send, type: :service do
     expect(Notification.count).to eq(0)
   end
 
+  it "says how many credits came back, only when they did" do
+    Credit.add_to(award.user, 4)
+    Giveaways::Credits.spend(award, 2)
+    award.take_back!(reason: "test")
+    described_class.call(award, "revoked")
+    expect(Notification.sole.json_data).not_to have_key("credits_returned")
+    Notification.delete_all
+    Giveaways::Credits.refund([award], actor: nil)
+    described_class.call(award, "revoked")
+    expect(Notification.sole.json_data).to include("credits_returned" => 2)
+  end
+
   it "refuses events it has no texts for" do
     expect { described_class.call(award, "eaten") }.to raise_error(KeyError)
   end

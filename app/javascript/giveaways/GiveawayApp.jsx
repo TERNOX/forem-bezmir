@@ -9,6 +9,7 @@ import {
 import PropTypes from 'prop-types';
 import { AwardCard } from './AwardCard';
 import { ConfirmTake } from './ConfirmTake';
+import { CreditsShort } from './CreditsShort';
 import { createMessages } from './messages';
 import { OfferCard } from './OfferCard';
 import { RerollBar } from './RerollBar';
@@ -29,7 +30,7 @@ export function GiveawayApp({ payload }) {
     () => createMessages(payload.strings, payload.locale),
     [payload],
   );
-  const { msg, date, errorText } = texts;
+  const { msg, date, credits, errorText } = texts;
   const { state, loadError, busy, act, reload } = useMemberState(giveaway.url, [
     giveaway.opensAt,
     giveaway.closesAt,
@@ -37,6 +38,8 @@ export function GiveawayApp({ payload }) {
   const [notice, setNotice] = useState(null);
   // Only for screen readers: what changed on the page.
   const [announcement, setAnnouncement] = useState('');
+  // { card, cost }: the price is the one the member saw when pressing the button,
+  // whatever comes to the page while the question is open. No cost: free.
   const [chosen, setChosen] = useState(null);
   const close = useCallback(() => setChosen(null), []);
 
@@ -65,6 +68,7 @@ export function GiveawayApp({ payload }) {
 
   const failed = (error, answer, title) => {
     let text = errorText(error);
+    const price = answer?.pool?.credit?.left > 0 && answer.pool.credit.cost;
     if (error === 'sold_out') {
       text = msg(answer?.pool?.offer.length ? 'sold_out' : 'sold_out_last', {
         title,
@@ -73,6 +77,11 @@ export function GiveawayApp({ payload }) {
       text = msg('no_other_games');
     } else if (error === 'extra_not_open_yet' && answer?.pool?.extraOpensAt) {
       text = msg('extra_wait', { date: date(answer.pool.extraOpensAt) });
+    } else if (error === 'price_changed' && price) {
+      text = msg('price_changed', { credits: credits(price) });
+    } else if (error === 'limit_reached' && price) {
+      // Asked for a free game after the last one was taken in another tab.
+      text = msg('free_used_up', { credits: credits(price) });
     } else if (error === 'not_eligible' && answer?.reason) {
       // The reason itself is on the page now.
       text = msg('error_not_eligible');
@@ -110,9 +119,12 @@ export function GiveawayApp({ payload }) {
   };
 
   const take = async () => {
-    const card = chosen;
+    const { card, cost } = chosen;
     setNotice(null);
-    const result = await act('claim', { item_id: card.itemId });
+    const result = await act('claim', {
+      item_id: card.itemId,
+      ...(cost && { pay_with_credits: true, expected_cost: cost }),
+    });
     if (!result) return;
     setChosen(null);
     const got = result.state?.awards.find(
@@ -124,14 +136,28 @@ export function GiveawayApp({ payload }) {
       return;
     }
     setAnnouncement('');
+    const balance = result.state.pool?.credit?.balance;
+    const paid = got?.paidCredits > 0 && balance !== undefined;
     const text = got?.status === 'held' ? 'taken_held' : 'taken';
-    setNotice({ text: msg(text, { title: card.title }), success: true });
+    setNotice({
+      text: msg(paid ? `${text}_paid` : text, {
+        title: card.title,
+        ...(paid && {
+          credits: credits(got.paidCredits),
+          balance: credits(balance),
+        }),
+      }),
+      success: true,
+    });
     setFocusOn('awards');
   };
 
   // A card on the screen can't be taken any more: another one comes for free.
   // Asked once; if that fails, the notice offers to try again.
-  const stale = Boolean(state?.eligible && state.pool?.offerStale);
+  const price = priceOf(state);
+  // Too few credits for the next game: no cards, but what is missing.
+  const missing = price ? Math.max(price.cost - price.balance, 0) : 0;
+  const stale = Boolean(state?.eligible && state.pool?.offerStale && !missing);
   const replace = async () => {
     setAnnouncement('');
     setNotice(null);
@@ -174,8 +200,13 @@ export function GiveawayApp({ payload }) {
   }
 
   const { awards, pool, eligible } = state;
-  const canTakeMore = eligible && pool.awardsUsed < pool.awardsAllowed;
+  const freeLeft = eligible ? pool.awardsAllowed - pool.awardsUsed : 0;
+  const canTakeMore = freeLeft > 0 || Boolean(price);
   const nextTier = tiers.find((tier) => tier.reputation > state.reputation);
+  const nothingLeft = pool?.started && !pool.offer.length;
+  // Second and later games wait, so that everybody gets a first pick.
+  const waitUntil = awards.length > 0 && pool?.extraOpensAt;
+  const short = missing > 0 && !nothingLeft;
 
   return (
     <div>
@@ -203,7 +234,7 @@ export function GiveawayApp({ payload }) {
               `${msg('key_email')} `}
             {eligible && !canTakeMore && `${msg('done')} `}
             {eligible &&
-              !canTakeMore &&
+              freeLeft <= 0 &&
               nextTier?.awards > pool.awardsAllowed &&
               `${msg('next_tier_games', {
                 reputation: nextTier.reputation,
@@ -227,43 +258,68 @@ export function GiveawayApp({ payload }) {
         />
       )}
 
-      {canTakeMore && !pool.started && (
+      {short && (
+        <CreditsShort
+          price={price}
+          missing={missing}
+          freeGames={pool.awardsAllowed}
+          waitUntil={waitUntil}
+          titleRef={offersRef}
+          texts={texts}
+          urls={payload}
+        />
+      )}
+
+      {canTakeMore && !short && !pool.started && (
         <Invitation
           title={msg('open_title')}
-          text={[
-            msg(pool.rerollsLeft > 0 ? 'allowance' : 'allowance_no_rerolls', {
-              reputation: state.reputation,
-              games: msg('games_to_take', {
-                count: pool.awardsAllowed - pool.awardsUsed,
-              }),
-              rerolls: msg('rerolls', { count: pool.rerollsLeft }),
-            }),
-            nextTier && tierText(nextTier, msg),
-          ]}
+          text={
+            price
+              ? [msg('credit_title', { credits: credits(price.cost) })]
+              : [
+                  msg(
+                    pool.rerollsLeft > 0 ? 'allowance' : 'allowance_no_rerolls',
+                    {
+                      reputation: state.reputation,
+                      games: msg('games_to_take', { count: freeLeft }),
+                      rerolls: msg('rerolls', { count: pool.rerollsLeft }),
+                    },
+                  ),
+                  nextTier && tierText(nextTier, msg),
+                ]
+          }
           button={msg(busy ? 'opening' : 'open_button')}
           busy={Boolean(busy)}
           onClick={open}
         />
       )}
 
-      {canTakeMore && pool.started && (
+      {canTakeMore && !short && pool.started && (
         <section
           className="giveaway-section giveaway-offers"
           aria-labelledby="giveaway-offers"
           aria-busy={Boolean(busy)}
         >
           <h2 id="giveaway-offers" ref={offersRef} tabIndex={-1}>
-            {msg(awards.length ? 'choose_more_title' : 'choose_title')}
+            {price && !nothingLeft
+              ? msg('credit_title', { credits: credits(price.cost) })
+              : msg(awards.length ? 'choose_more_title' : 'choose_title')}
           </h2>
           {pool.offer.length > 0 ? (
             <p className="giveaway-section__lead">
-              {pool.awardsUsed > 0 && pool.extraOpensAt
-                ? msg('extra_wait', { date: date(pool.extraOpensAt) })
-                : msg('choose_hint', {
-                    games: msg('games_to_take', {
-                      count: pool.awardsAllowed - pool.awardsUsed,
-                    }),
-                  })}
+              {price &&
+                `${msg('free_taken', { count: pool.awardsAllowed })} ${msg('balance', { credits: credits(price.balance) })} `}
+              {waitUntil && msg('extra_wait', { date: date(waitUntil) })}
+              {!waitUntil &&
+                !price &&
+                msg('choose_hint', {
+                  games: msg('games_to_take', { count: freeLeft }),
+                })}
+              {!waitUntil &&
+                price?.left > 1 &&
+                msg('credit_more', {
+                  games: msg('games_to_take', { count: price.left }),
+                })}
             </p>
           ) : (
             <p className="giveaway-section__lead">{msg('nothing_left')}</p>
@@ -276,12 +332,12 @@ export function GiveawayApp({ payload }) {
                 key={card.itemId}
                 card={card}
                 msg={msg}
+                price={price && credits(price.cost)}
                 dealt={!oldCardsRef.current.has(card.itemId)}
-                disabled={
-                  Boolean(busy) ||
-                  Boolean(pool.awardsUsed > 0 && pool.extraOpensAt)
+                disabled={Boolean(busy) || Boolean(waitUntil)}
+                onTake={(taken) =>
+                  setChosen({ card: taken, cost: price?.cost })
                 }
-                onTake={setChosen}
               />
             ))}
           </ul>
@@ -289,7 +345,9 @@ export function GiveawayApp({ payload }) {
             <RerollBar
               pool={pool}
               daily={giveaway.rerollsDaily}
-              hint={nextTier && tierText(nextTier, msg)}
+              // With a prize already taken, the line under it says what a higher
+              // reputation gives.
+              hint={!price && nextTier && tierText(nextTier, msg)}
               busy={busy}
               msg={msg}
               onReroll={reroll}
@@ -300,9 +358,10 @@ export function GiveawayApp({ payload }) {
 
       {chosen && canTakeMore && (
         <ConfirmTake
-          card={chosen}
+          card={chosen.card}
+          cost={chosen.cost}
           pool={pool}
-          msg={msg}
+          texts={texts}
           taking={busy === 'claim'}
           onConfirm={take}
           onClose={close}
@@ -313,6 +372,14 @@ export function GiveawayApp({ payload }) {
 }
 
 GiveawayApp.propTypes = { payload: PropTypes.object.isRequired };
+
+// The price of the next game with the member's balance; null while a free one is
+// left, when nothing is sold and when they have bought all they can.
+const priceOf = (state) => {
+  const { eligible, pool } = state || {};
+  if (!eligible || pool.awardsUsed < pool.awardsAllowed) return null;
+  return pool.credit?.left > 0 ? pool.credit : null;
+};
 
 const tierText = (tier, msg) =>
   msg('next_tier', {

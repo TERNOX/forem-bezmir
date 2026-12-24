@@ -11,7 +11,7 @@
   <%= render "admin/giveaways/form_errors" %>
 
   <%= giveaway_checkbox(f, :enabled, "Giveaways are open to members",
-                        "Members can open published pools, take games and see their keys on “My games”. While this is off, all these pages are “not found” for them, and only the people below and admins can look at a giveaway. Raffles have no page yet.",
+                        "Members can open published pools and raffles, take games and see their keys on “My games”. While this is off, all these pages are “not found” for them, and only the people below and admins can look at a giveaway.",
                         checked: s.enabled) %>
 
   <fieldset>
@@ -49,7 +49,7 @@
       <%= giveaway_field(f, :default_min_reputation, "Minimum reputation") do %>
         <%= f.number_field :default_min_reputation, value: s.default_min_reputation, class: "crayons-textfield", min: 0, max: 1_000_000, required: true %>
       <% end %>
-      <%= giveaway_field(f, :default_credit_award_cost, "Suggested price of one more game, credits") do %>
+      <%= giveaway_field(f, :default_credit_award_cost, "Suggested price of one more game, credits", "Only a hint in the form of a pool. Every giveaway starts without games for credits.") do %>
         <%= f.number_field :default_credit_award_cost, value: s.default_credit_award_cost, class: "crayons-textfield", min: 1, max: 100_000, required: true %>
       <% end %>
     </div>

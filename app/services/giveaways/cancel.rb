@@ -1,6 +1,7 @@
 module Giveaways
   # Stops a giveaway. Prizes that were promised but not handed over go back to the
-  # unused ones; the keys and gifts members already have stay theirs.
+  # unused ones, and the credits paid for them to the members; the keys and gifts
+  # members already have stay theirs.
   module Cancel
     module_function
 
@@ -14,6 +15,7 @@ module Giveaways
 
         returned = current.awards.undelivered.order(:id).lock.each { |award| take_back(award, current, actor) }
         Log.call("giveaway_cancelled", giveaway: current, actor: actor, taken_back: returned.size)
+        Credits.refund(returned, actor: actor)
         nil
       end
       returned.each { |award| Notifications::GiveawayAwardWorker.queue(award, "revoked") }

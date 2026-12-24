@@ -84,11 +84,13 @@ module Giveaways
       label = Log.label(keep)
       moved = [awards, giveaway.awards.where(user_id: keep.id)].any? { |own| own.current.none? }
       if moved
+        award_ids = awards.ids
         awards.update_all(user_id: keep.id, recipient_label: label, updated_at: Time.current)
       else
         awards.update_all(recipient_label: "#{Log.label(removed)} (merged into #{label})", updated_at: Time.current)
       end
       Log.call("user_merged", giveaway: giveaway, user: keep, actor: actor, from: Log.label(removed), moved: moved)
+      Credits.move(award_ids, from: removed, to: keep) if moved
     end
   end
 end

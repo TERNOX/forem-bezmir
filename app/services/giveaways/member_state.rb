@@ -47,12 +47,18 @@ module Giveaways
         rerollsLeftToday: allowance.rerolls_left_today,
         rerollsAllowance: allowance.rerolls,
         noOtherGames: offer.others.empty?,
+        # Free games only, see Pool::Allowance.
         awardsUsed: allowance.awards_used,
         awardsAllowed: allowance.awards,
         extraOpensAt: allowance.extra_opens_at&.iso8601,
-        # Price, balance and how many are left, once games can be bought for credits.
-        credit: nil
+        credit: (credit(allowance) if giveaway.sells_games?)
       }
+    end
+
+    # Extra games for credits: left is how many the member may still buy, whatever
+    # their balance.
+    def credit(allowance)
+      { cost: giveaway.credit_award_cost, balance: Credits.balance(user), left: allowance.purchases_left }
     end
 
     # A prize deleted in the meantime has no card, see offerStale.

@@ -36,7 +36,8 @@ module Notifications
           item: { title: award.item.title, delivery: award.item.delivery },
           status: award.status,
           has_message: award.encrypted_admin_message.present?,
-          revoke_reason: award.revoke_reason
+          revoke_reason: award.revoke_reason,
+          credits_returned: (award.paid_credits if Giveaways::Credits.returned_ids([award]).any?)
         }.compact
       end
     end

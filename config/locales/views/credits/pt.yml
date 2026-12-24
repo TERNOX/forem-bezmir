@@ -1,11 +1,13 @@
 ---
-en:
+pt:
   views:
     credits:
       meta:
         title: Credits
       ledger:
+        caption: "Histórico de compras"
         class:
+          giveaway_award: "Jogo de uma distribuição"
           listing: Listing
         category: Category
         item: Item

@@ -9,9 +9,11 @@ module Giveaways
         platform: item.platform, note: item.note, delivery: item.delivery, storeUrl: item.store_link }
     end
 
-    def award(award)
+    # @param credits_returned [Boolean] see Credits.returned_ids
+    def award(award, credits_returned: false)
       item = award.item
       prize(item).merge(id: award.id, status: award.status, winnerPrompt: item.winner_prompt,
+                        paidCredits: award.paid_credits, creditsReturned: credits_returned,
                         winnerNote: award.winner_note, hasMessage: award.encrypted_admin_message.present?,
                         revokeReason: revoke_reason(award.revoke_reason))
     end
