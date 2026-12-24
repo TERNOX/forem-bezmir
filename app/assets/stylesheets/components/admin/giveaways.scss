@@ -362,3 +362,12 @@
     min-width: 0;
   }
 }
+
+// The tag for a post, to be copied.
+.giveaway-embed-code {
+  padding: var(--su-2) var(--su-3);
+  border-radius: var(--radius);
+  background: var(--base-10);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

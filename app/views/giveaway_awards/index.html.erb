@@ -5,6 +5,10 @@
 <% end %>
 
 <main class="giveaway-page crayons-layout crayons-layout--limited-l mx-auto" id="main-content">
+  <nav class="giveaway-nav">
+    <a href="<%= giveaways_path %>">← <%= t("views.giveaways.list.all") %></a>
+  </nav>
+
   <header class="giveaway-heading">
     <h1><%= t("views.giveaways.app.my_games") %></h1>
     <p><%= t("views.giveaways.mine.description") %></p>

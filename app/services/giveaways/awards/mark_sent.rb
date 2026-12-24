@@ -26,7 +26,10 @@ module Giveaways
           sent = current
           nil
         end
-        DeliverAwardWorker.queue(sent) if sent
+        if sent
+          DeliverAwardWorker.queue(sent)
+          Notifications::GiveawayAwardWorker.queue(sent, "sent")
+        end
         error
       end
 

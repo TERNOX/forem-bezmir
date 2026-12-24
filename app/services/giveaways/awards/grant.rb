@@ -24,7 +24,10 @@ module Giveaways
           @member = User.find_by(id: member.id)
           give
         end
-        DeliverAwardWorker.queue(award) if award
+        if award
+          DeliverAwardWorker.queue(award)
+          Notifications::GiveawayAwardWorker.queue(award, "granted")
+        end
         [award, error]
       end
 

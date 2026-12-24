@@ -18,6 +18,7 @@
 
   // With the tag: the reset's `ul[class]` is stronger than a class alone.
   ul.giveaway-facts,
+  ul.giveaway-list,
   ul.giveaway-cards,
   ul.giveaway-awards,
   ul.giveaway-games,
@@ -70,6 +71,100 @@
   p {
     margin-top: var(--su-2);
     color: var(--base-70);
+  }
+}
+
+// The way to the list.
+.giveaway-nav {
+  margin: 0 var(--giveaway-gutter) calc(-1 * var(--su-2));
+
+  a {
+    display: inline-block;
+    padding-block: var(--su-2);
+    font-weight: var(--fw-medium);
+  }
+}
+
+// List of giveaways -----------------------------------------------------------
+
+.giveaway-heading--list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--su-4);
+}
+
+.giveaway-heading__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--su-2);
+}
+
+body:not([data-user-status='logged-in']) .giveaway-for-members {
+  display: none;
+}
+
+.giveaway-list {
+  display: grid;
+  gap: var(--su-4);
+
+  @media (min-width: $breakpoint-s) {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+
+  &__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--giveaway-radius);
+    background: var(--card-bg);
+    box-shadow:
+      0 0 0 1px var(--base-10),
+      0 8px 20px rgba(0, 0, 0, 0.08);
+  }
+
+  &__body {
+    padding: var(--su-4);
+  }
+
+  h3 {
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+
+    a {
+      color: var(--base-100);
+
+      // The whole card leads to the giveaway.
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+      }
+
+      &:hover {
+        color: var(--link-brand-color-hover, var(--accent-brand));
+      }
+
+      &:focus-visible {
+        outline: none;
+
+        &::after {
+          border-radius: var(--giveaway-radius);
+          box-shadow: inset 0 0 0 3px var(--focus, var(--accent-brand));
+        }
+      }
+    }
+  }
+
+  &--finished .giveaway-cover {
+    filter: grayscale(0.8);
+    opacity: 0.7;
   }
 }
 

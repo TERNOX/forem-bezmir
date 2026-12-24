@@ -1,5 +1,13 @@
 ---
 fr:
+  liquid_tags:
+    giveaway_tag:
+      not_found: Distribution introuvable ou pas encore publiée.
+      not_published: Cette distribution n'est pas encore publiée. Publiez-la d'abord, puis ajoutez-la à une publication.
+      raffle: Un tirage au sort ne peut pas encore être ajouté à une publication.
+      text: Trois jeux au hasard pour chacun, à vous de choisir.
+      open: Voir la distribution
+      gone: Cette distribution n'existe plus
   mailers:
     giveaway_mailer:
       award_delivered:
@@ -65,6 +73,23 @@ fr:
       assigned: Quelqu'un l'a déjà reçu, il ne peut donc pas être supprimé
   views:
     giveaways:
+      list:
+        title: Distributions de jeux
+        description: Des clés de jeux et d'autres cadeaux pour les membres de la communauté.
+        all: Toutes les distributions
+        open: Ouvertes en ce moment
+        upcoming: Bientôt
+        finished: Terminées
+        empty_title: Aucune distribution ouverte pour le moment
+        empty_text: La prochaine apparaîtra sur cette page.
+      notification:
+        granted_html: "L'organisateur de la distribution « %{giveaway} » vous offre « %{game} »."
+        sent_html: "Votre prix « %{game} » de la distribution « %{giveaway} » a été envoyé."
+        revoked_html: "Votre prix « %{game} » de la distribution « %{giveaway} » a été annulé."
+        key: Votre clé vous attend sur la page « Mes jeux ».
+        by_hand: "Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite."
+        message: L'organisateur vous a laissé un message. Il vous attend sur la page « Mes jeux ».
+        separately: Cherchez-le dans vos e-mails ou parmi vos cadeaux dans une boutique comme Steam. Si vous ne trouvez pas l'e-mail, vérifiez vos spams.
       show:
         date_format: "%-d %B, %H:%M"
         eyebrow: Distribution de jeux

@@ -102,6 +102,7 @@ RSpec.describe "Giveaways" do
       giveaway.update!(closes_at: 1.minute.ago)
       open_page
       expect(page.at_css(".giveaway-facts").text).to include("Ended on")
+      expect(page.at_css(".giveaway-facts").text).not_to include("Reputation")
       giveaway.cancel
       open_page
       expect(Nokogiri::HTML(response.body).at_css(".giveaway-facts").text).to include("Cancelled")
@@ -152,10 +153,96 @@ RSpec.describe "Giveaways" do
     expect { get "/giveaways/nothing-here" }.to raise_error(ActiveRecord::RecordNotFound)
   end
 
+  describe "the list" do
+    let(:main) { page.at_css("main") }
+
+    def open_list(user = nil)
+      user ? sign_in(user) : sign_out(:user)
+      get "/giveaways"
+    end
+
+    it "is the same page for everybody, not cached, with facts instead of the prizes" do
+      giveaway.publish
+      pages = [nil, create(:user), creator, create(:user, :super_admin)].map do |user|
+        open_list(user)
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Cache-Control"]).to include("no-store")
+        Nokogiri::HTML(response.body).at_css("main").to_html
+      end
+      expect(pages.uniq.size).to eq(1)
+      expect(main.at_css("section h2").text).to eq("Open now")
+      expect(main.at_css("h3 a").to_h).to include("href" => "/giveaways/winter")
+      expect(main.at_css(".giveaway-facts").text).to include("4 of 4 games left", "Reputation from 10")
+      expect(response.body).not_to match(/SECRE|Game 0/)
+      expect(main.at_css(".giveaway-notice, .giveaway-stage, .giveaway-preview")).to be_nil
+    end
+
+    it "doesn't say how many are left before anybody can take one" do
+      giveaway.publish
+      giveaway.update!(opens_at: 1.day.from_now)
+      open_list
+      expect(main.at_css("section").text).to include("Coming soon", "Starts on", "4 games", "Reputation from 10")
+      expect(main.text).not_to include("left")
+    end
+
+    it "has links for members and for people who create giveaways, shown by the browser" do
+      open_list
+      mine = main.at_css('a[href="/giveaways/mine"]')
+      expect(mine["class"]).to include("giveaway-for-members")
+      expect(mine["data-no-instant"]).not_to be_nil
+      manage = main.at_css('a[href="/admin/content_manager/giveaways"]')
+      expect(manage.parent["class"]).to include("hidden", ApplicationPolicy.base_dom_class_for(record: Giveaway,
+                                                                                               query: :create?))
+      expect(page.at_css("title").text).to include("Game giveaways")
+      expect(page.at_css("meta[property='og:url']")["content"]).to end_with("/giveaways")
+      expect(page.at_css("meta[name='description']")["content"]).to include("Game keys")
+      expect(page.at_css("meta[name='robots']")).to be_nil
+    end
+
+    it "says so when nothing is open, and still shows the finished ones" do
+      open_list
+      expect(main.text).to include("No giveaways are open right now")
+      expect(main.css("section")).to be_empty
+
+      giveaway.publish
+      giveaway.cancel
+      open_list
+      again = Nokogiri::HTML(response.body).at_css("main")
+      expect(again.text).to include("No giveaways are open right now")
+      expect(again.at_css("section").text).to include("Finished", "Winter giveaway", "Cancelled")
+    end
+
+    it "is a preview for managers while the feature is off" do
+      giveaway.publish
+      allow(Settings::Giveaways).to receive(:enabled).and_return(false)
+      [nil, create(:user)].each do |user|
+        expect { open_list(user) }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      { creator => true, create(:user, :super_admin) => true, create(:user, :tag_moderator) => false }
+        .each do |user, listed|
+          open_list(user)
+          document = Nokogiri::HTML(response.body)
+          expect(document.at_css(".giveaway-preview").text).to include("switched off")
+          expect(document.at_css('meta[name="robots"]')["content"]).to eq("noindex")
+          expect(document.css(".giveaway-list h3").any?).to eq(listed)
+        end
+    end
+
+    it "is linked from the page of a giveaway and from My games" do
+      giveaway.publish
+      %w[/giveaways/winter /giveaways/mine].each do |path|
+        get path
+        expect(Nokogiri::HTML(response.body).at_css('main a[href="/giveaways"]').text).to include("All giveaways")
+      end
+    end
+  end
+
   describe "texts" do
     let(:locales) do
       %w[uk en fr pt].index_with do |locale|
-        YAML.load_file(Rails.root.join("config/locales/giveaways/#{locale}.yml"))[locale].slice("views", "mailers")
+        YAML.load_file(Rails.root.join("config/locales/giveaways/#{locale}.yml"))[locale]
+          .slice("views", "mailers", "liquid_tags")
       end
     end
 

@@ -1,0 +1,81 @@
+// Fork-only: the picture of a giveaway (giveaways/_cover.html.erb) in the list and
+// in the card of {% giveaway %}: a banner, up to four pictures of prizes, or three
+// closed cards like the ones on the giveaway's page.
+.giveaway-cover {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  overflow: hidden;
+  background: var(--base-10);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+    object-fit: cover;
+  }
+
+  &--2,
+  &--3,
+  &--4 {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 2px;
+  }
+
+  &--4 {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  &--closed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(
+      circle at 50% 120%,
+      hsl(262, 45%, 34%),
+      hsl(248, 45%, 17%) 75%
+    );
+
+    > span {
+      display: grid;
+      place-items: center;
+      width: 22cqi;
+      aspect-ratio: 3 / 4;
+      border: 0.8cqi solid rgba(255, 255, 255, 0.9);
+      border-radius: 2.6cqi;
+      background: linear-gradient(
+        150deg,
+        hsl(248, 52%, 52%),
+        hsl(282, 48%, 34%)
+      );
+      box-shadow: 0 1.5cqi 5cqi rgba(0, 0, 0, 0.35);
+
+      &::after {
+        content: '?';
+        font-size: 11cqi;
+        font-weight: var(--fw-heavy);
+        line-height: 1;
+        color: rgba(255, 255, 255, 0.9);
+      }
+
+      &:first-child {
+        transform: translate(2cqi, 1.6cqi) rotate(-8deg);
+      }
+
+      &:nth-child(2) {
+        z-index: 1;
+      }
+
+      &:last-child {
+        transform: translate(-2cqi, 1.6cqi) rotate(8deg);
+      }
+    }
+  }
+}

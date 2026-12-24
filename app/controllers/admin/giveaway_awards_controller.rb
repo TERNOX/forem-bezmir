@@ -103,7 +103,7 @@ module Admin
     end
 
     def email_notice(award)
-      email_problem(award.user) || "They get an email about it."
+      "They get a notification on the site. #{email_problem(award.user) || 'An email is on its way too.'}"
     end
 
     def send_awards

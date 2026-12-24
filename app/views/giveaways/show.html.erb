@@ -2,27 +2,10 @@
     What the member may do comes as JSON to the app (Giveaways::MemberState). %>
 <% content_for :title, @giveaway.title %>
 <% preview = !Giveaways::Access.public?(@giveaway) %>
-<% canonical = app_url(giveaway_path(@giveaway.slug)) %>
-<% description = giveaway_meta_description(@giveaway) %>
-<% social_image = giveaway_social_image(@giveaway) %>
 <% steps = Giveaways::Tiers.steps(@giveaway) %>
 <% listed_items = giveaway_listed_items(@giveaway, @stock) %>
-<%= content_for :page_meta do %>
-  <link rel="canonical" href="<%= canonical %>" />
-  <meta name="description" content="<%= description %>">
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="<%= canonical %>" />
-  <meta property="og:title" content="<%= @giveaway.title %>" />
-  <meta property="og:description" content="<%= description %>" />
-  <meta property="og:image" content="<%= social_image %>" />
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="<%= @giveaway.title %>">
-  <meta name="twitter:description" content="<%= description %>">
-  <meta name="twitter:image:src" content="<%= social_image %>">
-  <% if preview %>
-    <meta name="robots" content="noindex">
-  <% end %>
-<% end %>
+<%= render "giveaways/meta", title: @giveaway.title, description: giveaway_meta_description(@giveaway),
+                             path: giveaway_path(@giveaway.slug), image: giveaway_social_image(@giveaway), hidden: preview %>
 
 <main class="giveaway-page crayons-layout crayons-layout--limited-l mx-auto" id="main-content">
   <% if preview %>
@@ -30,6 +13,10 @@
       <%= Settings::Giveaways.enabled ? t("views.giveaways.show.preview_draft") : t("views.giveaways.show.preview_disabled") %>
     </p>
   <% end %>
+
+  <nav class="giveaway-nav">
+    <a href="<%= giveaways_path %>">← <%= t("views.giveaways.list.all") %></a>
+  </nav>
 
   <header class="giveaway-hero">
     <% if @giveaway.banner_image? %>
@@ -42,7 +29,9 @@
         <div class="giveaway-hero__description text-styles"><%= sanitize @giveaway.description_html %></div>
       <% end %>
       <ul class="giveaway-facts">
-        <% giveaway_facts(@giveaway, @stock).each do |fact| %>
+        <% total = @stock.values.sum(Giveaways::Stock::NONE) %>
+        <% phase = @giveaway.phase(in_stock: total.available.positive?) %>
+        <% giveaway_facts(@giveaway, phase: phase, stock: total).each do |fact| %>
           <li><%= fact %></li>
         <% end %>
       </ul>

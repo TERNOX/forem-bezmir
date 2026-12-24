@@ -6,8 +6,8 @@ module UnifiedEmbed
       instance
     end
 
-    def self.register(klass, regexp:, skip_validation: false)
-      instance.register(klass, regexp: regexp, skip_validation: skip_validation)
+    def self.register(klass, regexp:, skip_validation: false, first: false)
+      instance.register(klass, regexp: regexp, skip_validation: skip_validation, first: first)
     end
 
     def self.find_handler_for(link:)
@@ -22,8 +22,11 @@ module UnifiedEmbed
       @registry = []
     end
 
-    def register(klass, regexp:, skip_validation: false)
-      @registry << { regexp: regexp, klass: klass, skip_validation: skip_validation }
+    # @param first [Boolean] Fork-only: is asked before the others, for links to a part of this
+    #   site. ForemTag takes every link to the site and loads earlier than most tags.
+    def register(klass, regexp:, skip_validation: false, first: false)
+      handler = { regexp: regexp, klass: klass, skip_validation: skip_validation }
+      first ? @registry.unshift(handler) : @registry.push(handler)
     end
 
     def find_handler_for(link:)

@@ -1,0 +1,17 @@
+module Notifications
+  # Fork-only: what other people did with a member's giveaway prize. A game the
+  # member picked is no news to them.
+  module GiveawayAwards
+    # What happened => states of the prize in which that is still news: a job that
+    # runs late must not announce a prize that was taken back since.
+    #
+    # For another event (a checked prize is approved or rejected, a raffle is won) add
+    # it here, its texts to views.giveaways.notification, and queue
+    # Notifications::GiveawayAwardWorker once the change is committed.
+    ACTIONS = {
+      "granted" => %w[pending delivered],
+      "sent" => %w[delivered],
+      "revoked" => %w[revoked]
+    }.freeze
+  end
+end

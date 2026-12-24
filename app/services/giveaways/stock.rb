@@ -6,7 +6,13 @@ module Giveaways
       def total
         available + paused + assigned + void
       end
+
+      def +(other)
+        self.class.new(**to_h.merge(other.to_h) { |_name, one, another| one + another })
+      end
     end
+
+    NONE = Counts.new(available: 0, paused: 0, assigned: 0, void: 0).freeze
 
     module_function
 
@@ -21,7 +27,7 @@ module Giveaways
     end
 
     def count(units, key)
-      stock = Hash.new { |hash, id| hash[id] = Counts.new(available: 0, paused: 0, assigned: 0, void: 0) }
+      stock = Hash.new { |hash, id| hash[id] = NONE.dup }
       units.joins(:item).group("giveaway_units.#{key}", "giveaway_units.status", "giveaway_items.active").count
         .each do |(id, status, active), number|
           name = status == "available" && !active ? :paused : status.to_sym
