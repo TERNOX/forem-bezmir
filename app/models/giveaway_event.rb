@@ -1,0 +1,22 @@
+# Fork-only: one line of the giveaway log ("who got, did or saw what").
+# Append-only; written through Giveaways::Log. Never holds a key or a gift message.
+class GiveawayEvent < ApplicationRecord
+  ACTIONS = %w[
+    giveaway_published giveaway_cancelled giveaway_settings_changed giveaway_deleted
+    keys_imported prizes_added item_deleted unit_voided unit_deleted key_revealed_by_admin keys_exported
+    offer_drawn rerolled award_created award_held award_approved award_rejected award_delivered winner_email_sent
+    key_revealed fulfilment_requested gift_sent award_revoked credits_spent credits_refunded
+    raffle_entered raffle_left raffle_drawn
+    claim_blocked member_blocked member_unblocked member_banned member_unbanned user_removed user_merged
+  ].freeze
+
+  belongs_to :giveaway, optional: true, inverse_of: :events
+  belongs_to :user, optional: true
+  belongs_to :actor, class_name: "User", optional: true
+
+  validates :action, inclusion: { in: ACTIONS }
+
+  def readonly?
+    persisted?
+  end
+end
