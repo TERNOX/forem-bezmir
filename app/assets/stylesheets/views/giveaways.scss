@@ -1,0 +1,697 @@
+// Fork-only: the member's side of game giveaways: /giveaways/:slug and "My games".
+// Colours come from crayons variables, so the night theme needs almost nothing.
+@import '../config/import';
+
+.giveaway-page,
+.giveaway-confirm {
+  --giveaway-radius: 14px;
+}
+
+.giveaway-page {
+  --giveaway-gutter: var(--su-3);
+  padding: var(--su-4) 0 var(--su-9);
+
+  @media (min-width: $breakpoint-s) {
+    --giveaway-gutter: 0px;
+    padding-inline: var(--su-4);
+  }
+
+  // With the tag: the reset's `ul[class]` is stronger than a class alone.
+  ul.giveaway-facts,
+  ul.giveaway-cards,
+  ul.giveaway-awards,
+  ul.giveaway-games,
+  ul.giveaway-winners,
+  ul.giveaway-rules__notes {
+    margin-top: var(--su-4);
+  }
+
+  // "My games"
+  > .giveaway-app > ul.giveaway-awards {
+    margin: 0 var(--giveaway-gutter);
+  }
+
+  // Titles that take the focus after an action are read out, not operated.
+  h2[tabindex='-1']:focus,
+  code[tabindex='-1']:focus {
+    outline: none;
+  }
+
+  .giveaway-reroll__button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--su-2);
+  }
+}
+
+.giveaway-page,
+.giveaway-confirm {
+  .crayons-btn[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.giveaway-preview {
+  margin: 0 var(--giveaway-gutter) var(--su-4);
+}
+
+.giveaway-heading {
+  margin: var(--su-4) var(--giveaway-gutter) var(--su-6);
+
+  h1 {
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-heavy);
+    line-height: var(--lh-tight);
+  }
+
+  p {
+    margin-top: var(--su-2);
+    color: var(--base-70);
+  }
+}
+
+// Hero ------------------------------------------------------------------------
+
+.giveaway-hero {
+  overflow: hidden;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-0);
+
+  @media (min-width: $breakpoint-s) {
+    border-radius: var(--giveaway-radius);
+  }
+
+  &__banner {
+    display: block;
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+  }
+
+  &__content {
+    padding: var(--su-6) var(--su-4);
+    background: radial-gradient(
+      120% 160% at 100% 0%,
+      rgba(var(--accent-brand-rgb), 0.18),
+      transparent 60%
+    );
+
+    @media (min-width: $breakpoint-s) {
+      padding: var(--su-7) var(--su-8);
+    }
+  }
+
+  &__eyebrow {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-bold);
+    color: var(--accent-brand);
+  }
+
+  &__title {
+    font-size: var(--fs-3xl);
+    font-weight: var(--fw-heavy);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    color: var(--base-100);
+
+    @media (min-width: $breakpoint-s) {
+      font-size: var(--fs-4xl);
+    }
+  }
+
+  &__description {
+    margin-top: var(--su-3);
+    max-width: 70ch;
+    color: var(--base-80);
+  }
+}
+
+.giveaway-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--su-2);
+
+  li {
+    padding: var(--su-1) var(--su-3);
+    border-radius: 999px;
+    background: var(--base-10);
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--base-80);
+  }
+}
+
+// The app ------------------------------------------------------------------------
+
+.giveaway-app {
+  // The height of the closed cards, so that nothing jumps while it loads.
+  min-height: 320px;
+  margin-top: var(--su-6);
+}
+
+.giveaway-notice {
+  margin: 0 var(--giveaway-gutter);
+
+  > .crayons-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--su-3);
+    margin-bottom: var(--su-6);
+
+    p {
+      flex: 1 1 240px;
+    }
+  }
+}
+
+.giveaway-section {
+  margin: 0 var(--giveaway-gutter) var(--su-8);
+
+  h2 {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    color: var(--base-100);
+  }
+
+  &__lead {
+    margin-top: var(--su-1);
+    color: var(--base-70);
+  }
+
+  &__footer {
+    margin-top: var(--su-4);
+    color: var(--base-70);
+  }
+}
+
+// Closed cards: before the member opens theirs, while loading, and behind every
+// "you can't take part because ..."
+.giveaway-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--su-3);
+  margin: 0 var(--giveaway-gutter) var(--su-8);
+  text-align: center;
+
+  &__cards {
+    display: flex;
+    justify-content: center;
+    padding: var(--su-3) 0 var(--su-4);
+
+    span {
+      display: grid;
+      place-items: center;
+      width: clamp(92px, 25vw, 150px);
+      aspect-ratio: 3 / 4;
+      border: 4px solid var(--card-bg);
+      border-radius: var(--giveaway-radius);
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.07) 0 8px,
+          transparent 8px 16px
+        ),
+        linear-gradient(150deg, hsl(248, 52%, 46%), hsl(282, 48%, 30%));
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.2),
+        0 10px 24px rgba(0, 0, 0, 0.18);
+
+      &::after {
+        content: '?';
+        font-size: clamp(36px, 10vw, 60px);
+        font-weight: var(--fw-heavy);
+        line-height: 1;
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      &:first-child {
+        transform: translate(12px, 8px) rotate(-7deg);
+      }
+
+      &:nth-child(2) {
+        z-index: 1;
+      }
+
+      &:last-child {
+        transform: translate(-12px, 8px) rotate(7deg);
+      }
+    }
+  }
+
+  &__title {
+    max-width: 34ch;
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+    color: var(--base-100);
+  }
+
+  p {
+    max-width: 56ch;
+    text-wrap: pretty;
+    color: var(--base-70);
+  }
+
+  .crayons-btn {
+    margin-top: var(--su-2);
+  }
+
+  &--over &__cards span {
+    filter: grayscale(1);
+    opacity: 0.45;
+  }
+}
+
+.giveaway-cards {
+  display: grid;
+  gap: var(--su-4);
+
+  @media (min-width: $breakpoint-s) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  &--leaving .giveaway-card {
+    opacity: 0.45;
+  }
+}
+
+.giveaway-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--giveaway-radius);
+  background: var(--card-bg);
+  box-shadow:
+    0 0 0 1px var(--base-10),
+    0 8px 20px rgba(0, 0, 0, 0.08);
+  transition: opacity 0.2s ease-out;
+
+  .giveaway-picture {
+    border-radius: 0;
+  }
+
+  &--gone .giveaway-picture {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--su-1);
+    padding: var(--su-4);
+  }
+
+  &__title {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    overflow-wrap: anywhere;
+    color: var(--base-100);
+  }
+
+  &__note {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+  }
+
+  &__store {
+    padding-block: var(--su-1);
+    font-size: var(--fs-s);
+  }
+
+  &__state {
+    margin-top: auto;
+    padding-top: var(--su-3);
+    font-weight: var(--fw-medium);
+    color: var(--base-70);
+  }
+
+  // At the same height in all three cards.
+  &__take {
+    width: 100%;
+    margin-top: auto;
+  }
+
+  &__body > :has(+ .giveaway-card__take) {
+    margin-bottom: var(--su-3);
+  }
+}
+
+.giveaway-reroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--su-2) var(--su-4);
+  margin-top: var(--su-5);
+
+  @media (min-width: $breakpoint-s) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  &__left {
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+    color: var(--base-90);
+  }
+
+  &__hint {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .giveaway-card--dealt {
+    animation: giveaway-deal 0.45s cubic-bezier(0.2, 0, 0, 1) backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.09s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.18s;
+    }
+  }
+
+  .giveaway-stage--busy .giveaway-stage__cards {
+    animation: giveaway-breathe 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes giveaway-deal {
+    from {
+      opacity: 0;
+      transform: perspective(900px) translateY(20px) rotateY(50deg);
+    }
+  }
+
+  @keyframes giveaway-breathe {
+    to {
+      opacity: 0.6;
+    }
+  }
+}
+
+// The question before a game is taken
+.giveaway-confirm {
+  text-align: center;
+
+  // A card over the page on a phone too, not a page of its own.
+  .crayons-modal__box {
+    width: calc(100% - 2 * var(--su-3));
+    max-width: 480px;
+    height: auto;
+    max-height: calc(100% - var(--su-6));
+    border-radius: var(--giveaway-radius);
+  }
+
+  .crayons-modal__box__body {
+    margin-top: 0;
+    padding: var(--su-5);
+  }
+
+  .giveaway-picture {
+    max-width: 320px;
+    margin: 0 auto var(--su-4);
+  }
+
+  &__title {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    outline: none;
+  }
+
+  p {
+    margin-top: var(--su-2);
+    text-wrap: pretty;
+    color: var(--base-80);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--su-2);
+    margin-top: var(--su-5);
+  }
+}
+
+// Prizes the member has -------------------------------------------------------------
+
+.giveaway-awards {
+  display: grid;
+  gap: var(--su-4);
+}
+
+.giveaway-award {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--giveaway-radius);
+  background: var(--card-bg);
+  box-shadow:
+    0 0 0 1px var(--base-10),
+    0 8px 20px rgba(0, 0, 0, 0.08);
+
+  @media (min-width: $breakpoint-s) {
+    grid-template-columns: minmax(200px, 300px) 1fr;
+    align-items: start;
+    gap: var(--su-5);
+    padding: var(--su-4);
+  }
+
+  .giveaway-picture {
+    border-radius: 0;
+
+    @media (min-width: $breakpoint-s) {
+      // The card's radius less its padding would be too sharp for a picture.
+      border-radius: var(--radius);
+    }
+  }
+
+  &--revoked .giveaway-picture {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--su-2);
+    min-width: 0;
+    padding: var(--su-4);
+
+    @media (min-width: $breakpoint-s) {
+      padding: var(--su-1) 0;
+    }
+  }
+
+  &__title {
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-tight);
+    overflow-wrap: anywhere;
+    color: var(--base-100);
+  }
+
+  &__hint {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+  }
+
+  &__status {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+
+    &--error {
+      color: var(--accent-danger);
+    }
+  }
+}
+
+.giveaway-key {
+  margin-top: var(--su-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--su-2);
+
+  code {
+    padding: var(--su-2) var(--su-3);
+    border: 1px dashed var(--base-40);
+    border-radius: var(--radius);
+    background: var(--base-10);
+    font-family: var(--ff-monospace);
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    overflow-wrap: anywhere;
+    user-select: all;
+    color: var(--base-100);
+  }
+
+  p {
+    flex-basis: 100%;
+  }
+}
+
+.giveaway-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--su-2);
+  width: 100%;
+
+  label {
+    font-weight: var(--fw-medium);
+  }
+}
+
+// The rest of the page ---------------------------------------------------------------
+
+.giveaway-rules {
+  display: grid;
+  gap: var(--su-6) var(--su-8);
+  margin-top: var(--su-4);
+
+  @media (min-width: $breakpoint-m) {
+    grid-template-columns: 3fr 2fr;
+  }
+
+  &__steps {
+    display: grid;
+    align-content: start;
+    gap: var(--su-4);
+    counter-reset: giveaway-step;
+    color: var(--base-80);
+
+    li {
+      position: relative;
+      padding-inline-start: var(--su-8);
+      counter-increment: giveaway-step;
+
+      &::before {
+        content: counter(giveaway-step);
+        position: absolute;
+        inset-inline-start: 0;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: rgba(var(--accent-brand-rgb), 0.15);
+        font-weight: var(--fw-bold);
+        color: var(--base-100);
+      }
+    }
+
+    strong {
+      display: block;
+      color: var(--base-100);
+    }
+  }
+
+  &__tiers {
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      padding-bottom: var(--su-2);
+      font-weight: var(--fw-bold);
+      text-align: start;
+      color: var(--base-100);
+    }
+
+    th,
+    td {
+      padding: var(--su-2) var(--su-2) var(--su-2) 0;
+      border-bottom: 1px solid var(--base-20);
+      font-weight: var(--fw-normal);
+      text-align: start;
+    }
+
+    thead th {
+      font-size: var(--fs-s);
+      color: var(--base-70);
+    }
+
+    p {
+      margin-top: var(--su-3);
+      font-size: var(--fs-s);
+      color: var(--base-70);
+    }
+  }
+
+  &__notes {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+  }
+}
+
+.giveaway-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--su-4) var(--su-3);
+
+  &__title {
+    display: block;
+    margin-top: var(--su-1);
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    line-height: var(--lh-tight);
+    overflow-wrap: anywhere;
+  }
+
+  &__state {
+    font-size: var(--fs-s);
+    color: var(--base-70);
+  }
+
+  &__gone .giveaway-picture {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+}
+
+.giveaway-winners {
+  @media (min-width: $breakpoint-s) {
+    columns: 2;
+    column-gap: var(--su-8);
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--su-3);
+    padding: var(--su-2) 0;
+    border-bottom: 1px solid var(--base-20);
+    break-inside: avoid;
+  }
+
+  a,
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    text-align: end;
+    color: var(--base-70);
+  }
+}

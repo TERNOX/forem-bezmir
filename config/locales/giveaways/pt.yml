@@ -1,5 +1,16 @@
 ---
 pt:
+  mailers:
+    giveaway_mailer:
+      award_delivered:
+        subject: "Sua chave: %{game}"
+        greeting: "Olá, %{name}!"
+        taken: "Você pegou “%{game}” na distribuição “%{giveaway}”."
+        key: "Aqui está a sua chave:"
+        activate: Ativar na Steam
+        keep: Não mostre este e-mail a ninguém até ativar a chave. Ela só funciona uma vez.
+        on_site: Sua chave está esperando na página “Meus jogos”.
+        my_games: Meus jogos
   models:
     giveaway:
       closes_before_opens: deve ser posterior à abertura
@@ -15,3 +26,157 @@ pt:
       has_awards: Alguém já recebeu este prêmio. Desative-o em vez de excluir
     giveaway_unit:
       assigned: Alguém já recebeu este item, por isso ele não pode ser excluído
+  views:
+    giveaways:
+      show:
+        date_format: "%-d de %B, %H:%M"
+        eyebrow: Distribuição de jogos
+        meta_description: "Distribuição de jogos “%{title}”. Abra três jogos aleatórios e pegue um."
+        preview_draft: "Prévia: a distribuição ainda não foi publicada, os membros não veem esta página."
+        preview_disabled: "Prévia: as distribuições estão desligadas no site, os membros não veem esta página."
+        noscript: Ative o JavaScript para participar.
+        opens: "Começa em %{date}"
+        until: "Aberta até %{date}"
+        closed: "Terminou em %{date}"
+        cancelled: Cancelada
+        left:
+          one: "Resta %{left} de %{count} jogo"
+          other: "Restam %{left} de %{count} jogos"
+        none_left: Todos os jogos já foram
+        from_reputation: "Reputação a partir de %{count}"
+        rules_title: Como funciona
+        step_open: Abra três jogos.
+        step_open_text: Eles são aleatórios e cada um recebe os seus. Nada fica reservado, então alguém mais rápido pode pegar um jogo da sua tela.
+        step_reroll: Não gostou? Troque as cartas.
+        step_reroll_text: Outros jogos entram no lugar delas.
+        rerolls_daily: As trocas se renovam todos os dias.
+        rerolls_cap:
+          one: "No máximo %{count} troca por dia."
+          other: "No máximo %{count} trocas por dia."
+        step_take: Pegue um jogo.
+        step_take_text: A escolha é final, não dá para devolver nem trocar o jogo. Seus prêmios ficam sempre na página “Meus jogos”.
+        key_in_email: A chave também chega por e-mail.
+        tiers_title: O que a reputação dá
+        tier_reputation: Reputação
+        tier_rerolls: Trocas
+        tier_games: Jogos
+        tier_from: "a partir de %{value}"
+        reputation_hint: A reputação cresce quando curtem seus posts e comentários. Ela vale na hora, mesmo no meio da distribuição.
+        extra_delay:
+          one: "O segundo jogo e os seguintes abrem %{count} hora depois do início."
+          other: "O segundo jogo e os seguintes abrem %{count} horas depois do início."
+        account_cutoff: "Participam contas criadas antes de %{date}."
+        winners_public: Todos veem nesta página quem pegou qual jogo.
+        games_title: O que tem aqui
+        game_gone: Já foi
+        winners_title: Quem pegou o quê
+      mine:
+        description: Tudo o que você pegou nas distribuições. Só você vê as chaves.
+        noscript: Ative o JavaScript para ver seus jogos.
+      app:
+        loading: Carregando…
+        retry: Tentar de novo
+        reload: Recarregar a página
+        sign_in: Entrar
+        games_to_take:
+          one: "%{count} jogo"
+          other: "%{count} jogos"
+        games:
+          one: "%{count} jogo"
+          other: "%{count} jogos"
+        rerolls:
+          one: "%{count} troca"
+          other: "%{count} trocas"
+        open_title: Três jogos esperam por você
+        open_button: Abrir meus três jogos
+        opening: Abrindo…
+        allowance: "Com reputação %{reputation} você pode pegar %{games} e tem %{rerolls}."
+        allowance_no_rerolls: "Com reputação %{reputation} você pode pegar %{games}."
+        next_tier: "A partir da reputação %{reputation}: %{games} e %{rerolls}."
+        next_tier_games: "A partir da reputação %{reputation} você pode pegar %{games} desta distribuição."
+        choose_title: Escolha um jogo
+        choose_more_title: Você pode pegar mais
+        choose_hint: "Você pode pegar %{games}. A escolha é final."
+        offer_announcement: "Suas cartas: %{games}."
+        take: Pegar
+        taking: Pegando…
+        manual_prize: Enviado à mão
+        store_link: Na loja
+        new_tab: abre em nova aba
+        gone: Acabou agora
+        confirm_title: "Pegar “%{title}”?"
+        confirm_last: Este é o último jogo que você pode pegar nesta distribuição.
+        confirm_only: Você pode pegar só um jogo desta distribuição.
+        confirm_more: "Depois disso você ainda pode pegar %{games}."
+        confirm_final: Não dá para devolver nem trocar por outro.
+        confirm_key: Você recebe a chave na hora.
+        confirm_manual: Este prêmio é enviado à mão, então não chega na hora.
+        confirm_yes: Sim, pegar
+        confirm_no: Vou pensar
+        reroll: Trocar cartas
+        rerolling: Trocando…
+        rerolls_left: "Você ainda tem %{rerolls}."
+        rerolls_left_today: "Você ainda tem %{rerolls}, hoje pode usar %{today}."
+        rerolls_tomorrow: "Por hoje é só. Você ainda tem %{rerolls}, volte amanhã."
+        rerolls_renew: Por hoje é só. Amanhã você recebe novas trocas.
+        rerolls_none: Suas trocas acabaram.
+        rerolls_zero: Com a sua reputação ainda não há trocas.
+        no_other_games: Não restam outros jogos, então não há o que trocar.
+        extra_wait: "O próximo jogo pode ser pego a partir de %{date}, horário de Kyiv. As cartas já estão aqui."
+        nothing_left: Não restam outros jogos para você aqui.
+        swapped: "Um dos jogos já foi. Suas cartas agora: %{games}."
+        sold_out: "Alguém acabou de pegar “%{title}”. Nenhuma troca foi gasta, escolha outro jogo."
+        sold_out_last: "Alguém acabou de pegar “%{title}”."
+        taken: "Pronto! Você pegou “%{title}”."
+        award_title: Seu jogo
+        awards_title: Seus jogos
+        done: É tudo o que você pode pegar nesta distribuição.
+        my_games: Meus jogos
+        key_email: A chave também chega ao seu e-mail.
+        show_key: Mostrar a chave
+        showing_key: Buscando a chave…
+        key_label: "Chave de “%{title}”"
+        copy_key: Copiar
+        key_copied: Chave copiada.
+        copy_failed: Não foi possível copiar. Selecione a chave e copie à mão.
+        activate_steam: Ativar na Steam
+        activate_elsewhere: "Ative a chave em %{platform}."
+        status_held: Um moderador ainda está verificando este prêmio.
+        status_pending: Este prêmio é enviado à mão. Ainda não foi enviado.
+        status_sent: Este prêmio foi enviado.
+        status_revoked: Este prêmio foi cancelado.
+        note_label: O que precisamos saber para enviar o prêmio? (opcional)
+        note_save: Salvar
+        note_saving: Salvando…
+        note_saved: Salvo.
+        from_giveaway: Distribuição
+        mine_empty: Nada por aqui ainda. Um jogo que você pegar em uma distribuição vai aparecer aqui.
+        mine_sign_in: Entre para ver seus jogos.
+        reason_preview: As cartas vão ficar assim. Pode olhar tudo, mas aqui não dá para pegar nada.
+        reason_preview_empty: Adicione prêmios na administração para ver exemplos de cartas aqui.
+        reason_cancelled: Esta distribuição foi cancelada.
+        reason_upcoming: "A distribuição começa em %{date}, horário de Kyiv. Volte para abrir seus três jogos!"
+        reason_closed: A distribuição terminou.
+        reason_exhausted: Todos os jogos já foram.
+        reason_sign_in: Entre para abrir seus três jogos.
+        reason_unconfirmed: Confirme seu e-mail para participar. O link está na mensagem que você recebeu depois do cadastro.
+        reason_restricted: Sua conta não pode participar de distribuições no momento. Se for um engano, escreva para a equipe do site.
+        reason_blocked: Sua conta não pode participar desta distribuição. Se for um engano, escreva para a equipe do site.
+        reason_own_giveaway: Esta distribuição é sua, então você não pode pegar jogos dela.
+        reason_staff: Administradores não participam desta distribuição.
+        reason_low_reputation: "É preciso ter reputação %{required}, você tem %{current}. Ela cresce quando curtem seus posts e comentários."
+        reason_account_too_new: "Só participam desta distribuição contas criadas antes de %{date}. Venha na próxima!"
+        error_sign_in: Você saiu da conta. Entre de novo, suas cartas e jogos continuam aqui.
+        error_not_offered: Este jogo não está mais entre suas cartas. Escolha um dos que estão na tela.
+        error_limit_reached: Você já pegou tudo o que podia nesta distribuição.
+        error_no_rerolls: Você não tem trocas no momento.
+        error_no_offer: Abra primeiro seus três jogos.
+        error_not_eligible: Você não pode participar desta distribuição no momento.
+        error_rate_limited: Muitas tentativas seguidas. Espere um minuto e tente de novo.
+        error_try_again: Está muito cheio agora. Tente de novo em alguns segundos.
+        error_offline: Sem conexão com o site. Verifique a internet e tente de novo.
+        error_session: Esta página está desatualizada. Recarregue e tente de novo.
+        error_gone: Isto não está disponível agora. Recarregue a página.
+        error_not_ready: Algo mudou neste prêmio. Recarregue a página.
+        error_unreadable: Não foi possível ler a chave. O prêmio continua seu, escreva para a equipe do site.
+        error_generic: Algo deu errado. Tente de novo.

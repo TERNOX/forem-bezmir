@@ -1,0 +1,55 @@
+# Fork-only: "My games", the prizes a member got in giveaways, and the only
+# place on the site where a member sees a key (#reveal).
+class GiveawayAwardsController < ApplicationController
+  include GiveawayRequests
+
+  before_action -> { not_found unless Settings::Giveaways.enabled || Giveaways::Access.creator?(current_user) }
+  limit_requests to: 20, only: %i[reveal update]
+  before_action :set_award, only: %i[reveal update]
+
+  # GET /giveaways/mine: the page is the same for everybody and loads its data as JSON.
+  def index
+    respond_to do |format|
+      format.html
+      format.json { render json: { signedIn: current_user.present?, awards: awards_json } }
+    end
+  end
+
+  # POST /giveaways/awards/:id/reveal
+  def reveal
+    result = Giveaways::RevealAward.call(@award, current_user)
+    return render json: { error: result.error }, status: :unprocessable_entity if result.error
+
+    render json: { code: result.code, activateUrl: result.activation_url }
+  end
+
+  # PATCH /giveaways/awards/:id  { winner_note: }
+  # What the member wants to tell about a prize that is not sent yet.
+  def update
+    note = params[:winner_note].to_s.strip.first(GiveawayAward::WINNER_NOTE_LENGTH)
+    saved = @award.with_lock do
+      @award.pending? && @award.user_id == current_user.id && @award.update!(winner_note: note.presence)
+    end
+    return render json: { error: "not_ready" }, status: :unprocessable_entity unless saved
+
+    render json: Giveaways::Cards.award(@award)
+  end
+
+  private
+
+  def set_award
+    return render json: { error: "sign_in" }, status: :unauthorized unless current_user
+
+    @award = GiveawayAward.find_by!(id: params[:id], user_id: current_user.id)
+  end
+
+  def awards_json
+    return [] unless current_user
+
+    awards = GiveawayAward.where(user_id: current_user.id).includes(:giveaway, item: :game)
+    awards.order(created_at: :desc, id: :desc).map do |award|
+      Giveaways::Cards.award(award).merge(takenAt: award.created_at.iso8601, giveawayTitle: award.giveaway.title,
+                                          giveawayUrl: giveaway_path(award.giveaway.slug))
+    end
+  end
+end

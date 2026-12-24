@@ -1,0 +1,18 @@
+<%# Fork-only: "My games". The same HTML for everybody; the member's prizes come as JSON (GiveawayAwardsController#index). %>
+<% content_for :title, t("views.giveaways.app.my_games") %>
+<%= content_for :page_meta do %>
+  <meta name="robots" content="noindex">
+<% end %>
+
+<main class="giveaway-page crayons-layout crayons-layout--limited-l mx-auto" id="main-content">
+  <header class="giveaway-heading">
+    <h1><%= t("views.giveaways.app.my_games") %></h1>
+    <p><%= t("views.giveaways.mine.description") %></p>
+  </header>
+  <div id="my-giveaway-games" class="giveaway-app"
+       data-giveaway="<%= { url: my_giveaway_awards_path(format: :json), locale: I18n.locale, strings: t("views.giveaways.app") }.to_json %>">
+    <noscript><p class="p-4"><%= t("views.giveaways.mine.noscript") %></p></noscript>
+  </div>
+</main>
+
+<%= javascript_include_tag "giveaway", defer: true %>

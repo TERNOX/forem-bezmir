@@ -199,7 +199,11 @@ Rails.application.routes.draw do
     get "vote/:slug/u/:username/:token", to: "voting_ballots#share", as: :voting_share
     get "vote/:slug/u/:username/:token/image", to: "voting_ballots#image", as: :voting_share_image
     get "vote/:slug/u/:username/:token/preview", to: "voting_ballots#preview", as: :voting_share_preview
-    # Fork-only: game key giveaways, the member's side (JSON).
+    # Fork-only: game key giveaways, the member's side.
+    get "giveaways/mine", to: "giveaway_awards#index", as: :my_giveaway_awards
+    post "giveaways/awards/:id/reveal", to: "giveaway_awards#reveal", as: :reveal_giveaway_award
+    patch "giveaways/awards/:id", to: "giveaway_awards#update", as: :giveaway_award
+    get "giveaways/:slug", to: "giveaways#show", as: :giveaway
     get "giveaways/:slug/state", to: "giveaway_participations#show", as: :giveaway_state
     post "giveaways/:slug/offer", to: "giveaway_participations#offer", as: :giveaway_offer
     post "giveaways/:slug/reroll", to: "giveaway_participations#reroll", as: :giveaway_reroll

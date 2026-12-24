@@ -58,19 +58,14 @@ module Giveaways
     def cards(offer)
       items = giveaway.items.includes(:game).where(id: offer.item_ids).index_by(&:id)
       offer.item_ids.filter_map { |id| items[id] }.map do |item|
-        picture(item).merge(platform: item.platform, note: item.note, delivery: item.delivery,
-                            storeUrl: item.store_link, available: offer.candidates.include?(item.id))
+        Cards.prize(item).merge(available: offer.candidates.include?(item.id))
       end
     end
 
     def awards
       giveaway.awards.current.where(user_id: user.id).includes(item: :game).order(:slot).map do |award|
-        picture(award.item).merge(id: award.id, status: award.status, delivery: award.item.delivery)
+        Cards.award(award)
       end
-    end
-
-    def picture(item)
-      { itemId: item.id, title: item.title, imageUrl: item.image_url, placeholderTone: item.placeholder_tone }
     end
   end
 end
