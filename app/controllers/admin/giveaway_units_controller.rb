@@ -81,12 +81,13 @@ module Admin
         csv << ["Game", "Platform", "Steam app", "Key"]
         units.each do |unit|
           item = unit.item
-          csv << [spreadsheet_text(item.title), item.platform, item.steam_app_id, unit.code]
+          csv << [spreadsheet_text(item.title), item.platform, item.steam_app_id, spreadsheet_text(unit.code)]
         end
       end
     end
 
-    # A title starting with one of these would run as a formula in a spreadsheet.
+    # A title or a key starting with one of these would run as a formula in a
+    # spreadsheet. Keys normally start with a letter or a digit and stay as they are.
     def spreadsheet_text(text)
       text.start_with?("=", "+", "-", "@") ? "'#{text}" : text
     end

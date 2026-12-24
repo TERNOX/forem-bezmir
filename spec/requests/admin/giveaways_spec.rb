@@ -397,6 +397,13 @@ RSpec.describe "Admin::Giveaways" do
       expect(giveaway.events.last).to have_attributes(action: "keys_exported", data: include("keys" => 1))
     end
 
+    it "never lets a pasted key run as a formula in a downloaded file" do
+      import(text: "Hades | =1+1+1 | +2+2+2 | -3+3+3 | @SUM(1)")
+      post export_admin_giveaway_giveaway_units_path(giveaway)
+
+      expect(CSV.parse(response.body, headers: true).pluck("Key")).to eq(%w['=1+1+1 '+2+2+2 '-3+3+3 '@SUM(1)])
+    end
+
     it "puts aside and deletes unused keys, never given ones" do
       import
       first, second = giveaway.units.order(:id)
