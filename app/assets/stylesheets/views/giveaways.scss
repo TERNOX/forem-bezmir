@@ -543,6 +543,15 @@
     color: var(--base-100);
   }
 
+  // Written by a person: a code, a link, a few lines of text.
+  &--message code {
+    flex-basis: 100%;
+    font-family: inherit;
+    font-size: var(--fs-base);
+    font-weight: var(--fw-normal);
+    white-space: pre-line;
+  }
+
   p {
     flex-basis: 100%;
   }

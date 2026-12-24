@@ -12,8 +12,10 @@ const PLATFORMS = {
   switch: 'Nintendo eShop',
 };
 
-// The key exists only here, in memory, after the member asked for it.
-const KeyBox = ({ award, texts: { msg, errorText } }) => {
+// The key, or what the organizer wrote about a gift, exists only here, in
+// memory, after the member asked for it.
+const SecretBox = ({ award, texts: { msg, errorText } }) => {
+  const kind = award.delivery === 'manual' ? 'message' : 'key';
   const [secret, setSecret] = useState(null);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState(null);
@@ -38,7 +40,7 @@ const KeyBox = ({ award, texts: { msg, errorText } }) => {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(secret.code);
-      setStatus({ text: msg('key_copied') });
+      setStatus({ text: msg(`${kind}_copied`) });
     } catch (_) {
       window.getSelection()?.selectAllChildren(codeRef.current);
       setStatus({ error: true, text: msg('copy_failed') });
@@ -55,12 +57,12 @@ const KeyBox = ({ award, texts: { msg, errorText } }) => {
   return (
     <Fragment>
       {secret ? (
-        <div className="giveaway-key">
+        <div className={`giveaway-key giveaway-key--${kind}`}>
           <code
             ref={codeRef}
             tabIndex={-1}
             role="group"
-            aria-label={`${msg('key_label', { title: award.title })}: ${secret.code}`}
+            aria-label={`${msg(`${kind}_label`, { title: award.title })}: ${secret.code}`}
           >
             {secret.code}
           </code>
@@ -83,7 +85,7 @@ const KeyBox = ({ award, texts: { msg, errorText } }) => {
               <span className="screen-reader-only">{` (${msg('new_tab')})`}</span>
             </a>
           )}
-          {PLATFORMS[award.platform] && (
+          {kind === 'key' && PLATFORMS[award.platform] && (
             <p className="giveaway-award__hint">
               {msg('activate_elsewhere', {
                 platform: PLATFORMS[award.platform],
@@ -95,11 +97,11 @@ const KeyBox = ({ award, texts: { msg, errorText } }) => {
         <button
           type="button"
           className="crayons-btn"
-          aria-label={`${msg(loading ? 'showing_key' : 'show_key')}: ${award.title}`}
+          aria-label={`${msg(loading ? `showing_${kind}` : `show_${kind}`)}: ${award.title}`}
           aria-disabled={loading}
           onClick={show}
         >
-          {msg(loading ? 'showing_key' : 'show_key')}
+          {msg(loading ? `showing_${kind}` : `show_${kind}`)}
         </button>
       )}
       <Status status={status} />
@@ -143,8 +145,12 @@ const NoteForm = ({ award, texts: { msg, errorText } }) => {
   return (
     <form className="giveaway-note" onSubmit={save}>
       <label htmlFor={id}>{award.winnerPrompt || msg('note_label')}</label>
+      <p id={`${id}-hint`} className="giveaway-award__hint">
+        {msg('note_private')}
+      </p>
       <textarea
         id={id}
+        aria-describedby={`${id}-hint`}
         className="crayons-textfield"
         rows={2}
         maxLength={500}
@@ -169,10 +175,12 @@ const NoteForm = ({ award, texts: { msg, errorText } }) => {
 /** A prize the member has: its key, or what is happening with it. */
 export const AwardCard = ({ award, texts }) => {
   const { msg, date } = texts;
-  const manual = award.delivery === 'manual';
-  const canShowKey = award.status === 'delivered' && !manual;
-  const status =
-    award.status === 'delivered' ? 'status_sent' : `status_${award.status}`;
+  const delivered = award.status === 'delivered';
+  const hasKey = delivered && award.delivery !== 'manual';
+  let status = `status_${award.status}`;
+  if (delivered) {
+    status = award.hasMessage ? 'status_sent_message' : 'status_sent';
+  }
 
   return (
     <li className={`giveaway-award giveaway-award--${award.status}`}>
@@ -186,10 +194,12 @@ export const AwardCard = ({ award, texts }) => {
             {`, ${date(award.takenAt)}`}
           </p>
         )}
-        {canShowKey ? (
-          <KeyBox award={award} texts={texts} />
-        ) : (
-          <p>{msg(status)}</p>
+        {!hasKey && <p>{msg(status)}</p>}
+        {award.status === 'revoked' && award.revokeReason && (
+          <p>{msg('revoke_reason', { reason: award.revokeReason })}</p>
+        )}
+        {(hasKey || (delivered && award.hasMessage)) && (
+          <SecretBox award={award} texts={texts} />
         )}
         {award.status === 'pending' && <NoteForm award={award} texts={texts} />}
       </div>

@@ -3,7 +3,8 @@ FactoryBot.define do
   factory :giveaway do
     kind { "pool" }
     sequence(:title) { |n| "Giveaway #{n}" }
-    created_by factory: %i[user]
+    # Whoever creates giveaways has a role for it (Giveaways::Access).
+    created_by factory: %i[user super_moderator]
 
     trait :raffle do
       kind { "raffle" }

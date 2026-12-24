@@ -1,0 +1,19 @@
+<% scope = "mailers.giveaway_mailer.fulfilment_needed" %>
+<% prompt = @award.item.winner_prompt.presence %>
+<p><%= t("#{scope}.intro", username: @winner.username, name: @winner.name, game: @award.item.title, giveaway: @award.giveaway.title) %></p>
+<% if @changed %><p><strong><%= t("#{scope}.changed") %></strong></p><% end %>
+<% if @award.winner_note.present? %>
+  <p><%= prompt ? t("#{scope}.answer", prompt: prompt) : t("#{scope}.note") %></p>
+  <p style="background:#f3f3f3;border-radius:8px;padding:14px 16px;white-space:pre-line;word-break:break-word"><%= @award.winner_note %></p>
+<% else %>
+  <p><%= prompt ? t("#{scope}.no_answer", prompt: prompt) : t("#{scope}.no_note") %></p>
+<% end %>
+<% if @winner.email.present? %>
+  <p><strong><%= t("#{scope}.reply", email: @winner.email) %></strong> <%= t("#{scope}.mark") %></p>
+  <p><%= t("#{scope}.on_site") %></p>
+<% else %>
+  <p><strong><%= t("#{scope}.no_address") %></strong></p>
+<% end %>
+<p style="padding:8px 0">
+  <a href="<%= app_url(admin_giveaway_award_path(@award)) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("#{scope}.open") %></a>
+</p>

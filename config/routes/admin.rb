@@ -198,15 +198,30 @@ namespace :admin do
       member { post :refresh }
       collection { get :search }
     end
-    # Fork-only: game key giveaways. The two fixed addresses come before the ids.
+    # Fork-only: game key giveaways. The fixed addresses come before the ids.
     resource :giveaway_settings, path: "giveaways/settings", only: %i[show update]
     resources :giveaway_events, path: "giveaways/log", only: %i[index]
+    resources :giveaway_awards, path: "giveaways/awards", only: %i[index show] do
+      member do
+        patch :mark_sent
+        patch :revoke
+        post :resend
+        post :reveal
+      end
+    end
     resources :giveaways do
       member do
         patch :publish
         patch :cancel
       end
       resources :giveaway_events, path: "log", only: %i[index]
+      resources :giveaway_awards, path: "awards", only: %i[create]
+      resources :giveaway_participations, path: "members", only: %i[index] do
+        collection do
+          patch :block
+          patch :unblock
+        end
+      end
       resources :giveaway_items, path: "prizes", only: %i[create edit update destroy] do
         collection do
           post :preview_import

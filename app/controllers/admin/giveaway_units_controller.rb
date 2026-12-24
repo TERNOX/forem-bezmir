@@ -54,10 +54,9 @@ module Admin
     # Unused keys as CSV.
     def export
       units = @giveaway.units.available.where.not(encrypted_code: nil).includes(:item).order(:giveaway_item_id, :id)
-      csv = keys_csv(units)
+      rows = units.map { |unit| [unit.item.title, unit.item.platform, unit.item.steam_app_id, unit.code] }
       log("keys_exported", keys: units.size)
-      send_data csv, filename: "#{@giveaway.slug}-unused-keys-#{Date.current}.csv", type: "text/csv; charset=utf-8"
-      set_no_cache_header
+      send_csv("#{@giveaway.slug}-unused-keys", ["Game", "Platform", "Steam app", "Key"], rows)
     rescue Giveaways::Cipher::UnreadableError
       back_to_keys(danger: UNREADABLE)
     end
@@ -76,23 +75,6 @@ module Admin
 
     def log_unit(action)
       log(action, item: @unit.item, unit_id: @unit.id, ending: @unit.code_hint)
-    end
-
-    def keys_csv(units)
-      require "csv"
-      CSV.generate do |csv|
-        csv << ["Game", "Platform", "Steam app", "Key"]
-        units.each do |unit|
-          item = unit.item
-          csv << [spreadsheet_text(item.title), item.platform, item.steam_app_id, spreadsheet_text(unit.code)]
-        end
-      end
-    end
-
-    # A title or a key starting with one of these would run as a formula in a
-    # spreadsheet. Keys normally start with a letter or a digit and stay as they are.
-    def spreadsheet_text(text)
-      text.start_with?("=", "+", "-", "@") ? "'#{text}" : text
     end
   end
 end

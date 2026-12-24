@@ -1,0 +1,27 @@
+<%# A prize for a member without a pick or a draw. Prizes sent by hand: only for admins, see Giveaways::Awards::Grant. %>
+<% prizes = @items.select { |item| (item.manual? ? policy(Giveaway).administer? : true) && (@stock[item.id].available + @stock[item.id].paused).positive? } %>
+<section class="crayons-card p-4 mb-4">
+  <details class="giveaway-form__advanced">
+    <summary class="fs-xl fw-bold">Give a prize to a member yourself</summary>
+    <% if prizes.any? %>
+      <p class="color-base-70 my-3">
+        The member doesn't have to take part or have enough reputation. The prize counts as one of the games they may take here.
+      </p>
+      <%= form_with local: true, url: admin_giveaway_giveaway_awards_path(@giveaway), class: "giveaway-form",
+                    data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+        <%= render "admin/giveaways/form_errors" %>
+        <div class="crayons-field">
+          <%= f.label :username, "Username", class: "crayons-field__label", for: "grant_username" %>
+          <%= f.text_field :username, id: "grant_username", class: "crayons-textfield giveaway-form__short", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: false, placeholder: "@username" %>
+        </div>
+        <div class="crayons-field">
+          <%= f.label :item_id, "Prize", class: "crayons-field__label", for: "grant_item_id" %>
+          <%= f.select :item_id, prizes.map { |item| ["#{item.title}#{' (sent by hand)' if item.manual?}", item.id] }, { include_blank: "Choose…" }, id: "grant_item_id", class: "crayons-select", required: true %>
+        </div>
+        <div><button type="submit" class="crayons-btn">Give</button></div>
+      <% end %>
+    <% else %>
+      <p class="color-base-70 my-3">There are no unused prizes you can give.</p>
+    <% end %>
+  </details>
+</section>

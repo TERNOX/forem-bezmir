@@ -1,0 +1,38 @@
+<%# The member has the prize: how they heard about it, and what a gift came with. %>
+<% manual = award.item.manual? %>
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-3"><%= manual ? "This gift is sent" : "The member has this key" %></h2>
+  <% if award.encrypted_admin_message %>
+    <div class="giveaway-key" data-controller="giveaway-key" data-giveaway-key-url-value="<%= reveal_admin_giveaway_award_path(award) %>">
+      <div class="giveaway-key__body">
+        <p class="fs-s color-base-70">What was written to the winner. Looking at it is written to the log.</p>
+        <p class="giveaway-note-text" data-giveaway-key-target="code">••••••••••</p>
+        <p class="fs-s color-accent-danger" role="alert" data-giveaway-key-target="error"></p>
+      </div>
+      <div class="giveaway-key__actions">
+        <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s" data-giveaway-key-target="show" data-action="giveaway-key#show">Show</button>
+        <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s hidden" data-giveaway-key-target="copy" data-action="giveaway-key#copy">Copy</button>
+      </div>
+    </div>
+  <% end %>
+  <% if manual && user&.email.present? %>
+    <p class="mb-3">
+      If something went wrong, write to <%= mail_to user.email %>.<%= " The winner's note:" if award.winner_note.present? %>
+    </p>
+    <% if award.winner_note.present? %>
+      <p class="giveaway-note-text mb-3"><%= award.winner_note %></p>
+    <% end %>
+  <% end %>
+  <% if user %>
+    <% problem = email_problem(user) %>
+    <div class="flex flex-wrap items-center gap-3">
+      <p>
+        <%= award.delivery_emailed_at ? "The member was emailed on #{giveaway_time(award.delivery_emailed_at)}." : "The member has not been emailed yet." %>
+        <%= problem %>
+      </p>
+      <% if problem.nil? %>
+        <%= button_to award.delivery_emailed_at ? "Email again" : "Email now", resend_admin_giveaway_award_path(award), class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

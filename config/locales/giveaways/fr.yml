@@ -4,13 +4,50 @@ fr:
     giveaway_mailer:
       award_delivered:
         subject: "Votre clé : %{game}"
-        greeting: "Bonjour, %{name} !"
-        taken: "Vous avez pris « %{game} » dans la distribution « %{giveaway} »."
         key: "Voici votre clé :"
         activate: Activer sur Steam
         keep: Ne montrez cet e-mail à personne avant d'avoir activé la clé. Elle ne fonctionne qu'une fois.
         on_site: Votre clé vous attend sur la page « Mes jeux ».
+      shared:
+        greeting: "Bonjour, %{name} !"
+        taken: "Vous avez pris « %{game} » dans la distribution « %{giveaway} »."
+        granted: "L'organisateur de la distribution « %{giveaway} » vous offre « %{game} »."
         my_games: Mes jeux
+      award_pending:
+        subject: "Votre prix : %{game}"
+        by_hand: Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite. Pour vous l'envoyer, l'organisateur de la distribution voit votre adresse e-mail.
+        prompt: "L'organisateur demande : « %{prompt} ». Répondez sur la page « Mes jeux »."
+        no_prompt: Si l'organisateur doit savoir quelque chose, écrivez-le sur la page « Mes jeux ».
+        later: Nous vous écrirons à nouveau quand le prix sera envoyé.
+      gift_sent:
+        subject: "Votre prix a été envoyé : %{game}"
+        sent: "Votre prix « %{game} » de la distribution « %{giveaway} » a été envoyé."
+        text: "Message de l'organisateur :"
+        keep: Si ce message contient un code, ne montrez cet e-mail à personne avant de l'avoir activé.
+        on_site: L'organisateur vous a laissé un message. Il vous attend sur la page « Mes jeux ».
+        separately: L'organisateur l'a envoyé lui-même, par e-mail à cette adresse ou en cadeau dans une boutique comme Steam. Si vous ne trouvez pas l'e-mail, vérifiez vos spams.
+      fulfilment_needed:
+        subject: "Prix pour @%{name} : %{game}"
+        subject_changed: "Nouvelle note de @%{name} : %{game}"
+        intro: "%{name} (@%{username}) reçoit « %{game} » dans la distribution « %{giveaway} ». Ce prix doit être envoyé à la main."
+        changed: La note a changé depuis le dernier e-mail. Voici ce qu'elle dit maintenant.
+        note: "Note du membre :"
+        answer: "Réponse du membre à « %{prompt} » :"
+        no_note: Pas encore de note. Si le membre en ajoute une, vous recevrez un autre e-mail.
+        no_answer: "Le membre n'a pas encore répondu à « %{prompt} ». Vous recevrez un autre e-mail avec sa réponse."
+        reply: "Pour envoyer le prix, répondez simplement à cet e-mail : la réponse part au membre, à %{email}."
+        mark: Ouvrez ensuite le prix sur le site et marquez-le comme envoyé.
+        on_site: Ou écrivez un code ou un message sur le site, qui l'enverra au membre.
+        no_address: "Le membre n'a pas d'adresse e-mail : envoyez le prix par le site. Il le verra sur sa page « Mes jeux »."
+        open: Ouvrir le prix sur le site
+      fulfilment_reminder:
+        subject:
+          one: "%{count} prix attend d'être envoyé"
+          other: "%{count} prix attendent d'être envoyés"
+        intro: "Ces prix attendent depuis plusieurs jours d'être envoyés à la main :"
+        line: "« %{game} » pour @%{username}, depuis le %{date}"
+        mark: Si le membre a déjà son prix, marquez-le comme envoyé sur le site et cet e-mail ne viendra plus.
+        open: Ouvrir la liste
   models:
     giveaway:
       closes_before_opens: doit être postérieure à l'ouverture
@@ -66,6 +103,7 @@ fr:
           one: "Le deuxième jeu et les suivants s'ouvrent %{count} heure après le début."
           other: "Le deuxième jeu et les suivants s'ouvrent %{count} heures après le début."
         account_cutoff: "Réservée aux comptes créés avant le %{date}."
+        manual_prizes: Les prix marqués « Envoyé à la main » sont envoyés par l'organisateur de la distribution, qui verra votre adresse e-mail.
         winners_public: Tout le monde voit sur cette page qui a pris quel jeu.
         games_title: Au programme
         game_gone: Épuisé
@@ -110,7 +148,7 @@ fr:
         confirm_more: "Vous pourrez ensuite prendre encore %{games}."
         confirm_final: Il ne peut être ni rendu ni échangé.
         confirm_key: Vous recevez la clé tout de suite.
-        confirm_manual: Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite.
+        confirm_manual: Ce prix est envoyé à la main, il n'arrivera donc pas tout de suite. Pour l'envoyer, l'organisateur de la distribution verra votre adresse e-mail.
         confirm_yes: Oui, le prendre
         confirm_no: Je réfléchis
         reroll: Relancer
@@ -138,14 +176,23 @@ fr:
         key_label: "Clé de « %{title} »"
         copy_key: Copier
         key_copied: Clé copiée.
+        show_message: Afficher le message
+        showing_message: Un instant…
+        message_label: "Message sur « %{title} »"
+        message_copied: Message copié.
         copy_failed: Copie impossible. Sélectionnez la clé et copiez-la à la main.
         activate_steam: Activer sur Steam
         activate_elsewhere: "Activez la clé sur %{platform}."
         status_held: Un modérateur vérifie encore ce prix.
-        status_pending: Ce prix est envoyé à la main. Il n'est pas encore parti.
-        status_sent: Ce prix a été envoyé.
+        status_pending: Ce prix est envoyé à la main. Il n'est pas encore parti, vous recevrez un e-mail quand il le sera.
+        status_sent: Ce prix a été envoyé par e-mail ou en cadeau dans une boutique. Si vous ne trouvez pas l'e-mail, vérifiez vos spams.
+        status_sent_message: Ce prix a été envoyé. L'organisateur vous a laissé un message.
         status_revoked: Ce prix a été annulé.
+        revoke_reason: "Raison : %{reason}"
+        revoked_giveaway_cancelled: La distribution a été annulée avant l'envoi du prix.
+        revoked_account_removed: Le compte qui a reçu ce prix a été supprimé.
         note_label: Que faut-il savoir pour envoyer le prix ? (facultatif)
+        note_private: Seuls l'organisateur de la distribution et l'équipe du site voient cette note et votre adresse e-mail.
         note_save: Enregistrer
         note_saving: Enregistrement…
         note_saved: Enregistré.
@@ -178,5 +225,5 @@ fr:
         error_session: Cette page n'est plus à jour. Rechargez-la et réessayez.
         error_gone: Ce n'est pas disponible pour le moment. Rechargez la page.
         error_not_ready: L'état de ce prix a changé. Rechargez la page.
-        error_unreadable: Impossible de lire la clé. Le prix reste à vous, écrivez à l'équipe du site.
+        error_unreadable: Impossible de lire la clé ou le message. Le prix reste à vous, écrivez à l'équipe du site.
         error_generic: Une erreur s'est produite. Réessayez.

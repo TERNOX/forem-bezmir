@@ -1,0 +1,54 @@
+<% content_for :h1, "Giveaways" %>
+<% user = @award.user %>
+<% manual = @award.item.manual? %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1">
+    <%= link_to "← Who got what", admin_giveaway_awards_path(giveaway_id: @giveaway.id) %>
+  </p>
+  <h1 class="fs-3xl fw-bold"><%= @award.item.title %> for <%= @award.recipient_label || "a deleted account" %></h1>
+  <p class="flex flex-wrap items-center gap-2 mt-1">
+    <%= giveaway_award_badge(@award) %>
+    <span class="fs-s color-base-70"><%= giveaway_award_news(@award) %></span>
+  </p>
+</header>
+
+<% if @award.held? %>
+  <%# Approve and reject come here with the checks for second accounts. %>
+<% elsif @award.pending? && user %>
+  <%= render "send_gift", award: @award, user: user %>
+<% elsif @award.delivered? %>
+  <%= render "handed_over", award: @award, user: user %>
+<% end %>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-3">Details</h2>
+  <dl class="giveaway-details">
+    <dt>Member</dt>
+    <dd>
+      <% if user %>
+        <%= link_to "@#{user.username}", user.path, target: "_blank", rel: "noopener" %>
+        <span class="fs-s color-base-70">· reputation <%= user.reputation_score %> · joined <%= giveaway_time(user.created_at) %></span>
+        <% if user.spam_or_suspended? %><span class="c-indicator c-indicator--danger">Suspended account</span><% end %>
+        <% if @blocked %><span class="c-indicator c-indicator--warning">Blocked in this giveaway</span><% end %>
+      <% else %>
+        <%= @award.recipient_label || "Unknown" %>, the account is deleted
+      <% end %>
+    </dd>
+    <dt>Giveaway</dt>
+    <dd><%= link_to @giveaway.title, admin_giveaway_path(@giveaway) %></dd>
+    <dt>When</dt>
+    <dd><%= giveaway_time(@award.created_at) %>, <%= Admin::GiveawaysHelper::AWARD_SOURCES[@award.source] %></dd>
+    <% unless manual %>
+      <dt>Key</dt>
+      <dd><%= link_to @award.unit.masked_code, admin_giveaway_giveaway_units_path(@giveaway, item_id: @award.item.id) %></dd>
+    <% end %>
+  </dl>
+</section>
+
+<%= render "take_back", award: @award unless @award.revoked? %>
+<%= render "block", user: user if user && user.id != @giveaway.created_by_id %>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-3">What happened with this prize</h2>
+  <%= render "admin/giveaway_events/list", events: @events, show_giveaway: false, one_award: true %>
+</section>

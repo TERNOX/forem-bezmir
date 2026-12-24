@@ -5,6 +5,24 @@
   <p class="color-base-60">Who did or got what. Lines can't be changed or deleted.</p>
 </header>
 
+<% path = @giveaway ? admin_giveaway_giveaway_events_path(@giveaway) : admin_giveaway_events_path %>
+<%= form_with local: true, url: path, method: :get, class: "giveaway-filters mb-4" do |f| %>
+  <label class="crayons-field">
+    <span class="crayons-field__label">Member or admin</span>
+    <%= f.text_field :who, value: params[:who], class: "crayons-textfield", autocomplete: "off", placeholder: "username" %>
+  </label>
+  <label class="crayons-field">
+    <span class="crayons-field__label">What happened</span>
+    <%= f.select :what, options_for_select(giveaway_event_choices, params[:what]), { include_blank: "Everything" }, class: "crayons-select" %>
+  </label>
+  <%= render "admin/giveaway_awards/dates", f: f %>
+  <div class="giveaway-filters__buttons">
+    <button type="submit" class="crayons-btn">Show</button>
+    <%= link_to "Clear", path, class: "crayons-btn crayons-btn--ghost" %>
+    <%= link_to "Download", url_for(params.permit(:giveaway_id, :who, :what, :from, :to).merge(format: :csv)), class: "crayons-btn crayons-btn--secondary", data: { no_instant: true } %>
+  </div>
+<% end %>
+
 <div class="crayons-card p-4">
   <%= render "list", events: @events, show_giveaway: @giveaway.nil? %>
   <%= paginate @events %>

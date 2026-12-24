@@ -180,7 +180,7 @@ RSpec.describe Giveaway do
   end
 
   describe "#notification_email" do
-    let(:creator) { create(:user, email: "creator@example.com") }
+    let(:creator) { create(:user, :tag_moderator, email: "creator@example.com") }
     let(:giveaway) { create(:giveaway, created_by: creator) }
 
     it "prefers the typed address, then the creator's, then the global one" do
@@ -192,6 +192,12 @@ RSpec.describe Giveaway do
       creator.update_columns(email: nil)
       expect(giveaway.reload.notification_email).to eq("fallback@example.com")
       Settings::Giveaways.fulfilment_email = ""
+      expect(giveaway.notification_email).to be_nil
+    end
+
+    it "skips a creator who may no longer manage giveaways: the emails hold addresses of members" do
+      expect(giveaway.notification_email).to eq("creator@example.com")
+      Settings::Giveaways.creator_roles = []
       expect(giveaway.notification_email).to be_nil
     end
 

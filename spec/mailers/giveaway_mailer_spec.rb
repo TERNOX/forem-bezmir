@@ -63,4 +63,78 @@ RSpec.describe GiveawayMailer do
     award.update!(status: "delivered", user: nil)
     expect { described_class.award_delivered(award.id).deliver_now }.not_to change(ActionMailer::Base.deliveries, :size)
   end
+
+  it "says that a prize was given, not taken, when nobody picked it" do
+    award.update!(source: "grant")
+    expect(bodies).to all(include("gives you"))
+  end
+
+  describe "a prize sent by hand" do
+    let(:item) { create(:giveaway_item, :manual, title: "Card", winner_prompt: "Your <b>Steam</b> name?") }
+    let(:unit) { item.add_manual_units!(1, created_by: nil) && item.units.sole }
+    let(:award) { create(:giveaway_award, unit: unit, status: "pending", winner_note: "gabe <3\nKyiv") }
+    let(:creator) { award.giveaway.created_by }
+
+    def text_of(mail)
+      mail.text_part.decoded.gsub("\r\n", "\n")
+    end
+
+    it "tells the winner that somebody will send it and sees their address" do
+      mail = described_class.for_winner(award)
+      expect(mail).to have_attributes(to: [award.user.email], subject: "Your prize: Card")
+      expect(text_of(mail)).to include("can see your email address", "Your <b>Steam</b> name?", "/giveaways/mine")
+      expect(mail.html_part.decoded).to include("Your &lt;b&gt;Steam&lt;/b&gt; name?")
+    end
+
+    it "asks whoever sends it; an answer goes to the winner" do
+      mail = described_class.fulfilment_needed(award.id)
+      expect(mail).to have_attributes(to: [creator.email], reply_to: [award.user.email],
+                                      subject: "Prize for @#{award.user.username}: Card")
+      expect(text_of(mail)).to include("gabe <3\nKyiv", award.user.email, "/giveaways/awards/#{award.id}",
+                                       award.giveaway.title)
+      expect(mail.html_part.decoded).to include("gabe &lt;3")
+      # Only the winner's own emails may have a link that signs them in.
+      expect(mail.html_part.decoded).not_to include("magic")
+
+      award.giveaway.update!(notify_email: "extra@example.com")
+      expect(described_class.fulfilment_needed(award.id).to).to eq(["extra@example.com"])
+    end
+
+    it "brings what was written, and leaves no copy on the site" do
+      award.update!(status: "delivered", admin_message: "GIFT-<1>\nEnjoy")
+      mail = described_class.for_winner(award)
+      expect(text_of(mail)).to include("GIFT-<1>\nEnjoy")
+      expect(mail.html_part.decoded).to include("GIFT-&lt;1&gt;")
+      expect { mail.deliver_now }.not_to change(EmailMessage, :count)
+
+      allow(Settings::Giveaways).to receive(:key_in_email).and_return(false)
+      hidden = text_of(described_class.gift_sent(award.id))
+      expect(hidden).not_to include("GIFT")
+      expect(hidden).to include("left you a message")
+
+      award.update!(admin_message: nil)
+      expect(text_of(described_class.gift_sent(award.id))).to include("sent it directly")
+    end
+
+    it "is about the present state only" do
+      expect(described_class.gift_sent(award.id).message).to be_a(ActionMailer::Base::NullMail)
+      award.update!(status: "revoked")
+      %i[award_pending fulfilment_needed].each do |email|
+        expect(described_class.public_send(email, award.id).message).to be_a(ActionMailer::Base::NullMail)
+      end
+    end
+
+    it "is written in all languages" do
+      %w[uk en fr pt].each do |locale|
+        allow(Settings::UserExperience).to receive(:default_locale).and_return(locale)
+        award.update!(status: "pending")
+        mails = [described_class.award_pending(award.id), described_class.fulfilment_needed(award.id),
+                 described_class.fulfilment_reminder("a@example.com", [award.id])]
+        texts = mails.map { |mail| mail.subject + text_of(mail) }
+        award.update!(status: "delivered")
+        texts << (described_class.gift_sent(award.id).subject + text_of(described_class.gift_sent(award.id)))
+        expect(texts.join).not_to match(/translation missing/i)
+      end
+    end
+  end
 end

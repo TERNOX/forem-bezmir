@@ -7,6 +7,7 @@ RSpec.describe Giveaways::DeliverAwardWorker do
   before do
     allow(Settings::Giveaways).to receive(:enabled).and_return(true)
     allow(ForemInstance).to receive(:smtp_enabled?).and_return(true)
+    allow(Settings::UserExperience).to receive(:default_locale).and_return("en")
   end
 
   def run
@@ -47,19 +48,53 @@ RSpec.describe Giveaways::DeliverAwardWorker do
     expect(GiveawayEvent.where(action: "winner_email_sent")).to be_empty
   end
 
-  it "sends nothing for prizes without a key, taken back, or without an address" do
-    %w[held pending revoked].each do |status|
+  it "sends nothing for prizes that are held, taken back, or without an address" do
+    %w[held revoked].each do |status|
       award.update!(status: status)
       run
     end
     award.update!(status: "delivered")
-    award.item.update_columns(delivery: "manual")
-    run
-    award.item.update_columns(delivery: "key")
     award.user.update_columns(email: nil)
     run
     expect(deliveries).to be_empty
     expect(award.reload.delivery_emailed_at).to be_nil
+  end
+
+  it "writes once that a gift was won and once that it was sent, even if the first email is late" do
+    award.item.update_columns(delivery: "manual")
+    award.update!(status: "pending")
+    2.times { run }
+    expect(deliveries.sole.subject).to start_with("Your prize:")
+
+    # Marked as sent while an email about the win is being sent, which then fails.
+    award.reload.update!(delivery_emailed_at: nil)
+    allow(GiveawayMailer).to receive(:award_pending) do
+      GiveawayAward.where(id: award.id).update_all(status: "delivered", delivery_emailed_at: nil)
+      described_class.new.perform(award.id)
+      raise Net::ReadTimeout
+    end
+    expect { run }.to raise_error(Net::ReadTimeout)
+    2.times { run }
+    expect(deliveries.map(&:subject)).to match([/Your prize:/, /Your prize was sent:/])
+  end
+
+  describe "sending again" do
+    it "sends one more email, however often it was asked for" do
+      run
+      first = award.reload.delivery_emailed_at
+      2.times { described_class.queue_again(award) }
+      expect { described_class.drain }.to change(deliveries, :size).by(1)
+      expect(award.reload.delivery_emailed_at).to be > first
+    end
+
+    it "keeps the time of the last email when it fails, so the key still counts as emailed" do
+      run
+      first = award.reload.delivery_emailed_at
+      described_class.queue_again(award)
+      allow(GiveawayMailer).to receive(:award_delivered).and_raise(Net::ReadTimeout)
+      expect { described_class.drain }.to raise_error(Net::ReadTimeout)
+      expect(award.reload.delivery_emailed_at).to eq(first)
+    end
   end
 
   it "waits while giveaways or the mail server are switched off" do
@@ -73,13 +108,13 @@ RSpec.describe Giveaways::DeliverAwardWorker do
   end
 
   describe ".queue" do
-    it "gets only the id, and only for a key that was not emailed yet" do
+    it "gets only the id, and only for a prize the winner was not emailed about" do
       expect { described_class.queue(award) }.to change(described_class.jobs, :size).by(1)
       expect(described_class.jobs.last["args"]).to eq([award.id])
 
       award.update!(delivery_emailed_at: Time.current)
       described_class.queue(award)
-      described_class.queue(create(:giveaway_award, status: "pending"))
+      described_class.queue(create(:giveaway_award, status: "held"))
       expect(described_class.jobs.size).to eq(1)
     end
 

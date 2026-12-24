@@ -47,6 +47,18 @@ class GiveawayUnit < ApplicationRecord
     "https://store.steampowered.com/account/registerkey?#{{ key: code }.to_query}"
   end
 
+  # Gives this key or copy to a member. Call it under the locks described in
+  # Giveaways; the member hears about it from Giveaways::DeliverAwardWorker.
+  def give_to!(user, source:, status: item.manual? ? "pending" : "delivered")
+    now = Time.current
+    update!(status: "assigned", assigned_at: now)
+    awards.create!(
+      giveaway: giveaway, item: item, user: user, recipient_label: Giveaways::Log.label(user),
+      slot: giveaway.awards.where(user_id: user.id).free_slot, source: source, status: status,
+      delivered_at: (now if status == "delivered")
+    )
+  end
+
   def masked_code
     "•••••-•••••-#{code_hint}" if encrypted_code
   end

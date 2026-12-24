@@ -120,12 +120,18 @@ class Giveaway < ApplicationRecord
     { rerolls: tier ? tier["rerolls"] : base_rerolls, awards: tier ? tier["awards"] : base_awards }
   end
 
-  # Where "please send this prize by hand" and the raffle summary go.
+  # Where "please send this prize by hand" and the raffle summary go. These emails
+  # hold the winner's address, so a creator who may no longer manage giveaways
+  # doesn't get them.
   def notification_email
-    notify_email.presence || created_by&.email.presence || Settings::Giveaways.fulfilment_email.presence
+    notify_email.presence || creator_email || Settings::Giveaways.fulfilment_email.presence
   end
 
   private
+
+  def creator_email
+    created_by.email.presence if created_by && Giveaways::Access.manage?(created_by, self)
+  end
 
   def raffle_closed_phase
     return :closed unless raffle?

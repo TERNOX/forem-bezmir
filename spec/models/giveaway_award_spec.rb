@@ -22,13 +22,13 @@ RSpec.describe GiveawayAward do
   end
 
   it "does not count an award that was taken back" do
-    award.return_to_stock!(reason: "test")
+    award.take_back!(reason: "test")
     expect(award.unit.reload).to be_available
     expect { insert(unit: award.unit, slot: 1) }.to change(described_class, :count).by(1)
   end
 
   it "keeps the giveaway, the prize and the key, also after it was taken back" do
-    award.return_to_stock!(reason: "test")
+    award.take_back!(reason: "test")
     [award.unit, award.item, giveaway].each do |record|
       expect(record.class.find(record.id).destroy).to be(false)
     end

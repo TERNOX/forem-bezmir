@@ -39,7 +39,7 @@
       <%= f.email_field :fulfilment_email, value: s.fulfilment_email, class: "crayons-textfield", maxlength: 254 %>
     <% end %>
     <%= giveaway_checkbox(f, :key_in_email, "Put the key into the winner's email",
-                          "When off, the email only links to the page on the site where the winner can see the key.", checked: s.key_in_email) %>
+                          "Also what you write when you send a gift through the site. When off, the email only links to the page where the winner can see it.", checked: s.key_in_email) %>
   </fieldset>
 
   <fieldset>

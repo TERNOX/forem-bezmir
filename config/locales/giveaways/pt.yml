@@ -4,13 +4,50 @@ pt:
     giveaway_mailer:
       award_delivered:
         subject: "Sua chave: %{game}"
-        greeting: "Olá, %{name}!"
-        taken: "Você pegou “%{game}” na distribuição “%{giveaway}”."
         key: "Aqui está a sua chave:"
         activate: Ativar na Steam
         keep: Não mostre este e-mail a ninguém até ativar a chave. Ela só funciona uma vez.
         on_site: Sua chave está esperando na página “Meus jogos”.
+      shared:
+        greeting: "Olá, %{name}!"
+        taken: "Você pegou “%{game}” na distribuição “%{giveaway}”."
+        granted: "O organizador da distribuição “%{giveaway}” dá a você “%{game}”."
         my_games: Meus jogos
+      award_pending:
+        subject: "Seu prêmio: %{game}"
+        by_hand: Este prêmio é enviado à mão, então não chega na hora. Para enviá-lo, o organizador da distribuição vê o seu endereço de e-mail.
+        prompt: "O organizador pergunta: “%{prompt}”. Responda na página “Meus jogos”."
+        no_prompt: Se o organizador precisar saber de algo, escreva na página “Meus jogos”.
+        later: Vamos escrever de novo quando o prêmio for enviado.
+      gift_sent:
+        subject: "Seu prêmio foi enviado: %{game}"
+        sent: "Seu prêmio “%{game}” da distribuição “%{giveaway}” foi enviado."
+        text: "Mensagem do organizador:"
+        keep: Se houver um código aqui, não mostre este e-mail a ninguém até ativá-lo.
+        on_site: O organizador deixou uma mensagem para você. Ela está esperando na página “Meus jogos”.
+        separately: O organizador enviou diretamente, por e-mail para este endereço ou como presente em uma loja como a Steam. Se não encontrar o e-mail, verifique o spam.
+      fulfilment_needed:
+        subject: "Prêmio para @%{name}: %{game}"
+        subject_changed: "Nova nota de @%{name}: %{game}"
+        intro: "%{name} (@%{username}) recebe “%{game}” na distribuição “%{giveaway}”. Este prêmio precisa ser enviado à mão."
+        changed: A nota mudou desde o último e-mail. Isto é o que ela diz agora.
+        note: "Nota do participante:"
+        answer: "Resposta do participante a “%{prompt}”:"
+        no_note: Ainda não há nota. Se for adicionada, você receberá outro e-mail.
+        no_answer: "O participante ainda não respondeu a “%{prompt}”. Você receberá outro e-mail com a resposta."
+        reply: "Para enviar o prêmio, basta responder a este e-mail: a resposta vai para o participante, em %{email}."
+        mark: Depois abra o prêmio no site e marque como enviado.
+        on_site: Ou escreva um código ou uma mensagem no site, e o site envia ao participante.
+        no_address: O participante não tem endereço de e-mail, então envie o prêmio pelo site. Ele aparecerá na página “Meus jogos” dele.
+        open: Abrir o prêmio no site
+      fulfilment_reminder:
+        subject:
+          one: "%{count} prêmio está esperando o envio"
+          other: "%{count} prêmios estão esperando o envio"
+        intro: "Estes prêmios esperam há dias para serem enviados à mão:"
+        line: "“%{game}” para @%{username}, desde %{date}"
+        mark: Se o participante já tem o prêmio, marque como enviado no site e este e-mail não virá mais.
+        open: Abrir a lista
   models:
     giveaway:
       closes_before_opens: deve ser posterior à abertura
@@ -66,6 +103,7 @@ pt:
           one: "O segundo jogo e os seguintes abrem %{count} hora depois do início."
           other: "O segundo jogo e os seguintes abrem %{count} horas depois do início."
         account_cutoff: "Participam contas criadas antes de %{date}."
+        manual_prizes: Os prêmios marcados “Enviado à mão” são enviados pelo organizador da distribuição, que verá o seu endereço de e-mail.
         winners_public: Todos veem nesta página quem pegou qual jogo.
         games_title: O que tem aqui
         game_gone: Já foi
@@ -110,7 +148,7 @@ pt:
         confirm_more: "Depois disso você ainda pode pegar %{games}."
         confirm_final: Não dá para devolver nem trocar por outro.
         confirm_key: Você recebe a chave na hora.
-        confirm_manual: Este prêmio é enviado à mão, então não chega na hora.
+        confirm_manual: Este prêmio é enviado à mão, então não chega na hora. Para enviá-lo, o organizador da distribuição verá o seu endereço de e-mail.
         confirm_yes: Sim, pegar
         confirm_no: Vou pensar
         reroll: Trocar cartas
@@ -138,14 +176,23 @@ pt:
         key_label: "Chave de “%{title}”"
         copy_key: Copiar
         key_copied: Chave copiada.
+        show_message: Mostrar a mensagem
+        showing_message: Abrindo…
+        message_label: "Mensagem sobre “%{title}”"
+        message_copied: Mensagem copiada.
         copy_failed: Não foi possível copiar. Selecione a chave e copie à mão.
         activate_steam: Ativar na Steam
         activate_elsewhere: "Ative a chave em %{platform}."
         status_held: Um moderador ainda está verificando este prêmio.
-        status_pending: Este prêmio é enviado à mão. Ainda não foi enviado.
-        status_sent: Este prêmio foi enviado.
+        status_pending: Este prêmio é enviado à mão. Ainda não foi enviado; você receberá um e-mail quando for.
+        status_sent: Este prêmio foi enviado por e-mail ou como presente em uma loja. Se não encontrar o e-mail, verifique o spam.
+        status_sent_message: Este prêmio foi enviado. O organizador deixou uma mensagem para você.
         status_revoked: Este prêmio foi cancelado.
+        revoke_reason: "Motivo: %{reason}"
+        revoked_giveaway_cancelled: A distribuição foi cancelada antes do envio do prêmio.
+        revoked_account_removed: A conta que recebeu este prêmio foi excluída.
         note_label: O que precisamos saber para enviar o prêmio? (opcional)
+        note_private: Só o organizador da distribuição e a equipe do site veem esta nota e o seu endereço de e-mail.
         note_save: Salvar
         note_saving: Salvando…
         note_saved: Salvo.
@@ -178,5 +225,5 @@ pt:
         error_session: Esta página está desatualizada. Recarregue e tente de novo.
         error_gone: Isto não está disponível agora. Recarregue a página.
         error_not_ready: Algo mudou neste prêmio. Recarregue a página.
-        error_unreadable: Não foi possível ler a chave. O prêmio continua seu, escreva para a equipe do site.
+        error_unreadable: Não foi possível ler a chave ou a mensagem. O prêmio continua seu, escreva para a equipe do site.
         error_generic: Algo deu errado. Tente de novo.

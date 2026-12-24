@@ -19,7 +19,15 @@ const texts = createMessages(
     new_tab: 'new tab',
     status_pending: 'Sent by hand, not sent yet.',
     status_held: 'Being checked.',
+    status_sent: 'Sent to you.',
+    status_sent_message: 'Sent, with a message.',
+    status_revoked: 'Taken back.',
+    revoke_reason: 'Reason: %{reason}',
+    show_message: 'Show the message',
+    message_label: 'Message about %{title}',
+    message_copied: 'Message copied.',
     note_label: 'Anything to add?',
+    note_private: 'Only the organizer sees it.',
     note_save: 'Save',
     note_saved: 'Saved.',
     error_not_ready: 'Something has changed.',
@@ -112,6 +120,9 @@ describe('AwardCard', () => {
     });
     expect(screen.getByText('Sent by hand, not sent yet.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Show the key/ })).toBeNull();
+    expect(
+      screen.getByLabelText('Your Steam name?'),
+    ).toHaveAccessibleDescription('Only the organizer sees it.');
 
     fireEvent.input(screen.getByLabelText('Your Steam name?'), {
       target: { value: 'gabe' },
@@ -125,6 +136,38 @@ describe('AwardCard', () => {
         body: { winner_note: 'gabe' },
       }),
     );
+  });
+
+  it('shows what came with a gift that was sent, on request', async () => {
+    answer(200, { code: 'CODE-1\nEnjoy!', activateUrl: null });
+    navigator.clipboard = { writeText: jest.fn().mockResolvedValue() };
+    show({ delivery: 'manual', platform: 'gog', hasMessage: true });
+    expect(screen.getByText('Sent, with a message.')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show the message: Hades' }),
+    );
+    expect(await screen.findByText(/CODE-1/)).toBeInTheDocument();
+    expect(screen.queryByText('Activate on GOG.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Message copied.')).toBeInTheDocument();
+  });
+
+  it('has nothing to open when the gift came another way', () => {
+    show({ delivery: 'manual', hasMessage: false });
+    expect(screen.getByText('Sent to you.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says why a prize was taken back', () => {
+    const { unmount } = show({
+      status: 'revoked',
+      revokeReason: 'Two accounts',
+    });
+    expect(screen.getByText('Reason: Two accounts')).toBeInTheDocument();
+    unmount();
+    show({ status: 'revoked', revokeReason: null });
+    expect(screen.getByText('Taken back.')).toBeInTheDocument();
+    expect(screen.queryByText(/Reason/)).toBeNull();
   });
 
   it('only tells the state of a prize that is being checked', () => {

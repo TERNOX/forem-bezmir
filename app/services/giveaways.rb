@@ -13,7 +13,8 @@
 #      until they are done: status, dates, tiers, prizes;
 #    - FOR UPDATE for changes to its prizes or awards as a whole: key import,
 #      joining two prizes, deleting a prize or the giveaway, removing or merging
-#      an account. No member is in the middle of something then. A plain UPDATE of
+#      an account, and for everything an admin does with a member's prize
+#      (.exclusively). No member is in the middle of something then. A plain UPDATE of
 #      the giveaway (saving the form, cancelling) waits for members just the same;
 #    - FOR KEY SHARE for a change of one prize or one key. Such a change writes
 #      the log at the end, and that needs the giveaway row.
@@ -27,5 +28,20 @@ module Giveaways
 
   def self.lock_users(*users)
     User.lock("FOR KEY SHARE").where(id: users.compact.map(&:id)).order(:id).load
+  end
+
+  # For whoever manages a giveaway and changes who has or may get its prizes: one
+  # such change at a time, and no member is in the middle of taking a prize or
+  # looking at a key. Yields the giveaway read under the lock; read everything else
+  # inside the block too.
+  #
+  # @param users [Array<User>] everybody whose id is going to be written
+  def self.exclusively(giveaway, *users)
+    Giveaway.uncached do
+      Giveaway.transaction(requires_new: true) do
+        lock_users(*users)
+        yield Giveaway.lock.find(giveaway.id)
+      end
+    end
   end
 end

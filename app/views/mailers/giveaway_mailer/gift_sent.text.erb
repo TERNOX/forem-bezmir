@@ -1,0 +1,18 @@
+<% scope = "mailers.giveaway_mailer.gift_sent" -%>
+<%= t("mailers.giveaway_mailer.shared.greeting", name: @user.name) %>
+
+<%= t("#{scope}.sent", game: @award.item.title, giveaway: @award.giveaway.title) %>
+
+<% if @text -%>
+<%= t("#{scope}.text") %>
+
+<%= @text %>
+
+<%= t("#{scope}.keep") %>
+<% elsif @award.encrypted_admin_message -%>
+<%= t("#{scope}.on_site") %>
+<% else -%>
+<%= t("#{scope}.separately") %>
+<% end -%>
+
+<%= t("mailers.giveaway_mailer.shared.my_games") %>: <%= app_url(my_giveaway_awards_path) %>
