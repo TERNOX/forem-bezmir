@@ -9,7 +9,8 @@ module Admin
 
     # A prize sent by hand; games with keys come from #import.
     def create
-      item = @giveaway.items.new(item_params.merge(delivery: "manual", platform: "other"))
+      item = @giveaway.items.new(item_params)
+      item.assign_attributes(delivery: "manual", platform: "other", metadata_status: "skipped")
       item.position = @giveaway.items.maximum(:position).to_i + 1
       errors = save_with_copies(item, required: true)
       return respond_invalid(errors, admin_giveaway_path(@giveaway)) if errors.any?
@@ -19,9 +20,11 @@ module Admin
 
     def update
       @item.assign_attributes(item_params)
+      @item.plan_metadata_lookup
       errors = save_with_copies(@item)
       return respond_invalid(errors, edit_admin_giveaway_giveaway_item_path(@giveaway, @item)) if errors.any?
 
+      queue_lookups
       respond_saved(admin_giveaway_path(@giveaway), "“#{@item.title}” saved.")
     end
 
@@ -47,10 +50,37 @@ module Admin
       return respond_invalid([result.error_message], admin_giveaway_path(@giveaway)) if result.error
       return respond_invalid(["No new keys.", *result.problems], admin_giveaway_path(@giveaway)) if result.games.empty?
 
+      queue_lookups
       respond_saved(admin_giveaway_path(@giveaway), import_notice(result))
     end
 
+    # Looks again for the picture of one prize (params[:id]) or of all that failed.
+    def find_pictures
+      items = @giveaway.items.where(image: nil, game_id: nil)
+      items = params[:id] ? items.where(id: params[:id]) : items.where(metadata_status: "failed")
+      items.update_all(metadata_status: "pending", updated_at: Time.current)
+      queue_lookups
+      redirect_to admin_giveaway_path(@giveaway)
+    end
+
+    # One game that became two prizes, see Giveaways::SameGames.
+    def join
+      item = Giveaways::JoinItems.call(giveaway: @giveaway, keep_id: params[:keep_id], extra_id: params[:extra_id],
+                                       actor: current_user)
+      flash = if item
+                queue_lookups
+                { success: "Joined into “#{item.title}”." }
+              else
+                { danger: "These two can't be joined any more. Look at the list again." }
+              end
+      redirect_to admin_giveaway_path(@giveaway), flash: flash
+    end
+
     private
+
+    def queue_lookups
+      Giveaways::FetchItemMetadataWorker.queue_for(@giveaway)
+    end
 
     def set_item
       @item = @giveaway.items.find(params[:id])

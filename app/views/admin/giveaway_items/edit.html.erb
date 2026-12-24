@@ -13,7 +13,7 @@
       <%= f.select :platform, Admin::GiveawaysHelper::PLATFORM_LABELS.invert.to_a, {}, class: "crayons-select giveaway-form__short" %>
     <% end %>
   <% end %>
-  <%= giveaway_field(f, :steam_app_id, "Steam number", "The digits in the game's Steam address. Used for the link and the picture.") do %>
+  <%= giveaway_field(f, :steam_app_id, "Steam number", "The digits in the game's Steam address. Used for the link and the picture; a title you typed stays.") do %>
     <%= f.number_field :steam_app_id, class: "crayons-textfield giveaway-form__short", min: 1 %>
   <% end %>
   <%= giveaway_field(f, :store_url, "Store link", "Only for games outside Steam.") do %>

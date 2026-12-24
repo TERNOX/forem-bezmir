@@ -1,0 +1,9 @@
+<%# The picture of a prize, for admin and member pages. The title must be written next to it: here it is only decoration.
+    Without a picture, a coloured card with the title. Styles: components/giveaway-picture.scss. %>
+<div class="giveaway-picture giveaway-picture--tone-<%= item.placeholder_tone %>" aria-hidden="true">
+  <% if item.image_url %>
+    <img src="<%= item.image_url %>" alt="" loading="lazy">
+  <% else %>
+    <span class="giveaway-picture__title"><%= item.title %></span>
+  <% end %>
+</div>

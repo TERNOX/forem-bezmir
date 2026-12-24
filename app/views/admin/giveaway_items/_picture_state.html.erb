@@ -1,0 +1,17 @@
+<%# What the site did about the title and the picture of a prize, and "Try again". %>
+<% if item.lookup_stalled? || (!item.looking_for_metadata? && !item.image_url) %>
+  <div class="flex flex-wrap items-center gap-2 fs-s color-base-70">
+    <% if item.metadata_status == "skipped" %>
+      No picture.
+    <% elsif item.placeholder_title? && !item.looking_for_metadata? %>
+      Steam gave no title and picture for this number. Type the title in “Edit”, or
+    <% else %>
+      No picture found. Add yours in “Edit”, or
+    <% end %>
+    <%= button_to item.metadata_status == "skipped" ? "Find a picture" : "Try again",
+                  find_pictures_admin_giveaway_giveaway_items_path(item.giveaway), params: { id: item.id },
+                                                                                   class: "crayons-btn crayons-btn--secondary crayons-btn--s" %>
+  </div>
+<% elsif item.looking_for_metadata? %>
+  <p class="fs-s color-base-70">Looking for the <%= item.image_url ? "title" : "picture" %>…</p>
+<% end %>

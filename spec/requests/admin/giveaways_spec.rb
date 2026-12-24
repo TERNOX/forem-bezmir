@@ -26,6 +26,8 @@ RSpec.describe "Admin::Giveaways" do
      [:delete, admin_giveaway_giveaway_item_path(giveaway, item)],
      [:post, preview_import_admin_giveaway_giveaway_items_path(giveaway), import],
      [:post, import_admin_giveaway_giveaway_items_path(giveaway), import],
+     [:post, find_pictures_admin_giveaway_giveaway_items_path(giveaway)],
+     [:post, join_admin_giveaway_giveaway_items_path(giveaway), { keep_id: item.id, extra_id: item.id }],
      [:get, admin_giveaway_giveaway_units_path(giveaway)],
      [:post, reveal_admin_giveaway_giveaway_unit_path(giveaway, unit)],
      [:patch, void_admin_giveaway_giveaway_unit_path(giveaway, unit)],
@@ -531,5 +533,101 @@ RSpec.describe "Admin::Giveaways" do
     expect(ReservedWords.all).to include("giveaways")
     expect(build(:user, username: "giveaways")).not_to be_valid
     expect(build(:organization, slug: "giveaways")).not_to be_valid
+  end
+
+  describe "titles and pictures" do
+    let(:giveaway) { create(:giveaway, created_by: moderator) }
+    let(:worker) { Giveaways::FetchItemMetadataWorker }
+
+    before do
+      sign_in moderator
+      worker.clear
+    end
+
+    def queued
+      worker.jobs.map { |job| job["args"].first }
+    end
+
+    it "starts the search after an import and after a new raffle" do
+      post import_admin_giveaway_giveaway_items_path(giveaway),
+           params: { giveaway_import: { secret_lines: "Hades | #{code}\n504230 | #{code}2" } }, headers: json
+      expect(queued).to eq(giveaway.items.ids)
+
+      post admin_giveaways_path,
+           params: { giveaway: { kind: "raffle", title: "Raffle", closes_at: 1.day.from_now },
+                     raffle: { prize: "Hades II", copies: 2 } }, headers: json
+      expect(queued.last).to eq(Giveaway.last.items.first.id)
+    end
+
+    it "doesn't look for the picture of a card sent by hand until somebody asks" do
+      post admin_giveaway_giveaway_items_path(giveaway),
+           params: { giveaway_item: { title: "Steam card, 800 UAH", copies: 1 } }, headers: json
+      item = giveaway.items.first
+      expect(item.metadata_status).to eq("skipped")
+      expect(queued).to be_empty
+
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("No picture.", "Find a picture")
+      post find_pictures_admin_giveaway_giveaway_items_path(giveaway), params: { id: item.id }
+      expect(item.reload.metadata_status).to eq("pending")
+      expect(queued).to eq([item.id])
+    end
+
+    it "shows what is being looked for, what is missing, and tries all failed ones again" do
+      create(:giveaway_item, giveaway: giveaway, title: "Looking")
+      failed = create_list(:giveaway_item, 2, giveaway: giveaway, metadata_status: "failed")
+      create(:giveaway_item, giveaway: giveaway, title: "Found", metadata_status: "ok",
+                             game: create(:game, igdb_cover_image_id: "abc"))
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("1 prize left", "Looking for the picture", "2 prizes without a picture",
+                                       "Try again for 2", 'data-giveaway-prizes-pending-value="true"')
+
+      get admin_giveaway_path(giveaway, pictures: "missing")
+      expect(response.body).not_to include("Found")
+
+      post find_pictures_admin_giveaway_giveaway_items_path(giveaway)
+      expect(failed.map { |item| item.reload.metadata_status }).to eq(%w[pending pending])
+    end
+
+    it "offers to try again when the search got lost" do
+      item = create(:giveaway_item, giveaway: giveaway)
+      item.update_columns(updated_at: 1.hour.ago)
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("Try again")
+      expect(response.body).not_to include("Looking for the picture")
+    end
+
+    it "keeps an uploaded picture out of the search" do
+      item = create(:giveaway_item, giveaway: giveaway)
+      patch admin_giveaway_giveaway_item_path(giveaway, item),
+            params: { giveaway_item: { image: fixture_file_upload("800x600.png", "image/png") } }
+      expect(item.reload).to have_attributes(metadata_status: "skipped", image: be_present)
+      expect(queued).to be_empty
+
+      post find_pictures_admin_giveaway_giveaway_items_path(giveaway), params: { id: item.id }
+      expect(item.reload.metadata_status).to eq("skipped")
+    end
+
+    it "warns about one game added twice in a pool and joins it with one click" do
+      keep = create(:giveaway_item, giveaway: giveaway, title: "Celeste")
+      extra = create(:giveaway_item, giveaway: giveaway, title: "CELESTE", steam_app_id: 504_230)
+      create(:giveaway_unit, item: extra, code: code)
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("is here twice", "Join them")
+
+      post join_admin_giveaway_giveaway_items_path(giveaway), params: { keep_id: keep.id, extra_id: extra.id }
+      expect(giveaway.items.reload).to eq([keep])
+      expect(keep.units.map(&:code)).to eq([code])
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("Two prizes joined")
+      expect(response.body).not_to include("is here twice")
+    end
+
+    it "says nothing about it in a raffle" do
+      raffle = create(:giveaway, :raffle, created_by: moderator)
+      create_list(:giveaway_item, 2, giveaway: raffle, title: "Celeste")
+      get admin_giveaway_path(raffle)
+      expect(response.body).not_to include("is here twice")
+    end
   end
 end

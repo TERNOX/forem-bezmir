@@ -16,6 +16,7 @@ module Admin
     EVENT_LABELS = {
       "giveaway_settings_changed" => "Settings changed", "keys_imported" => "Keys added",
       "prizes_added" => "Copies to send by hand added", "item_deleted" => "Prize deleted",
+      "items_joined" => "Two prizes joined",
       "unit_voided" => "Key put aside", "unit_deleted" => "Key deleted",
       "key_revealed_by_admin" => "Key looked at", "keys_exported" => "Unused keys downloaded"
     }.freeze
@@ -67,6 +68,11 @@ module Admin
         value = value.map { |attribute| attribute.humanize(capitalize: false) }.join(", ") if value.is_a?(Array)
         "#{name.humanize.downcase}: #{value}"
       end.join(" · ")
+    end
+
+    # ?pictures=missing on the giveaway page.
+    def giveaway_shown_prizes(items)
+      params[:pictures] == "missing" ? items.reject(&:image_url) : items
     end
 
     def giveaway_prize_stock(counts)

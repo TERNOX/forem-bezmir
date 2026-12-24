@@ -1,7 +1,7 @@
-<li class="giveaway-prize <%= "giveaway-prize--off" unless item.active? %>">
-  <div class="giveaway-prize__image">
-    <% if item.image_url %><img src="<%= item.image_url %>" alt="" loading="lazy"><% end %>
-  </div>
+<%# data-version: giveaway_prizes_controller.js replaces the row when it changes. %>
+<li id="giveaway-prize-<%= item.id %>" class="giveaway-prize <%= "giveaway-prize--off" unless item.active? %>"
+    data-giveaway-prizes-target="part" data-version="<%= item.cache_version %>">
+  <div class="giveaway-prize__image"><%= render "giveaways/picture", item: item %></div>
   <div class="giveaway-prize__body">
     <p class="fw-bold">
       <%= item.title %>
@@ -13,6 +13,7 @@
       <% if item.store_link %>· <%= link_to "store page ↗", item.store_link, target: "_blank", rel: "noopener" %><% end %>
     </p>
     <% if item.note.present? %><p class="fs-s"><%= item.note %></p><% end %>
+    <%= render "admin/giveaway_items/picture_state", item: item %>
   </div>
   <div class="giveaway-prize__actions">
     <%= link_to "Edit", edit_admin_giveaway_giveaway_item_path(item.giveaway, item), class: "crayons-btn crayons-btn--ghost crayons-btn--s" %>

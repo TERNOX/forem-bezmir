@@ -5,6 +5,9 @@ class GiveawayItem < ApplicationRecord
   PLATFORMS = %w[steam gog epic xbox playstation switch other].freeze
   METADATA_STATUSES = %w[pending ok failed skipped].freeze
   MAX_MANUAL_UNITS = 100
+  PLACEHOLDER_TONES = 6
+  # After this long the search for a picture is considered lost.
+  LOOKUP_TIMEOUT = 15.minutes
 
   belongs_to :giveaway, inverse_of: :items
   belongs_to :game, optional: true
@@ -12,7 +15,6 @@ class GiveawayItem < ApplicationRecord
 
   mount_uploader :image, GiveawayImageUploader
 
-  before_validation :skip_metadata_for_manual, on: :create
   before_destroy :refuse_with_assigned_units, prepend: true
 
   validates :title, presence: true, length: { maximum: 255 }
@@ -27,6 +29,7 @@ class GiveawayItem < ApplicationRecord
   validate :notification_address_for_manual_prize, on: :create
 
   scope :active, -> { where(active: true) }
+  scope :looking_for_metadata, -> { where(metadata_status: "pending") }
 
   # Shown until the real title arrives from Steam.
   def self.placeholder_title(steam_app_id)
@@ -43,6 +46,41 @@ class GiveawayItem < ApplicationRecord
 
   def image_url
     image.url.presence || game&.artwork_url
+  end
+
+  # metadata_status:
+  # - pending: the site is looking for the title and the picture;
+  # - ok: found by the site; an uploaded picture never has this status;
+  # - failed: nothing found, somebody may try again;
+  # - skipped: the site doesn't look, the picture is up to people.
+  def looking_for_metadata?
+    metadata_status == "pending"
+  end
+
+  def lookup_stalled?
+    looking_for_metadata? && updated_at < LOOKUP_TIMEOUT.ago
+  end
+
+  # Call it before saving what a person changed in the form: decides whether the
+  # site has to look for the picture again. Saving does not start the search,
+  # Giveaways::FetchItemMetadataWorker.queue_for does.
+  def plan_metadata_lookup
+    follow_steam_app_id
+    if image.cached? || own_picture?
+      # The picture is here, but the real title may still be missing.
+      self.metadata_status = placeholder_title? ? "pending" : "skipped"
+    elsif remove_image?
+      # Somebody didn't like the picture; the next search would bring it back.
+      assign_attributes(game: nil, metadata_status: "skipped")
+    elsif steam_app_id_changed? || (title_changed? && metadata_status == "failed")
+      assign_attributes(remove_image: true, game: nil, metadata_status: "pending")
+    end
+  end
+
+  # Colour of the card that stands in for a missing picture (0 to 5), the same
+  # for the same title everywhere. See giveaways/_picture.html.erb.
+  def placeholder_tone
+    Zlib.crc32(title.to_s) % PLACEHOLDER_TONES
   end
 
   def store_link
@@ -62,8 +100,14 @@ class GiveawayItem < ApplicationRecord
 
   private
 
-  def skip_metadata_for_manual
-    self.metadata_status = "skipped" if manual?
+  def own_picture?
+    image.present? && metadata_status != "ok" && !remove_image?
+  end
+
+  def follow_steam_app_id
+    return unless steam_app_id_changed? && steam_app_id && title == self.class.placeholder_title(steam_app_id_was)
+
+    self.title = self.class.placeholder_title(steam_app_id)
   end
 
   def delivery_unchanged_with_units

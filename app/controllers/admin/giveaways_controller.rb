@@ -24,6 +24,8 @@ module Admin
     def show
       @items = @giveaway.items.includes(:game).to_a
       @stock = Giveaways::Stock.by_item(@giveaway)
+      # In a raffle nobody wins twice, so there two prizes of one game do no harm.
+      @same_games = @giveaway.pool? ? Giveaways::SameGames.pairs(@items) : []
       @events = @giveaway.events.order(created_at: :desc, id: :desc).limit(5)
     end
 
@@ -46,6 +48,7 @@ module Admin
       errors = kind == "raffle" ? create_raffle : save_errors
       return respond_invalid(errors, new_admin_giveaway_path(kind: kind)) if errors.any?
 
+      Giveaways::FetchItemMetadataWorker.queue_for(@giveaway)
       next_step = @giveaway.items.exists? ? "Check it and publish." : "Now add the prizes, then publish."
       respond_saved(admin_giveaway_path(@giveaway), "Draft saved. #{next_step}")
     end

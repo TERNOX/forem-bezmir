@@ -2,6 +2,7 @@ import { Application } from '@hotwired/stimulus';
 import '@testing-library/jest-dom';
 import GiveawayFormController from '../../controllers/giveaway_form_controller';
 import GiveawayKeyController from '../../controllers/giveaway_key_controller';
+import GiveawayPrizesController from '../../controllers/giveaway_prizes_controller';
 import GiveawayTiersController from '../../controllers/giveaway_tiers_controller';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -18,6 +19,7 @@ describe('giveaway admin controllers', () => {
     application = Application.start();
     application.register('giveaway-form', GiveawayFormController);
     application.register('giveaway-key', GiveawayKeyController);
+    application.register('giveaway-prizes', GiveawayPrizesController);
     application.register('giveaway-tiers', GiveawayTiersController);
     await flush();
   };
@@ -162,6 +164,77 @@ describe('giveaway admin controllers', () => {
       expect($('p').textContent).toBe('Unreadable');
       expect($('code').textContent).toBe('•••• XCVB');
       expect($('#show').disabled).toBe(false);
+    });
+  });
+
+  describe('prizes', () => {
+    const row = (id, version, text) =>
+      `<li id="prize-${id}" data-giveaway-prizes-target="part" data-version="${version}">
+         ${text} <button>Edit</button></li>`;
+    const section = (pending, rows) =>
+      `<section id="giveaway-prizes" data-controller="giveaway-prizes"
+                data-giveaway-prizes-pending-value="${pending}"><ul>${rows.join('')}</ul></section>
+       <textarea></textarea>`;
+    const page = (html) =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(html) });
+    // One interval, then every promise of the request.
+    const tick = async () => {
+      jest.advanceTimersByTime(5000);
+      for (let i = 0; i < 20; i += 1) {
+        await Promise.resolve(); // eslint-disable-line no-await-in-loop
+      }
+    };
+    const open = async (html) => {
+      await start(html);
+      jest.useFakeTimers();
+      // Start the first timer again, now on the fake clock.
+      const controller = application.getControllerForElementAndIdentifier(
+        $('#giveaway-prizes'),
+        'giveaway-prizes',
+      );
+      clearTimeout(controller.timer);
+      controller.schedule();
+    };
+
+    afterEach(() => jest.useRealTimers());
+
+    it('replaces only changed rows, keeps typed text and stops when all is found', async () => {
+      await open(
+        section(true, [row(1, 'a', 'Tunic'), row(2, 'a', 'Steam app 5')]),
+      );
+      $('textarea').value = 'Hades | KEY';
+      const untouched = $('#prize-1');
+      fetch.mockReturnValue(
+        page(section(false, [row(1, 'a', 'Tunic'), row(2, 'b', 'Celeste')])),
+      );
+      await tick();
+
+      expect($('#prize-2')).toHaveTextContent('Celeste');
+      expect($('#prize-1')).toBe(untouched);
+      expect($('textarea').value).toBe('Hades | KEY');
+      await tick();
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits with a row somebody is using, and goes on after an error', async () => {
+      await open(section(true, [row(1, 'a', 'Steam app 5')]));
+      $('#prize-1 button').focus();
+      fetch.mockRejectedValueOnce(new Error('offline'));
+      fetch.mockReturnValue(page(section(false, [row(1, 'b', 'Celeste')])));
+      await tick();
+      await tick();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect($('#prize-1')).toHaveTextContent('Steam app 5');
+
+      $('#prize-1 button').blur();
+      await tick();
+      expect($('#prize-1')).toHaveTextContent('Celeste');
+    });
+
+    it('does not ask when nothing is being looked for', async () => {
+      await open(section(false, [row(1, 'a', 'Tunic')]));
+      await tick();
+      expect(fetch).not.toHaveBeenCalled();
     });
   });
 });
