@@ -1,0 +1,27 @@
+<% content_for :h1, "Giveaways" %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← #{@giveaway.title}", admin_giveaway_path(@giveaway) %></p>
+  <h1 class="fs-3xl fw-bold"><%= @item.title %></h1>
+</header>
+
+<%= form_with local: true, model: [:admin, @giveaway, @item], class: "giveaway-form crayons-card p-4 m:p-6",
+              data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+  <%= render "admin/giveaways/form_errors" %>
+  <%= render "admin/giveaway_items/fields", f: f, item: @item, manual: @item.manual? %>
+  <% unless @item.manual? %>
+    <%= giveaway_field(f, :platform, "Where it is activated") do %>
+      <%= f.select :platform, Admin::GiveawaysHelper::PLATFORM_LABELS.invert.to_a, {}, class: "crayons-select giveaway-form__short" %>
+    <% end %>
+  <% end %>
+  <%= giveaway_field(f, :steam_app_id, "Steam number", "The digits in the game's Steam address. Used for the link and the picture.") do %>
+    <%= f.number_field :steam_app_id, class: "crayons-textfield giveaway-form__short", min: 1 %>
+  <% end %>
+  <%= giveaway_field(f, :store_url, "Store link", "Only for games outside Steam.") do %>
+    <%= f.url_field :store_url, class: "crayons-textfield", maxlength: 500 %>
+  <% end %>
+  <%= giveaway_checkbox(f, :active, "Members can get this prize", "Switch off to stop giving it without losing the keys.") %>
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="crayons-btn">Save</button>
+    <%= link_to "Back", admin_giveaway_path(@giveaway), class: "crayons-btn crayons-btn--ghost" %>
+  </div>
+<% end %>

@@ -1,0 +1,29 @@
+<li class="giveaway-prize <%= "giveaway-prize--off" unless item.active? %>">
+  <div class="giveaway-prize__image">
+    <% if item.image_url %><img src="<%= item.image_url %>" alt="" loading="lazy"><% end %>
+  </div>
+  <div class="giveaway-prize__body">
+    <p class="fw-bold">
+      <%= item.title %>
+      <% unless item.active? %><span class="c-indicator">Switched off</span><% end %>
+    </p>
+    <p class="fs-s color-base-70">
+      <%= link_to giveaway_prize_stock(counts), admin_giveaway_giveaway_units_path(item.giveaway, item_id: item.id) %>
+      · <%= item.manual? ? "sent by hand" : Admin::GiveawaysHelper::PLATFORM_LABELS[item.platform] %>
+      <% if item.store_link %>· <%= link_to "store page ↗", item.store_link, target: "_blank", rel: "noopener" %><% end %>
+    </p>
+    <% if item.note.present? %><p class="fs-s"><%= item.note %></p><% end %>
+  </div>
+  <div class="giveaway-prize__actions">
+    <%= link_to "Edit", edit_admin_giveaway_giveaway_item_path(item.giveaway, item), class: "crayons-btn crayons-btn--ghost crayons-btn--s" %>
+    <%= button_to item.active? ? "Switch off" : "Switch on", admin_giveaway_giveaway_item_path(item.giveaway, item),
+                  method: :patch, params: { giveaway_item: { active: item.active? ? "0" : "1" } },
+                  class: "crayons-btn crayons-btn--ghost crayons-btn--s",
+                  title: item.active? ? "Members will not be offered this prize" : "Members can get this prize again" %>
+    <% if counts.assigned.zero? %>
+      <%= button_to "Delete", admin_giveaway_giveaway_item_path(item.giveaway, item), method: :delete,
+                                                                                      class: "crayons-btn crayons-btn--ghost-danger crayons-btn--s",
+                                                                                      form: { data: { confirm: "Delete “#{item.title}” with its keys? They can't be brought back." } } %>
+    <% end %>
+  </div>
+</li>

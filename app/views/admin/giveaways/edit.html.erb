@@ -1,0 +1,9 @@
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← #{@giveaway.title}", admin_giveaway_path(@giveaway) %></p>
+  <h1 class="fs-3xl fw-bold">Giveaway settings</h1>
+  <% if @giveaway.published? %>
+    <p class="color-base-60">Members see changes at once.</p>
+  <% end %>
+</header>
+
+<%= render "form" %>

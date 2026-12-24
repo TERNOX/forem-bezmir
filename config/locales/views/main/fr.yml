@@ -28,6 +28,7 @@ fr:
       nav:
         admin: Admin
         manage_subforem: Gérer le Subforem
+        manage_giveaways: Gérer les distributions
         dashboard: Tableau de bord
         placeholder: "..."
         list: Liste de lecture

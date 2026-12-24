@@ -79,6 +79,7 @@ class ReservedWords
     gags
     getting-started
     gigs
+    giveaways
     guide
     guides
     hack

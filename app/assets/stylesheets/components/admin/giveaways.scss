@@ -1,0 +1,241 @@
+// Fork-only: giveaway admin pages.
+.giveaway-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--su-5);
+  max-width: 760px;
+
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--su-4);
+  }
+
+  legend {
+    padding: 0;
+    margin-bottom: var(--su-3);
+  }
+
+  // Label and help share one cell next to the checkbox.
+  .crayons-field--checkbox > div {
+    margin-top: 0;
+  }
+
+  &__short {
+    max-width: 280px;
+  }
+
+  &__keys {
+    font-family: var(--ff-monospace);
+    font-size: var(--fs-s);
+  }
+
+  &__banner {
+    display: block;
+    max-width: 100%;
+    max-height: 160px;
+    margin-bottom: var(--su-2);
+  }
+
+  &__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: var(--su-4);
+
+    // Inputs of one row line up even when their help texts differ in length.
+    .crayons-field {
+      display: flex;
+      flex-direction: column;
+
+      .crayons-field__description {
+        margin-bottom: var(--su-1);
+      }
+
+      > :last-child {
+        margin-top: auto;
+      }
+    }
+  }
+
+  &__sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--su-7);
+    padding-top: var(--su-5);
+  }
+
+  &__advanced > summary {
+    cursor: pointer;
+  }
+}
+
+.giveaway-tiers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--su-2);
+
+  > :first-child {
+    width: 100%;
+  }
+
+  &__table {
+    width: 100%;
+
+    th {
+      text-align: left;
+      font-weight: var(--fw-medium);
+    }
+
+    td,
+    th {
+      padding: var(--su-1) var(--su-2) var(--su-1) 0;
+    }
+  }
+}
+
+.giveaway-scroll {
+  overflow-x: auto;
+}
+
+.giveaway-log {
+  min-width: 760px;
+
+  th {
+    white-space: nowrap;
+  }
+}
+
+// On a phone the admin menu fills the whole first screen; here it comes last.
+@media (max-width: 1023px) {
+  .giveaway-layout .admin__left-sidebar {
+    order: 1;
+  }
+}
+
+.giveaway-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--su-3);
+
+  > div,
+  > p {
+    width: 100%;
+  }
+
+  th,
+  td:not(:first-child) {
+    white-space: nowrap;
+  }
+
+  li {
+    list-style: disc;
+    margin-left: var(--su-5);
+  }
+}
+
+.giveaway-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--su-4);
+  max-width: 760px;
+
+  &__item {
+    color: var(--body-color);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--body-color);
+      text-decoration: none;
+      box-shadow: 0 0 0 2px var(--accent-brand);
+    }
+  }
+}
+
+.giveaway-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--su-3);
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--su-4);
+  }
+
+  &__main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__facts {
+    display: flex;
+    gap: var(--su-6);
+
+    dt {
+      color: var(--base-60);
+    }
+  }
+}
+
+.giveaway-status__text {
+  flex: 1 1 320px;
+}
+
+.giveaway-prize,
+.giveaway-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--su-3);
+  padding: var(--su-3) 0;
+  border-top: 1px solid var(--base-10);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &__body {
+    flex: 1 1 220px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--su-1);
+  }
+}
+
+.giveaway-prize {
+  &__image {
+    width: 92px;
+    aspect-ratio: 460 / 215;
+    border-radius: var(--radius);
+    background: var(--base-10);
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &--off .giveaway-prize__image,
+  &--off .giveaway-prize__body {
+    opacity: 0.6;
+  }
+}
+
+.giveaway-key__status {
+  min-width: 130px;
+}

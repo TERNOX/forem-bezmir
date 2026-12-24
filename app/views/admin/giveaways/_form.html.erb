@@ -1,0 +1,140 @@
+<%# Sent by giveaway_form_controller.js: on errors the page stays as it is, with everything that was typed. %>
+<% pool = @giveaway.pool? %>
+<% account_email = @giveaway.created_by&.email.presence %>
+<%= form_with local: true, model: [:admin, @giveaway], class: "giveaway-form crayons-card p-4 m:p-6",
+              data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+  <%= render "admin/giveaways/form_errors" %>
+  <%= hidden_field_tag "giveaway[kind]", @giveaway.kind, id: nil unless @giveaway.persisted? %>
+
+  <% if @giveaway.new_record? && !pool %>
+    <%= render "new_raffle_prize" %>
+  <% end %>
+
+  <%= giveaway_field(f, :title, "Title", (@giveaway.new_record? && !pool ? "Leave empty to use the name of the game." : nil)) do %>
+    <%= f.text_field :title, class: "crayons-textfield", maxlength: 150, required: pool || @giveaway.persisted?,
+                             placeholder: ("Winter giveaway" if pool) %>
+  <% end %>
+
+  <% unless pool %>
+    <%= giveaway_field(f, :closes_at, "Draw winners at", "Kyiv time. Entries close at this moment.") do %>
+      <%= f.datetime_local_field :closes_at, include_seconds: false, class: "crayons-textfield giveaway-form__short" %>
+    <% end %>
+  <% end %>
+
+  <%= giveaway_field(f, :min_reputation, "Minimum reputation", "The reputation shown on the member's profile. 0 lets everybody take part.") do %>
+    <%= f.number_field :min_reputation, class: "crayons-textfield giveaway-form__short", min: 0, max: 1_000_000, required: true %>
+  <% end %>
+
+  <%= giveaway_checkbox(f, :require_account_before_start, "Only accounts registered before the giveaway",
+                        "Stops people from signing up again just to get a game.") %>
+
+  <% unless account_email %>
+    <%= render "notify_email", f: f, account_email: account_email %>
+  <% end %>
+
+  <details class="giveaway-form__advanced">
+    <summary class="fw-bold">Advanced</summary>
+    <div class="giveaway-form__sections">
+      <% if pool %>
+        <fieldset>
+          <legend class="fs-l fw-bold">Rerolls and number of games</legend>
+          <div class="giveaway-form__columns">
+            <%= giveaway_field(f, :base_rerolls, "Rerolls", "How many times a member may swap the three games for others.") do %>
+              <%= f.number_field :base_rerolls, class: "crayons-textfield", min: 0, max: 20, required: true %>
+            <% end %>
+            <%= giveaway_field(f, :base_awards, "Games per member", "How many games one member may take.") do %>
+              <%= f.number_field :base_awards, class: "crayons-textfield", min: 1, max: 5, required: true %>
+            <% end %>
+          </div>
+          <%= render "tiers", name: "giveaway[tiers]", rows: @giveaway.tiers, title: "More for higher reputation" %>
+          <div class="giveaway-form__columns">
+            <%= giveaway_field(f, :reroll_reset, "Rerolls are given", "For the whole giveaway, or anew every day.") do %>
+              <%= f.select :reroll_reset, [["Once", "never"], ["Every day", "daily"]], {}, class: "crayons-select" %>
+            <% end %>
+            <%= giveaway_field(f, :reroll_daily_cap, "At most per day", "So nobody uses all rerolls at once. Empty means no limit.") do %>
+              <%= f.number_field :reroll_daily_cap, class: "crayons-textfield", min: 0, max: 20 %>
+            <% end %>
+            <%= giveaway_field(f, :extra_awards_delay_hours, "Second game after, hours", "Everybody gets a first pick before anybody takes a second game.") do %>
+              <%= f.number_field :extra_awards_delay_hours, class: "crayons-textfield", min: 0, max: 8760, required: true %>
+            <% end %>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="fs-l fw-bold">One more game for credits</legend>
+          <div class="giveaway-form__columns">
+            <% suggested = Settings::Giveaways.default_credit_award_cost %>
+            <%= giveaway_field(f, :credit_award_cost, "Price in credits", "Members get credits for badges. Empty means not for sale; #{suggested} is a fair price.") do %>
+              <%= f.number_field :credit_award_cost, class: "crayons-textfield", min: 1, max: 100_000 %>
+            <% end %>
+            <%= giveaway_field(f, :credit_awards_max, "How many one member may buy", "On top of the games they may take for free.") do %>
+              <%= f.number_field :credit_awards_max, class: "crayons-textfield", min: 0, max: 5, required: true %>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+
+      <fieldset>
+        <legend class="fs-l fw-bold">Page</legend>
+        <%= giveaway_field(f, :description_markdown, "Description", "Shown on the giveaway page. Markdown works.") do %>
+          <%= f.text_area :description_markdown, class: "crayons-textfield", rows: 4 %>
+        <% end %>
+        <%= giveaway_field(f, :banner_image, "Wide picture") do %>
+          <% if @giveaway.banner_image.present? %>
+            <img src="<%= @giveaway.banner_image.url %>" alt="" class="radius-default giveaway-form__banner">
+          <% end %>
+          <%= f.file_field :banner_image, accept: "image/*" %>
+        <% end %>
+        <% if @giveaway.banner_image.present? %>
+          <%= giveaway_checkbox(f, :remove_banner_image, "Remove the picture") %>
+        <% end %>
+        <%= giveaway_field(f, :slug, "Address", "The end of the page address: /giveaways/… Latin letters, digits and dashes. Empty: made from the title.") do %>
+          <%= f.text_field :slug, class: "crayons-textfield", maxlength: Giveaway::SLUG_LENGTH, pattern: "[0-9A-Za-z_\\-]+" %>
+        <% end %>
+        <% if pool %>
+          <%= giveaway_field(f, :pool_visibility, "What visitors see of the prizes") do %>
+            <%= f.select :pool_visibility, [["Only how many are left", "counts"], ["The full list of games", "titles"], ["Nothing", "hidden"]], {}, class: "crayons-select" %>
+          <% end %>
+        <% end %>
+        <%= giveaway_checkbox(f, :show_winners, "Show who got what", "A public list of members and their prizes.") %>
+      </fieldset>
+
+      <fieldset>
+        <legend class="fs-l fw-bold">Dates (Kyiv time)</legend>
+        <div class="giveaway-form__columns">
+          <%= giveaway_field(f, :opens_at, "Opens at", "Empty: right after publishing.") do %>
+            <%= f.datetime_local_field :opens_at, include_seconds: false, class: "crayons-textfield" %>
+          <% end %>
+          <% if pool %>
+            <%= giveaway_field(f, :closes_at, "Closes at", "Empty: when the prizes run out.") do %>
+              <%= f.datetime_local_field :closes_at, include_seconds: false, class: "crayons-textfield" %>
+            <% end %>
+          <% end %>
+          <%= giveaway_field(f, :account_cutoff_at, "Accounts registered before", "Empty: before the first publication.") do %>
+            <%= f.datetime_local_field :account_cutoff_at, include_seconds: false, class: "crayons-textfield" %>
+          <% end %>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend class="fs-l fw-bold">Second accounts</legend>
+        <%= giveaway_field(f, :duplicate_policy, "If a member looks like a second account of another participant") do %>
+          <%= f.select :duplicate_policy, Admin::GiveawaysHelper::DUPLICATE_POLICIES, {}, class: "crayons-select" %>
+        <% end %>
+        <%= giveaway_checkbox(f, :hold_on_ip_match, "Also hold when two participants share an internet address",
+                              "Better left off: families and mobile networks often share one address.") %>
+      </fieldset>
+
+      <fieldset>
+        <legend class="fs-l fw-bold">Other</legend>
+        <%= giveaway_checkbox(f, :allow_staff, "Admins may take part", "They can see all keys. Whoever created the giveaway can never take part in it.") %>
+        <%= render "notify_email", f: f, account_email: account_email if account_email %>
+      </fieldset>
+    </div>
+  </details>
+
+  <div class="flex flex-wrap gap-2">
+    <button type="submit" class="crayons-btn"><%= @giveaway.persisted? ? "Save" : "Create draft" %></button>
+    <%= link_to "Back", @giveaway.persisted? ? admin_giveaway_path(@giveaway) : new_admin_giveaway_path, class: "crayons-btn crayons-btn--ghost" %>
+  </div>
+<% end %>

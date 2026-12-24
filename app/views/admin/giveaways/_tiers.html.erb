@@ -1,0 +1,41 @@
+<%# locals: name (giveaway[tiers]), rows, title. Edited in the page by giveaway_tiers_controller.js. %>
+<% cells = { "min_reputation" => "From reputation", "rerolls" => "Rerolls", "awards" => "Games" } %>
+<% row_html = lambda do |row| %>
+  <tr data-giveaway-tiers-target="row">
+    <% cells.each do |field, label| %>
+      <% limits = Giveaways::Tiers::LIMITS[field] %>
+      <td>
+        <input type="number" autocomplete="off" name="<%= name %>[][<%= field %>]" value="<%= row[field] %>" aria-label="<%= label %>"
+               class="crayons-textfield" min="<%= limits.min %>" max="<%= limits.max %>" required>
+      </td>
+    <% end %>
+    <td><button type="button" class="crayons-btn crayons-btn--ghost crayons-btn--s" data-action="giveaway-tiers#remove" aria-label="Remove this line">✕</button></td>
+  </tr>
+<% end %>
+<div data-controller="giveaway-tiers" data-giveaway-tiers-max-value="<%= Giveaways::Tiers::MAX_ROWS %>"
+     data-giveaway-tiers-presets-value="<%= Giveaways::Tiers::PRESETS.to_json %>" class="giveaway-tiers">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <p class="crayons-field__label"><%= title %></p>
+      <p class="crayons-field__description">Each member gets the last line they have enough reputation for.</p>
+    </div>
+    <label class="flex items-center gap-2 fs-s">
+      Preset
+      <select class="crayons-select w-auto" data-giveaway-tiers-target="preset" data-action="giveaway-tiers#usePreset">
+        <option value="">Choose…</option>
+        <option value="standard">Standard: more rerolls</option>
+        <option value="big">Big: also a second game</option>
+        <option value="none">No bonuses</option>
+      </select>
+    </label>
+  </div>
+  <%# Sent even when all lines are removed; an empty line is ignored. %>
+  <input type="hidden" name="<%= name %>[][min_reputation]" value="">
+  <table class="giveaway-tiers__table">
+    <thead class="fs-s"><tr><% cells.each_value do |label| %><th scope="col"><%= label %></th><% end %><th></th></tr></thead>
+    <tbody data-giveaway-tiers-target="body"><% rows.each { |row| row_html.call(row) } %></tbody>
+  </table>
+  <p class="fs-s color-base-60" data-giveaway-tiers-target="empty">No bonuses: everybody gets the same.</p>
+  <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s" data-giveaway-tiers-target="add" data-action="giveaway-tiers#add">Add a line</button>
+  <template data-giveaway-tiers-target="template"><% row_html.call({}) %></template>
+</div>

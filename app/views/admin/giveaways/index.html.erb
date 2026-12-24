@@ -1,0 +1,48 @@
+<header class="admin__header mb-4 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="fs-3xl fw-bold">Giveaways</h1>
+    <p class="color-base-60">
+      Give games to members: a pool to choose from, or a raffle.
+      <% unless policy(Giveaway).administer? %>You see only the giveaways you created.<% end %>
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <% if policy(Giveaway).administer? %>
+      <%= link_to "Log", admin_giveaway_events_path, class: "crayons-btn crayons-btn--secondary" %>
+      <%= link_to "Settings", admin_giveaway_settings_path, class: "crayons-btn crayons-btn--secondary" %>
+    <% end %>
+    <%= link_to "New giveaway", new_admin_giveaway_path, class: "crayons-btn" %>
+  </div>
+</header>
+
+<% if @giveaways.any? %>
+  <ul class="giveaway-list">
+    <% @giveaways.each do |giveaway| %>
+      <% stock = @stock[giveaway.id] %>
+      <li class="crayons-card p-4 giveaway-list__row">
+        <div class="giveaway-list__main">
+          <p>
+            <%= link_to giveaway.title, admin_giveaway_path(giveaway), class: "fw-bold fs-l" %>
+          </p>
+          <p class="flex flex-wrap items-center gap-2 mt-1">
+            <%= giveaway_phase_badge(giveaway, in_stock: stock.available.positive?) %>
+            <span class="c-indicator"><%= Admin::GiveawaysHelper::KIND_LABELS[giveaway.kind] %></span>
+            <% if policy(Giveaway).administer? %>
+              <span class="fs-s color-base-60">by <%= giveaway.created_by ? "@#{giveaway.created_by.username}" : "a deleted account" %></span>
+            <% end %>
+          </p>
+        </div>
+        <dl class="giveaway-list__facts fs-s">
+          <div><dt>Left</dt><dd><%= stock.available + stock.paused %> of <%= stock.total - stock.void %></dd></div>
+          <div><dt><%= giveaway.raffle? ? "Draw" : "Closes" %></dt><dd><%= giveaway_time(giveaway.closes_at) %></dd></div>
+        </dl>
+      </li>
+    <% end %>
+  </ul>
+  <%= paginate @giveaways %>
+<% else %>
+  <div class="crayons-card p-6">
+    <p class="mb-4">No giveaways yet.</p>
+    <%= link_to "Create the first one", new_admin_giveaway_path, class: "crayons-btn" %>
+  </div>
+<% end %>

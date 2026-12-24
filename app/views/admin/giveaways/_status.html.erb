@@ -1,0 +1,37 @@
+<%# What members see now and the button that changes it. %>
+<section class="crayons-card p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+  <div class="giveaway-status__text">
+    <% if @giveaway.draft? %>
+      <p class="fw-bold">Only you and the admins see this draft.</p>
+      <p class="color-base-70"><%= @items.any? ? "Check the prizes and publish." : "Add prizes, then publish." %></p>
+    <% elsif @giveaway.published? %>
+      <p class="fw-bold">Published on <%= giveaway_time(@giveaway.published_at) %>.</p>
+      <p class="color-base-70">You can still add prizes and change the settings.</p>
+    <% else %>
+      <p class="fw-bold">Cancelled on <%= giveaway_time(@giveaway.cancelled_at) %>. Members can't take part.</p>
+      <p class="color-base-70">
+        <% if @giveaway.published_at %>
+          If you publish it again, members can take part again with the unused prizes. Prizes already given stay given,
+          and the rule about older accounts keeps its date: <%= giveaway_time(@giveaway.account_cutoff_at) %>.
+        <% else %>
+          It was never published. You can still publish it.
+        <% end %>
+      </p>
+    <% end %>
+    <% unless Settings::Giveaways.enabled %>
+      <p class="color-base-70 mt-1">Giveaways are switched off on the site, so members don't see any of them yet.</p>
+    <% end %>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <% unless @giveaway.cancelled? %>
+      <% ask = "Cancel this giveaway? Members won't be able to take part. Unused keys stay here." %>
+      <%= button_to "Cancel giveaway", cancel_admin_giveaway_path(@giveaway),
+                    method: :patch, class: "crayons-btn crayons-btn--ghost", form: { data: { confirm: ask } } %>
+    <% end %>
+    <% unless @giveaway.published? %>
+      <% again = @giveaway.cancelled? && @giveaway.published_at.present? %>
+      <%= button_to again ? "Publish again" : "Publish", publish_admin_giveaway_path(@giveaway), method: :patch, class: "crayons-btn",
+                                                                                                 form: { data: again ? { confirm: "Open this giveaway to members again?" } : {} } %>
+    <% end %>
+  </div>
+</section>

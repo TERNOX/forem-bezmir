@@ -130,6 +130,12 @@ RSpec.describe Giveaways::KeyImporter do
     expect(stored_codes.keys).to eq(%w[AAAAA-BBBBB-CCCC1 AAAAA-BBBBB-CCCC2])
   end
 
+  it "tells a bare number, which may have been meant as a title, from a link" do
+    result = importer("2048 | KEYA1\nhttps://store.steampowered.com/app/70/ | KEYA2\n2048 (2014) | KEYA3").preview
+    expect(result.games.map { |game| [game.title, game.steam_app_id, game.from_number] })
+      .to eq([["Steam app 2048", 2048, true], ["Steam app 70", 70, false], ["2048 (2014)", nil, false]])
+  end
+
   it "limits the size of a paste and refuses an empty one" do
     line = "Hades | KEYA1\n"
     expect(importer("# note\n\n").import.error).to eq(:empty)

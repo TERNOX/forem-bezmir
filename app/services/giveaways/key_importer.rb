@@ -42,8 +42,14 @@ module Giveaways
     }.freeze
 
     # item_id is nil in a preview of a game that is not in the giveaway yet.
-    Game = Struct.new(:title, :steam_app_id, :item_id, :new_item, :keys_count, keyword_init: true)
-    Duplicate = Struct.new(:line, :hint, :stored, keyword_init: true)
+    # from_number: a new game that was written as a bare number ("2048"), which
+    # may have been meant as a title.
+    Game = Struct.new(:title, :steam_app_id, :item_id, :new_item, :keys_count, :from_number, keyword_init: true)
+    Duplicate = Struct.new(:line, :hint, :stored, keyword_init: true) do
+      def message
+        stored ? "the key …#{hint} is already in a giveaway" : "the key …#{hint} is repeated in this paste"
+      end
+    end
     Unreadable = Struct.new(:line, :problem, keyword_init: true) do
       def message
         PROBLEMS.fetch(problem)
@@ -52,6 +58,11 @@ module Giveaways
     Result = Struct.new(:games, :duplicates, :unreadable, :error, keyword_init: true) do
       def keys_count
         games.sum(&:keys_count)
+      end
+
+      # Skipped lines and keys in the order of the paste: "Line 3: no key: …".
+      def problems
+        (unreadable + duplicates).sort_by(&:line).map { |problem| "Line #{problem.line}: #{problem.message}" }
       end
 
       def error_message
@@ -84,6 +95,27 @@ module Giveaways
     def self.text_for_single_game(game, keys)
       game = game.to_s.gsub(SEPARATOR, " ").squish
       keys.to_s.lines(chomp: true).map { |line| line.strip.empty? ? "" : "#{game} | #{line.strip}" }.join("\n")
+    end
+
+    # What the first cell of a line means.
+    #
+    # @return [Symbol, nil] what is wrong with it
+    def self.game_problem(cell)
+      return :no_game if cell.empty?
+      return if cell.match?(STEAM_URL)
+      return :unknown_link if cell.match?(ANY_URL)
+      # Titles are shown to everybody, so a key must not end up in one.
+      return :key_first if cell.match?(KEY_SHAPE)
+
+      :title_too_long if cell.length > TITLE_LENGTH
+    end
+
+    # @return [Hash] title and steam_app_id of a prize written as text, a link or an app id
+    def self.game_attributes(cell)
+      app_id = cell.match(STEAM_URL)&.[](:app_id) || cell[STEAM_APP_ID]
+      return { title: cell.squish, steam_app_id: nil } unless app_id
+
+      { title: GiveawayItem.placeholder_title(app_id.to_i), steam_app_id: app_id.to_i }
     end
 
     # @param platform [String] the platform of games that are not in the giveaway yet
@@ -144,7 +176,7 @@ module Giveaways
       stripped.empty? || stripped.start_with?("#")
     end
 
-    # Fills @lines ([game reference, [Code]] pairs) and @unreadable.
+    # Fills @lines ([first cell, [Code]] pairs) and @unreadable.
     def parse
       @lines = []
       @unreadable = []
@@ -157,7 +189,7 @@ module Giveaways
         if problem
           @unreadable << Unreadable.new(line: number, problem: problem)
         else
-          @lines << [game_reference(first), cells.map { |cell| Code.new(number, cell) }]
+          @lines << [first, cells.map { |cell| Code.new(number, cell) }]
         end
       end
     end
@@ -167,21 +199,12 @@ module Giveaways
     end
 
     def problem_in(first, cells)
-      return :no_game if first.empty?
-      return :unknown_link if first.match?(ANY_URL) && !first.match?(STEAM_URL)
-      # Titles are shown to everybody, so a key must not end up in one.
-      return :key_first if first.match?(KEY_SHAPE) && !first.match?(STEAM_URL)
-      return :title_too_long if first.length > TITLE_LENGTH
+      problem = self.class.game_problem(first)
+      return problem if problem
       return :no_key if cells.empty?
       return :several_keys_in_cell if cells.any? { |cell| cell.upcase.scan(KEY_SHAPE).size > 1 }
 
       :bad_key unless cells.all? { |cell| CODE_LENGTH.cover?(cell.length) && !cell.match?(/[[:cntrl:]]/) }
-    end
-
-    # [:app, id] or [:title, title]
-    def game_reference(cell)
-      app_id = cell.match(STEAM_URL)&.[](:app_id) || cell[STEAM_APP_ID]
-      app_id ? [:app, app_id.to_i] : [:title, cell.squish]
     end
 
     # Yields every game with its new keys when given a block (the import); the
@@ -205,14 +228,14 @@ module Giveaways
       games = {}
       duplicates = []
 
-      @lines.each do |reference, codes|
+      @lines.each do |cell, codes|
         codes.each do |code|
           if stored.include?(code.digest) || !seen.add?(code.digest)
             duplicates << Duplicate.new(line: code.line, hint: code.hint, stored: stored.include?(code.digest))
           else
-            game = game_for(reference)
+            game = game_for(cell)
             # An app id and a title may both mean the same game of the giveaway.
-            key = game.item_id || [reference.first, reference.last.to_s.downcase]
+            key = game.item_id || [game.steam_app_id, game.title.downcase]
             (games[key] ||= [game, []]).last << code
           end
         end
@@ -220,15 +243,13 @@ module Giveaways
       [games.values, duplicates]
     end
 
-    def game_for(reference)
-      type, value = reference
-      item = items.detect { |candidate| type == :app ? candidate.steam_app_id == value : same_title?(candidate, value) }
+    def game_for(cell)
+      title, app_id = self.class.game_attributes(cell).values_at(:title, :steam_app_id)
+      item = items.detect { |candidate| app_id ? candidate.steam_app_id == app_id : same_title?(candidate, title) }
       if item
         Game.new(title: item.title, steam_app_id: item.steam_app_id, item_id: item.id, new_item: false)
-      elsif type == :app
-        Game.new(title: GiveawayItem.placeholder_title(value), steam_app_id: value, new_item: true)
       else
-        Game.new(title: value, new_item: true)
+        Game.new(title: title, steam_app_id: app_id, new_item: true, from_number: cell.match?(STEAM_APP_ID))
       end
     end
 

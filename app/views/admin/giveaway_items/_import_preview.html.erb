@@ -1,0 +1,45 @@
+<%# Never put a key here: only titles, counts, line numbers and the last characters. %>
+<% numbers = @result.games.select(&:from_number).first(50) %>
+<div class="giveaway-preview">
+  <% if @result.games.any? %>
+    <div class="giveaway-scroll">
+      <table class="crayons-table w-100">
+        <thead><tr><th scope="col">Game</th><th scope="col">Keys</th><th scope="col"></th></tr></thead>
+        <tbody>
+          <% @result.games.each do |game| %>
+            <tr>
+              <td>
+                <%= game.title %>
+                <% if game.steam_app_id %>
+                  <%= link_to "check on Steam ↗", "https://store.steampowered.com/app/#{game.steam_app_id}/", target: "_blank", rel: "noopener", class: "fs-s" %>
+                <% end %>
+              </td>
+              <td><%= game.keys_count %></td>
+              <td class="fs-s color-base-60"><%= game.new_item ? "new" : "already here" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+  <% if numbers.any? %>
+    <p class="crayons-notice crayons-notice--warning">
+      Read as Steam numbers, not as titles: <strong><%= numbers.map(&:steam_app_id).join(", ") %></strong>. If one of them
+      is the name of a game, write it with its year or a letter, for example “2048 (2014)”.
+    </p>
+  <% end %>
+  <% if @result.problems.any? %>
+    <div class="crayons-notice crayons-notice--warning">
+      <p class="fw-bold">These will be skipped:</p>
+      <ul>
+        <% @result.problems.first(50).each do |problem| %><li><%= problem %></li><% end %>
+        <% if @result.problems.size > 50 %><li>and <%= @result.problems.size - 50 %> more</li><% end %>
+      </ul>
+    </div>
+  <% end %>
+  <% if @result.games.any? %>
+    <button type="submit" class="crayons-btn">Add <%= pluralize(@result.keys_count, "key") %></button>
+  <% else %>
+    <p class="fw-bold">There is nothing new to add.</p>
+  <% end %>
+</div>

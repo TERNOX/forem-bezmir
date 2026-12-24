@@ -64,6 +64,11 @@ class AsyncInfo
           dom_class: ApplicationPolicy.base_dom_class_for(record: Article, query: :moderate?),
           visible: visible?(record: Article, query: :moderate?)
         },
+        # Fork-only: "Manage giveaways" in the user menu.
+        {
+          dom_class: ApplicationPolicy.base_dom_class_for(record: Giveaway, query: :create?),
+          visible: visible?(record: Giveaway, query: :create?)
+        },
       ],
       apple_auth: user.email.to_s.end_with?("@privaterelay.appleid.com", "@private.icloud.com")
     }

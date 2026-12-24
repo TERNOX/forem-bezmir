@@ -1,0 +1,20 @@
+<section class="crayons-card p-4 mb-4">
+  <details class="giveaway-form__advanced">
+    <summary class="fs-xl fw-bold">Add a prize you will send by hand</summary>
+    <p class="color-base-70 my-3">
+      For a Steam card, or a game you gift yourself.
+      <% if @giveaway.notification_email %>
+        When somebody gets it, we email <strong><%= @giveaway.notification_email %></strong> with their address.
+      <% else %>
+        <strong>We don't know whom to email when somebody gets it.</strong>
+        <%= link_to "Type an address in the settings", edit_admin_giveaway_path(@giveaway) %> before you publish.
+      <% end %>
+    </p>
+    <%= form_with local: true, model: [:admin, @giveaway, GiveawayItem.new], class: "giveaway-form",
+                  data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+      <%= render "admin/giveaways/form_errors" %>
+      <%= render "admin/giveaway_items/fields", f: f, item: f.object, manual: true %>
+      <div><button type="submit" class="crayons-btn">Add prize</button></div>
+    <% end %>
+  </details>
+</section>

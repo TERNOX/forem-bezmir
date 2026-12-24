@@ -198,6 +198,30 @@ namespace :admin do
       member { post :refresh }
       collection { get :search }
     end
+    # Fork-only: game key giveaways. The two fixed addresses come before the ids.
+    resource :giveaway_settings, path: "giveaways/settings", only: %i[show update]
+    resources :giveaway_events, path: "giveaways/log", only: %i[index]
+    resources :giveaways do
+      member do
+        patch :publish
+        patch :cancel
+      end
+      resources :giveaway_events, path: "log", only: %i[index]
+      resources :giveaway_items, path: "prizes", only: %i[create edit update destroy] do
+        collection do
+          post :preview_import
+          post :import
+        end
+      end
+      resources :giveaway_units, path: "keys", only: %i[index destroy] do
+        member do
+          post :reveal
+          patch :void
+        end
+        # POST, not GET: it answers with keys and writes to the log.
+        collection { post :export }
+      end
+    end
     # Fork-only: Telegram autoposting of community articles.
     resources :social_autoposts, only: %i[index] do
       collection do

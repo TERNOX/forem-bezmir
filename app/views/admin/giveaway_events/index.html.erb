@@ -1,0 +1,11 @@
+<% content_for :h1, "Giveaways" %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= @giveaway ? link_to("← #{@giveaway.title}", admin_giveaway_path(@giveaway)) : link_to("← Giveaways", admin_giveaways_path) %></p>
+  <h1 class="fs-3xl fw-bold">Log</h1>
+  <p class="color-base-60">Who did or got what. Lines can't be changed or deleted.</p>
+</header>
+
+<div class="crayons-card p-4">
+  <%= render "list", events: @events, show_giveaway: @giveaway.nil? %>
+  <%= paginate @events %>
+</div>

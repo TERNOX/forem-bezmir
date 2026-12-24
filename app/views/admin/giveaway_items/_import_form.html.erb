@@ -1,0 +1,30 @@
+<%# The pasted text stays in the browser: the preview comes back as a fragment without keys, and nothing ever renders
+    them into this textarea. autocomplete=off keeps the browser from restoring them on "back". %>
+<section class="crayons-card p-4 mb-4">
+  <%= form_with local: true, url: import_admin_giveaway_giveaway_items_path(@giveaway), scope: :giveaway_import, class: "giveaway-form",
+                data: { controller: "giveaway-form", action: "giveaway-form#submit", giveaway_form_preview_url_value: preview_import_admin_giveaway_giveaway_items_path(@giveaway) } do |f| %>
+    <h2 class="fs-xl fw-bold">Add keys</h2>
+    <%= render "admin/giveaways/form_errors" %>
+    <div class="crayons-field">
+      <%= f.label :secret_lines, "One line per game: the game, then “|”, then its key", class: "crayons-field__label" %>
+      <p class="crayons-field__description">
+        The game is a title, a Steam link or a Steam number. Several keys of one game go on one line, with “|” between them.
+        Two columns copied from a spreadsheet work too.
+      </p>
+      <%= f.text_area :secret_lines, rows: 8, class: "crayons-textfield giveaway-form__keys", autocomplete: "off",
+                                     autocapitalize: "off", spellcheck: false, required: true,
+                                     data: { action: "giveaway-form#clearPreview", giveaway_form_target: "text" },
+                                     placeholder: "Hades | AAAAA-BBBBB-CCCCC\nCeleste | AAAAA-BBBBB-DDDDD | AAAAA-BBBBB-EEEEE\nhttps://store.steampowered.com/app/504230/ | AAAAA-BBBBB-FFFFF" %>
+      <p class="crayons-field__description">
+        Digits alone are a Steam number. For a game called “2048”, add its year or a letter: “2048 (2014)”.
+      </p>
+    </div>
+    <%= giveaway_field(f, :platform, "Where new games are activated") do %>
+      <%= f.select :platform, Admin::GiveawaysHelper::PLATFORM_LABELS.invert.to_a, {}, class: "crayons-select giveaway-form__short" %>
+    <% end %>
+    <div data-giveaway-form-target="preview" aria-live="polite"></div>
+    <div>
+      <button type="button" class="crayons-btn crayons-btn--secondary" data-giveaway-form-target="previewButton" data-action="giveaway-form#preview">Check the list</button>
+    </div>
+  <% end %>
+</section>
