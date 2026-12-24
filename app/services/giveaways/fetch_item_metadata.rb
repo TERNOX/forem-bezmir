@@ -46,10 +46,10 @@ module Giveaways
     end
 
     # At once, so that the title is there even if the picture can't be downloaded.
-    # The condition keeps a title that was typed in the meantime.
+    # The condition keeps a title that was typed in the meantime. updated_at stays:
+    # the worker reads it as "changed by a person after the job was queued".
     def save_title(title)
-      GiveawayItem.where(id: item.id, title: item.title)
-        .update_all(title: title.first(255), updated_at: Time.current)
+      GiveawayItem.where(id: item.id, title: item.title).update_all(title: title.first(255))
       item.reload
     end
 

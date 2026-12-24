@@ -8,8 +8,9 @@ module Giveaways
     # until_executing: a change made while the job runs can queue the next one.
     sidekiq_options queue: :low_priority, retry: 5, lock: :until_executing
 
+    # A prize changed after this job was queued has a newer job of its own.
     sidekiq_retries_exhausted do |job, _error|
-      GiveawayItem.looking_for_metadata.where(id: job["args"].first)
+      GiveawayItem.looking_for_metadata.where(id: job["args"].first, updated_at: ..Time.zone.at(job["created_at"]))
         .update_all(metadata_status: "failed", updated_at: Time.current)
     end
 

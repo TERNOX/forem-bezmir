@@ -3,6 +3,11 @@ require "rails_helper"
 RSpec.describe Giveaways::FetchItemMetadataWorker, type: :worker do
   let(:giveaway) { create(:giveaway) }
 
+  def give_up(item, queued_at: Time.current.to_f)
+    job = { "args" => [item.id], "created_at" => queued_at }
+    described_class.sidekiq_retries_exhausted_block.call(job, StandardError.new)
+  end
+
   it "queues waiting prizes one after another, with nothing but the id" do
     items = create_list(:giveaway_item, 3, giveaway: giveaway)
     create(:giveaway_item, giveaway: giveaway, metadata_status: "failed")
@@ -23,13 +28,32 @@ RSpec.describe Giveaways::FetchItemMetadataWorker, type: :worker do
     expect(item.reload.metadata_status).to eq("pending")
 
     expect(described_class.sidekiq_options["retry"]).to eq(5)
-    described_class.sidekiq_retries_exhausted_block.call({ "args" => [item.id] }, StandardError.new)
+    give_up(item)
     expect(item.reload.metadata_status).to eq("failed")
+  end
+
+  it "doesn't cancel the search that was queued after the prize was corrected" do
+    item = create(:giveaway_item, title: "Steam app 504230", steam_app_id: 504_230)
+    queued_at = Time.current.to_f
+    item.update!(steam_app_id: 70)
+    give_up(item, queued_at: queued_at)
+    expect(item.reload.metadata_status).to eq("pending")
+  end
+
+  it "marks the prize as failed when only its title was found" do
+    item = create(:giveaway_item, title: "Steam app 504230", steam_app_id: 504_230)
+    queued_at = Time.current.to_f
+    steam = instance_double(Steam::Store, app: Steam::Store::App.new(id: 504_230, title: "Celeste"))
+    allow(steam).to receive(:download_image).and_raise(Steam::Store::Unavailable)
+    expect { Giveaways::FetchItemMetadata.call(item, steam: steam) }.to raise_error(Steam::Store::Unavailable)
+
+    give_up(item, queued_at: queued_at)
+    expect(item.reload).to have_attributes(title: "Celeste", metadata_status: "failed")
   end
 
   it "doesn't mark a prize that was settled meanwhile" do
     item = create(:giveaway_item, metadata_status: "skipped")
-    described_class.sidekiq_retries_exhausted_block.call({ "args" => [item.id] }, StandardError.new)
+    give_up(item)
     expect(item.reload.metadata_status).to eq("skipped")
   end
 
