@@ -4,7 +4,7 @@ class VotingBallotsController < ApplicationController
   before_action :set_voting
   before_action :authenticate_user!, only: %i[update visibility]
   rate_limit to: 10, within: 1.minute, only: %i[update visibility],
-             by: -> { current_user&.id || request.remote_ip },
+             by: -> { current_user&.id || ClientIp.bucket(ClientIp.call(request)) },
              with: -> { render json: { errors: { base: ["rate_limited"] } }, status: :too_many_requests }
 
   # GET /vote/:slug/ballot — eligibility + current answers of the signed-in user.

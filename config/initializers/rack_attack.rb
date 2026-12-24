@@ -40,12 +40,7 @@ module Rack
 
     class Request < ::Rack::Request
       def track_and_return_ip
-        fastly_ip = env["HTTP_FASTLY_CLIENT_IP"]
-        if ApplicationConfig["FASTLY_API_KEY"].present? && fastly_ip.present?
-          fastly_ip
-        else
-          ActionDispatch::Request.new(env).remote_ip
-        end
+        ::ClientIp.bucket(::ClientIp.from_env(env))
       end
     end
 
@@ -131,7 +126,7 @@ module Rack
     throttle("sitemap_throttle", limit: 10, period: 1.minute) do |request|
       if ENV["SITEMAP_RATE_LIMIT_ENABLED"] == "true" && request.path.starts_with?("/sitemap-")
         ip = request.track_and_return_ip
-        ip unless GooglebotVerifier.googlebot?(ip)
+        ip unless GooglebotVerifier.googlebot?(::ClientIp.from_env(request.env))
       end
     end
 

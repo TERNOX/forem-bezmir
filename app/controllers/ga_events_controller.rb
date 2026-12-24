@@ -29,7 +29,7 @@ class GaEventsController < ApplicationController
 
   def scrambled_ip
     crypt = ActiveSupport::MessageEncryptor.new(todays_key)
-    crypt.encrypt_and_sign(request.env["HTTP_FASTLY_CLIENT_IP"] || request.remote_ip)
+    crypt.encrypt_and_sign(ClientIp.call(request))
   end
 
   def todays_key

@@ -3,12 +3,14 @@ require "rails_helper"
 describe Rack, ".attack", throttle: true, type: :request do
   before do
     allow(Rails).to receive(:cache) { ActiveSupport::Cache.lookup_store(:redis_cache_store) }
+    # Rack::Attack keeps the first store it saw, which another spec may have set.
+    Rack::Attack.cache.store = Rails.cache
     allow(Honeycomb).to receive(:add_field)
-    ENV["FASTLY_API_KEY"] = "12345"
+    # Requests arrive from a Cloudflare edge: the only peer whose CF-Connecting-IP counts.
+    integration_session.remote_addr = "173.245.48.10"
   end
 
   after do
-    ENV["FASTLY_API_KEY"] = nil
     Rails.cache.clear
   end
 
@@ -18,10 +20,10 @@ describe Rack, ".attack", throttle: true, type: :request do
         allow(Search::Username).to receive(:search_documents).and_return({})
 
         valid_responses = Array.new(4).map do
-          get "/search/usernames", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/search/usernames", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
-        throttled_response = get "/search/usernames", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-        new_ip_response = get "/search/usernames", headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+        throttled_response = get "/search/usernames", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+        new_ip_response = get "/search/usernames", headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -36,9 +38,9 @@ describe Rack, ".attack", throttle: true, type: :request do
         allow(Search::Username).to receive(:search_documents).and_return({})
 
         valid_responses = Array.new(20).map do
-          get "/search/usernames", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/search/usernames", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
-        throttled_response = get "/search/usernames", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        throttled_response = get "/search/usernames", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -57,11 +59,11 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..10).map do |i|
           Timecop.travel(start_time + i.seconds)
-          get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 11.seconds)
-        throttled_response = get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-        new_ip_response = get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+        throttled_response = get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+        new_ip_response = get "/search/feed_content", params: { feed_params: { class_name: "Article", sort_by: "hotness_score" } }, headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -72,7 +74,7 @@ describe Rack, ".attack", throttle: true, type: :request do
     it "allows up to 60 requests per minute for signed-in users on /search/feed_content", :aggregate_failures do
       sign_in create(:user)
       params = { feed_params: { class_name: "Article", sort_by: "hotness_score" } }
-      headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+      headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
       Timecop.freeze do
         start_time = Time.current.beginning_of_minute
@@ -88,7 +90,7 @@ describe Rack, ".attack", throttle: true, type: :request do
       end
     end
 
-    it "falls back to Rails remote_ip if HTTP_FASTLY_CLIENT_IP is blank/missing" do
+    it "counts by the peer address when it is not a Cloudflare edge" do
       Timecop.freeze do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..10).map do |i|
@@ -109,7 +111,7 @@ describe Rack, ".attack", throttle: true, type: :request do
       Timecop.freeze do
         start_time = Time.current.beginning_of_minute
         params = { feed_params: { class_name: "Article", sort_by: "hotness_score" } }
-        headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses = (1..10).map do |i|
           Timecop.travel(start_time + i.seconds)
@@ -132,14 +134,14 @@ describe Rack, ".attack", throttle: true, type: :request do
     it "throttles /api/articles/search after 2 requests per second per IP", :aggregate_failures do
       Timecop.freeze do
         valid_responses = Array.new(2).map do
-          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         throttled_response = get "/api/articles/search",
                                  params: { q: "ruby" },
-                                 headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+                                 headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         new_ip_response = get "/api/articles/search",
                               params: { q: "ruby" },
-                              headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+                              headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -152,15 +154,15 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..10).map do |i|
           Timecop.travel(start_time + (i * 2).seconds)
-          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 25.seconds)
         throttled_response = get "/api/articles/search",
                                  params: { q: "ruby" },
-                                 headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+                                 headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         new_ip_response = get "/api/articles/search",
                               params: { q: "ruby" },
-                              headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+                              headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -175,12 +177,12 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..30).map do |i|
           Timecop.travel(start_time + (i * 1.5).seconds)
-          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/api/articles/search", params: { q: "ruby" }, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 46.seconds)
         throttled_response = get "/api/articles/search",
                                  params: { q: "ruby" },
-                                 headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+                                 headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -198,16 +200,16 @@ describe Rack, ".attack", throttle: true, type: :request do
           Timecop.travel(start_time + (i * 1.5).seconds)
           get "/api/articles/search",
               params: { q: "ruby" },
-              headers: { "HTTP_FASTLY_CLIENT_IP" => "10.0.0.#{i}", "api-key" => api_secret.secret }
+              headers: { "HTTP_CF_CONNECTING_IP" => "10.0.0.#{i}", "api-key" => api_secret.secret }
         end
         Timecop.travel(start_time + 46.seconds)
         throttled_response = get "/api/articles/search",
                                  params: { q: "ruby" },
-                                 headers: { "HTTP_FASTLY_CLIENT_IP" => "10.0.0.99", "api-key" => api_secret.secret }
+                                 headers: { "HTTP_CF_CONNECTING_IP" => "10.0.0.99", "api-key" => api_secret.secret }
         new_key_response = get "/api/articles/search",
                                params: { q: "ruby" },
                                headers: {
-                                 "HTTP_FASTLY_CLIENT_IP" => "10.0.0.100",
+                                 "HTTP_CF_CONNECTING_IP" => "10.0.0.100",
                                  "api-key" => another_api_secret.secret
                                }
 
@@ -221,7 +223,7 @@ describe Rack, ".attack", throttle: true, type: :request do
       admin_api_key = create(:api_secret, user: create(:user, :admin))
 
       Timecop.freeze do
-        headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
+        headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
         valid_responses = Array.new(12).map do
           get "/api/articles/search", params: { q: "ruby" }, headers: headers
         end
@@ -235,10 +237,10 @@ describe Rack, ".attack", throttle: true, type: :request do
     it "throttles signed-out api get endpoints after 2 requests per second based on IP" do
       Timecop.freeze do
         valid_responses = Array.new(2).map do
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
-        throttled_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-        new_ip_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+        throttled_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+        new_ip_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -251,9 +253,9 @@ describe Rack, ".attack", throttle: true, type: :request do
 
       Timecop.freeze do
         valid_responses = Array.new(4).map do
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
-        throttled_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        throttled_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -263,8 +265,8 @@ describe Rack, ".attack", throttle: true, type: :request do
     it "throttles api get endpoints after 4 requests per second based on IP and API key when key is present" do
       api_secret = create(:api_secret)
       another_api_secret = create(:api_secret)
-      headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => api_secret.secret }
-      dif_headers = { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1", "api-key" => another_api_secret.secret }
+      headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => api_secret.secret }
+      dif_headers = { "HTTP_CF_CONNECTING_IP" => "1.1.1.1", "api-key" => another_api_secret.secret }
 
       Timecop.freeze do
         valid_responses = Array.new(4).map do
@@ -281,8 +283,8 @@ describe Rack, ".attack", throttle: true, type: :request do
 
     it "throttles api get endpoints based strictly on API key across different IPs" do
       api_secret = create(:api_secret)
-      headers_ip_1 = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => api_secret.secret }
-      headers_ip_2 = { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1", "api-key" => api_secret.secret }
+      headers_ip_1 = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => api_secret.secret }
+      headers_ip_2 = { "HTTP_CF_CONNECTING_IP" => "1.1.1.1", "api-key" => api_secret.secret }
 
       Timecop.freeze do
         valid_responses = Array.new(4).map do
@@ -302,12 +304,12 @@ describe Rack, ".attack", throttle: true, type: :request do
       Timecop.freeze do
         # 4 allowed requests from same IP with different API keys
         api_secrets.first(4).each do |secret|
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => secret.secret }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => secret.secret }
         end
 
         # 5th request from same IP with a different API key should get throttled by signed-in IP limit
         throttled_response = get api_articles_path,
-                                 headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => api_secrets.last.secret }
+                                 headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => api_secrets.last.secret }
         expect(throttled_response).to eq(429)
       end
     end
@@ -316,7 +318,7 @@ describe Rack, ".attack", throttle: true, type: :request do
       admin_api_key = create(:api_secret, user: create(:user, :admin))
 
       Timecop.freeze do
-        headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
+        headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
         valid_responses = Array.new(10).map do
           get api_articles_path, headers: headers
         end
@@ -333,11 +335,11 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..25).map do |i|
           Timecop.travel(start_time + (i * 1.5).seconds)
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 40.seconds)
-        throttled_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-        new_ip_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+        throttled_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+        new_ip_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -352,10 +354,10 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..40).map do |i|
           Timecop.travel(start_time + i.seconds)
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 41.seconds)
-        throttled_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        throttled_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -367,7 +369,7 @@ describe Rack, ".attack", throttle: true, type: :request do
 
       Timecop.freeze do
         start_time = Time.current.beginning_of_minute
-        headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
+        headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8", "api-key" => admin_api_key.secret }
         valid_responses = (1..45).map do |i|
           Timecop.travel(start_time + i.seconds)
           get api_articles_path, headers: headers
@@ -387,11 +389,11 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..40).map do |i|
           Timecop.travel(start_time + i.seconds)
-          get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "10.0.0.#{i}", "api-key" => api_secret.secret }
+          get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "10.0.0.#{i}", "api-key" => api_secret.secret }
         end
         Timecop.travel(start_time + 41.seconds)
-        throttled_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "10.0.0.99", "api-key" => api_secret.secret }
-        new_key_response = get api_articles_path, headers: { "HTTP_FASTLY_CLIENT_IP" => "10.0.0.100", "api-key" => another_api_secret.secret }
+        throttled_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "10.0.0.99", "api-key" => api_secret.secret }
+        new_key_response = get api_articles_path, headers: { "HTTP_CF_CONNECTING_IP" => "10.0.0.100", "api-key" => another_api_secret.secret }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -404,20 +406,20 @@ describe Rack, ".attack", throttle: true, type: :request do
     let(:api_secret) { create(:api_secret) }
     let(:another_api_secret) { create(:api_secret) }
     let(:headers) do
-      { "api-key" => api_secret.secret, "content-type" => "application/json", "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+      { "api-key" => api_secret.secret, "content-type" => "application/json", "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
     end
     let(:dif_headers) do
       {
         "api-key" => another_api_secret.secret,
         "content-type" => "application/json",
-        "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8"
+        "HTTP_CF_CONNECTING_IP" => "5.6.7.8"
       }
     end
 
     it "throttles api write endpoints based strictly on API key across different IPs" do
       params = { article: { body_markdown: "", title: Faker::Book.title } }.to_json
-      headers_ip_2 = headers.merge("HTTP_FASTLY_CLIENT_IP" => "1.1.1.1")
-      dif_headers_new_ip = dif_headers.merge("HTTP_FASTLY_CLIENT_IP" => "2.2.2.2")
+      headers_ip_2 = headers.merge("HTTP_CF_CONNECTING_IP" => "1.1.1.1")
+      dif_headers_new_ip = dif_headers.merge("HTTP_CF_CONNECTING_IP" => "2.2.2.2")
 
       Timecop.freeze do
         valid_response = post api_articles_path, params: params, headers: headers
@@ -438,9 +440,9 @@ describe Rack, ".attack", throttle: true, type: :request do
       params = { article: { body_markdown: "", title: Faker::Book.title } }.to_json
 
       Timecop.freeze do
-        valid_response = post api_articles_path, params: params, headers: { "api-key" => api_secret_1.secret, "content-type" => "application/json", "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        valid_response = post api_articles_path, params: params, headers: { "api-key" => api_secret_1.secret, "content-type" => "application/json", "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         # Same IP, different API key - should be throttled by IP limit
-        throttled_response = post api_articles_path, params: params, headers: { "api-key" => api_secret_2.secret, "content-type" => "application/json", "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        throttled_response = post api_articles_path, params: params, headers: { "api-key" => api_secret_2.secret, "content-type" => "application/json", "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         expect(valid_response).not_to eq(429)
         expect(throttled_response).to eq(429)
@@ -448,8 +450,8 @@ describe Rack, ".attack", throttle: true, type: :request do
     end
 
     it "throttles api write endpoints based on IP if API key not present" do
-      headers = { "content-type" => "application/json", "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-      dif_headers = { "content-type" => "application/json", "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+      headers = { "content-type" => "application/json", "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+      dif_headers = { "content-type" => "application/json", "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
       params = { article: { body_markdown: "", title: Faker::Book.title } }.to_json
 
       Timecop.freeze do
@@ -469,7 +471,7 @@ describe Rack, ".attack", throttle: true, type: :request do
       admin_headers = {
         "api-key" => admin_api_key.secret,
         "content-type" => "application/json",
-        "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8"
+        "HTTP_CF_CONNECTING_IP" => "5.6.7.8"
       }
 
       Timecop.freeze do
@@ -486,8 +488,8 @@ describe Rack, ".attack", throttle: true, type: :request do
 
   describe "tag_throttle" do
     let(:user) { create(:user) }
-    let(:headers) { { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" } }
-    let(:dif_headers) { { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" } }
+    let(:headers) { { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" } }
+    let(:dif_headers) { { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" } }
 
     before do
       sign_in user
@@ -521,7 +523,7 @@ describe Rack, ".attack", throttle: true, type: :request do
   describe "forgot_password_throttle" do
     it "throttles after 3 attempts" do
       params = { user: { email: "yo@email.com" } }
-      admin_headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+      admin_headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
       Timecop.freeze do
         3.times do
@@ -542,11 +544,11 @@ describe Rack, ".attack", throttle: true, type: :request do
         start_time = Time.current.beginning_of_minute
         valid_responses = (1..20).map do |i|
           Timecop.travel(start_time + i.seconds)
-          get "/calendar", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/calendar", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         Timecop.travel(start_time + 21.seconds)
-        throttled_response = get "/calendar", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
-        new_ip_response = get "/calendar", headers: { "HTTP_FASTLY_CLIENT_IP" => "1.1.1.1" }
+        throttled_response = get "/calendar", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
+        new_ip_response = get "/calendar", headers: { "HTTP_CF_CONNECTING_IP" => "1.1.1.1" }
 
         valid_responses.each { |r| expect(r).not_to eq(429) }
         expect(throttled_response).to eq(429)
@@ -557,7 +559,7 @@ describe Rack, ".attack", throttle: true, type: :request do
     it "throttles /calendar/ with trailing slash" do
       Timecop.freeze do
         start_time = Time.current.beginning_of_minute
-        headers = { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+        headers = { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
 
         valid_responses = (1..20).map do |i|
           Timecop.travel(start_time + i.seconds)
@@ -580,24 +582,24 @@ describe Rack, ".attack", throttle: true, type: :request do
       Timecop.freeze do
         # Homepage should not be throttled (edge cached)
         homepage_responses = Array.new(50).map do
-          get "/", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         
         # Latest should not be throttled (edge cached)
         latest_responses = Array.new(50).map do
-          get "/latest", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/latest", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         
         # Article pages should not be throttled (edge cached)
         article = create(:article, published: true)
         article_responses = Array.new(50).map do
-          get "/#{article.user.username}/#{article.slug}", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/#{article.user.username}/#{article.slug}", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         
         # Tag pages should not be throttled (edge cached)
         tag = create(:tag)
         tag_responses = Array.new(50).map do
-          get "/t/#{tag.name}", headers: { "HTTP_FASTLY_CLIENT_IP" => "5.6.7.8" }
+          get "/t/#{tag.name}", headers: { "HTTP_CF_CONNECTING_IP" => "5.6.7.8" }
         end
         
         # All should succeed (no throttling for edge-cached content)
