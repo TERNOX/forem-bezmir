@@ -24,6 +24,27 @@ RSpec.describe Giveaways::RefreshEmbedsWorker do
     end
   end
 
+  it "finds a card whose address was typed in capitals" do
+    shouting = create(:article, body_markdown: "---\ntitle: Loud\npublished: true\n---\n\n{% giveaway WINTER %}")
+    SyncLiquidEmbedReferencesWorker.new.perform("Article", shouting.id)
+    giveaway.update!(title: "New title")
+    described_class.drain
+    expect(shouting.reload.processed_html).to include("New title")
+  end
+
+  it "expires the cached thread of a comment and of a reply" do
+    reply = create(:comment, commentable: article, parent: comment, body_markdown: "And {% giveaway winter %}")
+    SyncLiquidEmbedReferencesWorker.new.perform("Comment", reply.id)
+    LiquidEmbedReference.where(record: comment).delete_all
+    comment.update_column(:updated_at, 1.day.ago)
+    expect { described_class.new.perform(giveaway.id) }.to change { comment.reload.cache_key_with_version }
+
+    LiquidEmbedReference.where(record: reply).delete_all
+    SyncLiquidEmbedReferencesWorker.new.perform("Comment", comment.id)
+    comment.update_column(:updated_at, 1.day.ago)
+    expect { described_class.new.perform(giveaway.id) }.to change { comment.reload.cache_key_with_version }
+  end
+
   it "is not needed for changes the card doesn't show" do
     giveaway.update!(min_reputation: 50, closes_at: 1.day.from_now, description_markdown: "Hello")
     expect(described_class.jobs).to be_empty

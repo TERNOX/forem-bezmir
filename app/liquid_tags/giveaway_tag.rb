@@ -28,9 +28,9 @@ class GiveawayTag < LiquidTagBase
     Subforem.cached_domains + [Settings::General.app_domain]
   end
 
-  # Where the giveaway is embedded.
+  # Where the giveaway is embedded. The references keep what the author typed, in any case.
   def self.references(slug)
-    LiquidEmbedReference.where(tag_name: "giveaway", url: slug).or(
+    LiquidEmbedReference.where(tag_name: "giveaway").where("LOWER(url) = ?", slug).or(
       LiquidEmbedReference.where(tag_name: %w[giveaway embed])
         .where("url ILIKE ?", "%/giveaways/#{LiquidEmbedReference.sanitize_sql_like(slug)}%"),
     )

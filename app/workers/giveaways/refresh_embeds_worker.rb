@@ -32,6 +32,8 @@ module Giveaways
 
       comment.__send__(:evaluate_markdown)
       comment.update_column(:processed_html, comment.processed_html)
+      # Pages of posts keep whole threads in the Rails cache, by the first comment's time.
+      comment.__send__(:expire_root_fragment)
       comment.__send__(:bust_cache)
     end
   end
