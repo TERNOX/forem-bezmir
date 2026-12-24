@@ -131,6 +131,11 @@ RSpec.describe GiveawayMailer do
         mails = [described_class.award_pending(award.id), described_class.fulfilment_needed(award.id),
                  described_class.fulfilment_reminder("a@example.com", [award.id])]
         texts = mails.map { |mail| mail.subject + text_of(mail) }
+        award.update!(status: "held")
+        texts += [described_class.review_needed(award.giveaway_id),
+                  described_class.fulfilment_reminder("a@example.com", [award.id])].map do |mail|
+          mail.subject + text_of(mail)
+        end
         award.update!(status: "delivered")
         texts << (described_class.gift_sent(award.id).subject + text_of(described_class.gift_sent(award.id)))
         expect(texts.join).not_to match(/translation missing/i)

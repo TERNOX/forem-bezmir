@@ -118,11 +118,11 @@
 
       <fieldset>
         <legend class="fs-l fw-bold">Second accounts</legend>
-        <%= giveaway_field(f, :duplicate_policy, "If a member looks like a second account of another participant") do %>
+        <%= giveaway_field(f, :duplicate_policy, "If a member looks like a second account of somebody who already has a prize", Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT) do %>
           <%= f.select :duplicate_policy, Admin::GiveawaysHelper::DUPLICATE_POLICIES, {}, class: "crayons-select" %>
         <% end %>
-        <%= giveaway_checkbox(f, :hold_on_ip_match, "Also hold when two participants share an internet address",
-                              "Better left off: families and mobile networks often share one address.") %>
+        <%= giveaway_checkbox(f, :hold_on_ip_match, "Also hold when the two only share an internet address",
+                              "Better left off: families and whole mobile networks share one, so you would check many honest people. Turn it on when somebody is clearly cheating. Does nothing together with “only mark”.") %>
       </fieldset>
 
       <fieldset>

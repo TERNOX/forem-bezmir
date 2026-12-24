@@ -7,12 +7,17 @@
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
+    <% to_check = @to_check.values.sum %>
+    <% if to_check.positive? %>
+      <%= link_to "Prizes to check: #{to_check}", admin_giveaway_awards_path(state: "held"), class: "crayons-btn crayons-btn--danger" %>
+    <% end %>
     <% waiting = @to_send.values.sum %>
     <% if waiting.positive? %>
       <%= link_to "Gifts to send: #{waiting}", admin_giveaway_awards_path(state: "pending"), class: "crayons-btn crayons-btn--danger" %>
     <% end %>
     <%= link_to "Who got what", admin_giveaway_awards_path, class: "crayons-btn crayons-btn--secondary" %>
     <% if policy(Giveaway).administer? %>
+      <%= link_to "Bans", admin_giveaway_bans_path, class: "crayons-btn crayons-btn--secondary" %>
       <%= link_to "Log", admin_giveaway_events_path, class: "crayons-btn crayons-btn--secondary" %>
       <%= link_to "Settings", admin_giveaway_settings_path, class: "crayons-btn crayons-btn--secondary" %>
     <% end %>
@@ -32,6 +37,9 @@
           <p class="flex flex-wrap items-center gap-2 mt-1">
             <%= giveaway_phase_badge(giveaway, in_stock: stock.available.positive?) %>
             <span class="c-indicator"><%= Admin::GiveawaysHelper::KIND_LABELS[giveaway.kind] %></span>
+            <% if @to_check[giveaway.id] %>
+              <%= link_to "To check: #{@to_check[giveaway.id]}", admin_giveaway_awards_path(giveaway_id: giveaway.id, state: "held"), class: "c-indicator c-indicator--warning" %>
+            <% end %>
             <% if @to_send[giveaway.id] %>
               <%= link_to "To send: #{@to_send[giveaway.id]}", admin_giveaway_awards_path(giveaway_id: giveaway.id, state: "pending"), class: "c-indicator c-indicator--danger" %>
             <% end %>

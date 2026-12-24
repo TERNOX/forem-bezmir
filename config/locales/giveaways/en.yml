@@ -52,10 +52,28 @@ en:
         subject:
           one: "%{count} prize is waiting to be sent"
           other: "%{count} prizes are waiting to be sent"
+        subject_held:
+          one: "%{count} prize is waiting to be checked"
+          other: "%{count} prizes are waiting to be checked"
+        subject_both:
+          one: "%{count} prize is waiting for you"
+          other: "%{count} prizes are waiting for you"
         intro: "These prizes have been waiting for days to be sent by hand:"
         line: "“%{game}” for @%{username}, since %{date}"
         mark: If the member already has the prize, mark it as sent on the site and this email will stop coming.
         open: Open the list
+        held_intro: "These prizes are waiting for you to check them:"
+        open_held: Check the prizes
+      review_needed:
+        subject:
+          one: "%{count} prize is waiting to be checked"
+          other: "%{count} prizes are waiting to be checked"
+        intro: "The site put these prizes of the giveaway “%{giveaway}” on hold, because it looks like somebody takes part with several accounts. The keys are set aside, and the members are waiting for your decision."
+        more:
+          one: "And %{count} more prize."
+          other: "And %{count} more prizes."
+        decide: "The page of a prize shows both accounts side by side. There you can give the prize or refuse it."
+        pause: "If there are new ones, the next email about this giveaway comes in an hour at the earliest."
   models:
     giveaway:
       closes_before_opens: must be later than the opening time
@@ -86,6 +104,9 @@ en:
         granted_html: "The organizer of the giveaway “%{giveaway}” gives you “%{game}”."
         sent_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was sent."
         revoked_html: "Your prize “%{game}” from the giveaway “%{giveaway}” was cancelled."
+        approved_html: "A moderator has checked your prize “%{game}” from the giveaway “%{giveaway}”. All is well, it is yours!"
+        rejected_html: "A moderator has checked your prize “%{game}” from the giveaway “%{giveaway}” and did not approve it."
+        mistake: "If this is a mistake, write to the site's team."
         key: Your key is waiting on the “My games” page.
         by_hand: This prize is sent by hand, so it won't come at once.
         message: The organizer left you a message. It is waiting on the “My games” page.
@@ -191,6 +212,7 @@ en:
         sold_out: "Somebody else has just taken “%{title}”. No reroll was spent, choose another game."
         sold_out_last: "Somebody else has just taken “%{title}”."
         taken: "Done! You took “%{title}”."
+        taken_held: "“%{title}” is set aside for you. A moderator will check it, and then you will get a notification."
         award_title: Your game
         awards_title: Your games
         done: That's all you can take from this giveaway.
@@ -208,7 +230,7 @@ en:
         copy_failed: Couldn't copy. Select the key and copy it by hand.
         activate_steam: Activate on Steam
         activate_elsewhere: "Activate the key on %{platform}."
-        status_held: A moderator is still checking this prize.
+        status_held: "A moderator is still checking this prize. You will get a notification when it is done."
         status_pending: This prize is sent by hand. It hasn't been sent yet. You will get an email when it is.
         status_sent: This prize was sent by email or as a gift in a store. If you can't find the email, check your spam folder.
         status_sent_message: This prize was sent. The organizer left you a message.
@@ -216,6 +238,7 @@ en:
         revoke_reason: "Reason: %{reason}"
         revoked_giveaway_cancelled: The giveaway was cancelled before the prize was sent.
         revoked_account_removed: The account that got this prize was deleted.
+        revoked_not_approved: "A moderator did not approve this prize. If this is a mistake, write to the site's team."
         note_label: What should we know to send the prize? (optional)
         note_private: Only the organizer of the giveaway and the site's team see this note and your email address.
         note_save: Save
@@ -233,6 +256,7 @@ en:
         reason_sign_in: Sign in to open your three games.
         reason_unconfirmed: Confirm your email address to take part. The link is in the email you got after signing up.
         reason_restricted: Your account can't take part in giveaways right now. If this is a mistake, write to the site's team.
+        reason_banned: "Your account can't take part in giveaways any more. If this is a mistake, write to the site's team."
         reason_blocked: Your account can't take part in this giveaway. If this is a mistake, write to the site's team.
         reason_own_giveaway: This is your own giveaway, so you can't take games from it.
         reason_staff: Admins don't take part in this giveaway.
@@ -241,6 +265,7 @@ en:
         error_sign_in: You are signed out. Sign in again, your cards and games are safe.
         error_not_offered: This game is no longer among your cards. Choose one of those on the screen.
         error_limit_reached: You have already taken all you can from this giveaway.
+        error_duplicate_suspected: "This account can't take a game in this giveaway. If this is a mistake, write to the site's team."
         error_no_rerolls: You have no rerolls right now.
         error_no_offer: Open your three games first.
         error_not_eligible: You can't take part in this giveaway right now.

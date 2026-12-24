@@ -201,8 +201,11 @@ namespace :admin do
     # Fork-only: game key giveaways. The fixed addresses come before the ids.
     resource :giveaway_settings, path: "giveaways/settings", only: %i[show update]
     resources :giveaway_events, path: "giveaways/log", only: %i[index]
+    resources :giveaway_bans, path: "giveaways/bans", only: %i[index create destroy]
     resources :giveaway_awards, path: "giveaways/awards", only: %i[index show] do
       member do
+        patch :approve
+        patch :reject
         patch :mark_sent
         patch :revoke
         post :resend

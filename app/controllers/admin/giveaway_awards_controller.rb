@@ -5,7 +5,7 @@ module Admin
   class GiveawayAwardsController < Admin::GiveawaysBaseController
     PER_PAGE = 50
 
-    before_action :set_award, only: %i[show mark_sent revoke resend reveal]
+    before_action :set_award, only: %i[show mark_sent revoke resend reveal approve reject]
 
     def index
       @giveaways = policy_scope(Giveaway).order(created_at: :desc)
@@ -14,8 +14,8 @@ module Admin
       @counts = awards.group(:status).count
       @state = params[:state].presence_in(GiveawayAward::STATUSES)
       awards = awards.where(status: @state) if @state
-      # Gifts to send: who has been waiting longest comes first.
-      direction = @state == "pending" ? :asc : :desc
+      # Gifts to send and prizes to check: who has been waiting longest comes first.
+      direction = @state.in?(%w[pending held]) ? :asc : :desc
       @awards = awards.includes(:giveaway, :user, :fulfilled_by, :revoked_by, item: :game)
         .order(created_at: direction, id: direction)
       respond_to do |format|
@@ -27,6 +27,7 @@ module Admin
     def show
       @events = @giveaway.events.where(giveaway_award_id: @award.id).order(created_at: :desc, id: :desc).limit(50)
       @blocked = @giveaway.participations.where.not(blocked_at: nil).exists?(user_id: @award.user_id) if @award.user_id
+      @review = Giveaways::DuplicateReview.new(@award)
     end
 
     # Gives an unused prize to a member by hand.
@@ -56,6 +57,23 @@ module Admin
         known_handed_over: params[:handed_over] == "1"
       )
       respond_result(error, admin_giveaway_award_path(@award), "Taken back from #{@award.recipient_label}.")
+    end
+
+    # A held prize: the member is not somebody's second account.
+    def approve
+      error = Giveaways::Awards::Approve.call(award: @award, actor: current_user)
+      respond_result(error, admin_giveaway_award_path(@award),
+                     "Approved. #{@award.recipient_label} gets the prize. #{email_notice(@award)}")
+    end
+
+    # It is: the prize goes back and the member is out of this giveaway, or of all of them.
+    def reject
+      ban = params[:ban] == "1"
+      authorize(Giveaway, :administer?) if ban
+      error = Giveaways::Awards::Reject.call(award: @award, actor: current_user, reason: params[:reason], ban: ban)
+      respond_result(error, admin_giveaway_award_path(@award),
+                     "Rejected. The prize is unused again, and #{@award.recipient_label} can't take part " \
+                     "in #{ban ? 'any giveaway' : 'this giveaway'} any more.")
     end
 
     def resend
@@ -93,6 +111,7 @@ module Admin
     def filtered
       awards = between_dates(visible_awards)
       awards = awards.where(giveaway_id: @giveaway.id) if @giveaway
+      awards = awards.marked if params[:marked]
       return awards if params[:q].blank?
 
       # The label is the name at the time of the win.
@@ -108,12 +127,13 @@ module Admin
 
     def send_awards
       header = ["Member", "Prize", "Giveaway", "When", "How", "State", "Emailed", "Seen by the member", "Sent by",
-                "Taken back because"]
-      rows = @awards.limit(CSV_LIMIT).map do |award|
+                "Taken back because", "Marks", "Checked by"]
+      rows = @awards.includes(:reviewed_by).limit(CSV_LIMIT).map do |award|
         [award.recipient_label.to_s.delete_prefix("@"), award.item.title, award.giveaway.title,
          csv_time(award.created_at), Admin::GiveawaysHelper::AWARD_SOURCES[award.source],
          helpers.giveaway_award_state(award), csv_time(award.delivery_emailed_at), csv_time(award.revealed_at),
-         award.fulfilled_by&.username, helpers.giveaway_revoke_reason(award)]
+         award.fulfilled_by&.username, helpers.giveaway_revoke_reason(award),
+         helpers.giveaway_marks(award).join(", "), award.reviewed_by&.username]
       end
       send_csv("#{@giveaway&.slug || 'giveaways'}-who-got-what", header, rows)
     end

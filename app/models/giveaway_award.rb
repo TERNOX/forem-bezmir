@@ -17,12 +17,12 @@ class GiveawayAward < ApplicationRecord
   REVOKE_REASON_LENGTH = 300
   # Reasons written by the site itself. Members read them translated
   # (views.giveaways.app.revoked_*); any other reason was typed by a person.
-  SITE_REASONS = %w[giveaway_cancelled account_removed].freeze
+  SITE_REASONS = %w[giveaway_cancelled account_removed not_approved].freeze
   # "Please send this gift" goes out again after the winner changes the note, but
   # nobody can flood the mailbox that way.
   MAX_NOTICES = 5
 
-  self.filter_attributes += %i[encrypted_admin_message]
+  self.filter_attributes += %i[encrypted_admin_message ip_hash device_hash email_hash]
 
   belongs_to :giveaway, inverse_of: :awards
   belongs_to :item, class_name: "GiveawayItem", foreign_key: :giveaway_item_id, inverse_of: :awards
@@ -50,6 +50,12 @@ class GiveawayAward < ApplicationRecord
   scope :awaiting_email, -> { emailable.where(delivery_emailed_at: nil) }
   # Gifts to send by hand that nobody has been told about, or not about the latest note.
   scope :awaiting_notice, -> { pending.where(fulfilment_notified_at: nil).where.not(user_id: nil) }
+
+  # Held prizes nobody has been told about yet. The same column as for gifts to send:
+  # it is about whatever somebody has to do with the prize now.
+  scope :awaiting_review_notice, -> { held.where(fulfilment_notified_at: nil).where.not(user_id: nil) }
+  # Something about the member is worth a look.
+  scope :marked, -> { where("giveaway_awards.signals <> '{}'") }
 
   # Not simply "how many + 1": an earlier one may have been taken back. Call it on
   # the awards of one member in one giveaway.
@@ -90,6 +96,12 @@ class GiveawayAward < ApplicationRecord
   # How many times somebody was asked by email to send this gift.
   def notices_count
     giveaway.events.where(action: "fulfilment_requested", giveaway_award_id: id).count
+  end
+
+  # Accounts that looked like the same person and had a prize already when this one
+  # was taken: [{ "user_id", "award_id", "by" }], see Giveaways::Signals.
+  def suspected_matches
+    Array(signals["matches"]).select { |match| match["award_id"] }
   end
 
   # Takes the prize back. Its key or copy goes to the unused ones, or is put aside

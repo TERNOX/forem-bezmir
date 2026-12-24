@@ -61,6 +61,8 @@ module Giveaways
           "Whoever created the giveaway can't get prizes from it."
         elsif member.spam_or_suspended? || member.banished?
           "This account is suspended."
+        elsif GiveawayBan.exists?(user_id: member.id)
+          HeldPrize.member_problem(member)
         elsif giveaway.participations.where.not(blocked_at: nil).exists?(user_id: member.id)
           "This member is blocked in this giveaway. Unblock them first."
         elsif own_awards.free_slot.nil?

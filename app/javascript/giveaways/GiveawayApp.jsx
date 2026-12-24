@@ -115,7 +115,7 @@ export function GiveawayApp({ payload }) {
     const result = await act('claim', { item_id: card.itemId });
     if (!result) return;
     setChosen(null);
-    const got = result.state?.awards.some(
+    const got = result.state?.awards.find(
       (award) => award.itemId === card.itemId,
     );
     if (result.error && !got) {
@@ -124,7 +124,8 @@ export function GiveawayApp({ payload }) {
       return;
     }
     setAnnouncement('');
-    setNotice({ text: msg('taken', { title: card.title }), success: true });
+    const text = got?.status === 'held' ? 'taken_held' : 'taken';
+    setNotice({ text: msg(text, { title: card.title }), success: true });
     setFocusOn('awards');
   };
 

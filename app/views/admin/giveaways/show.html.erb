@@ -24,6 +24,20 @@
   </div>
 </header>
 
+<% to_check = @awards_count["held"].to_i %>
+<% if to_check.positive? %>
+  <section class="crayons-notice crayons-notice--warning mb-4 flex flex-wrap items-center justify-between gap-4">
+    <p>
+      <strong><%= pluralize(to_check, "prize") %> to check.</strong>
+      It looks like somebody takes part with two accounts. The members wait for your decision.
+      <% unless @giveaway.notification_email %>
+        Nobody gets an email about it: <%= link_to "type an address in the settings", edit_admin_giveaway_path(@giveaway) %>.
+      <% end %>
+    </p>
+    <%= link_to "Check", admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "held"), class: "crayons-btn" %>
+  </section>
+<% end %>
+
 <% to_send = @awards_count["pending"].to_i %>
 <% if to_send.positive? %>
   <section class="crayons-notice crayons-notice--warning mb-4 flex flex-wrap items-center justify-between gap-4">

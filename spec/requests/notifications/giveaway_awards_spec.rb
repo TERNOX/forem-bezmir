@@ -82,6 +82,34 @@ RSpec.describe "Notifications about giveaway prizes" do
     expect(Notification.where(user_id: other.user_id)).to be_empty
   end
 
+  def held
+    grant.tap do |award|
+      Notifications::GiveawayAwardWorker.jobs.clear
+      Sidekiq::Queues.clear_all
+      award.update!(status: "held", delivered_at: nil)
+    end
+  end
+
+  it "says that a checked prize is theirs" do
+    Giveaways::Awards::Approve.call(award: held, actor: admin)
+    deliver
+    expect(texts.sole).to include("A moderator has checked your prize “Hades”", "it is yours", "Your key is waiting")
+    expect(cards.css("a").pluck("href")).to include("/giveaways/mine")
+  end
+
+  it "says politely that a prize was not approved, with a reason only when somebody wrote one" do
+    award = held
+    Giveaways::Awards::Reject.call(award: award, actor: admin)
+    deliver
+    expect(texts.sole).to include("“Hades”", "did not approve it", "If this is a mistake, write to the site's team.")
+    expect(texts.sole).not_to include("Reason", "account")
+    expect(cards.css("a[href='/giveaways/mine']")).to be_empty
+
+    Notification.sole.update!(json_data: Notification.sole.json_data.merge("revoke_reason" => "One <b>each</b>"))
+    get "/notifications"
+    expect(Nokogiri::HTML(response.body).at_css(".spec-notification").text).to include("Reason: One <b>each</b>")
+  end
+
   it "has nothing to say about a game the member picked" do
     unit = giveaway.units.sole
     create(:giveaway_participation, giveaway: giveaway, user: member, offer_item_ids: [unit.giveaway_item_id])

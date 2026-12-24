@@ -23,6 +23,10 @@ module Admin
       "winner_email_sent" => "Member was emailed", "winner_email_requested" => "Asked to email the member again",
       "fulfilment_requested" => "Email: please send the gift", "gift_sent" => "Marked as sent",
       "gift_text_seen_by_admin" => "Text of a gift looked at", "award_revoked" => "Prize taken back",
+      "award_held" => "Prize held for a check", "review_requested" => "Email: please check held prizes",
+      "award_approved" => "Approved after a check", "award_rejected" => "Rejected after a check",
+      "claim_blocked" => "Refused: looks like a second account",
+      "member_banned" => "Banned from all giveaways", "member_unbanned" => "Ban lifted",
       "user_removed" => "Account deleted", "user_merged" => "Accounts joined"
     }.freeze
     AWARD_SOURCES = { "pick" => "took it", "draw" => "won the draw", "grant" => "given directly" }.freeze
@@ -31,13 +35,29 @@ module Admin
       "revoked" => ""
     }.freeze
     SITE_REASONS = {
-      "giveaway_cancelled" => "the giveaway was cancelled", "account_removed" => "the account was deleted"
+      "giveaway_cancelled" => "the giveaway was cancelled", "account_removed" => "the account was deleted",
+      "not_approved" => "a moderator did not approve it"
+    }.freeze
+    # What two accounts have in common, see Giveaways::Signals::KINDS.
+    SAME = {
+      "device" => ["same device", "Same device: both accounts were used in one browser."],
+      "email" => ["same mailbox", "Same mailbox: their addresses differ only in dots, capital letters or a “+tag”."],
+      "ip" => ["same internet address",
+               "Same internet address. This proves little: a family or a mobile network shares one."]
+    }.freeze
+    MARKS = {
+      "new_account" => "new account", "no_activity" => "no posts, comments or reactions",
+      "joined_after_publish" => "registered after the giveaway was published"
     }.freeze
     DUPLICATE_POLICIES = [
-      ["Hold the prize until somebody checks", "hold"],
+      ["Hold the prize until somebody checks it", "hold"],
       ["Give the prize, only mark it in the list", "log"],
-      ["Refuse", "block"],
+      ["Refuse at once", "block"],
     ].freeze
+    DUPLICATE_POLICY_HINT = "It looks like one person when two accounts used the same browser or have the same " \
+                            "mailbox, and one of them already has a prize. Hold is the safest: a couple with " \
+                            "one computer waits a little instead of being refused. Refused tries are in the " \
+                            "log. The first account never notices anything.".freeze
     CREATOR_ROLES = {
       "super_moderator" => "Super moderators", "tag_moderator" => "Tag moderators", "trusted" => "Trusted members"
     }.freeze
@@ -87,7 +107,8 @@ module Admin
     # One sentence about what has happened to the prize so far.
     def giveaway_award_news(award)
       case award.status
-      when "held" then "Nobody has decided yet. The member can't see the prize."
+      when "held"
+        "Waiting for #{time_ago_in_words(award.created_at)}. The key is set aside, the member can't see it."
       when "pending" then "Waiting for #{time_ago_in_words(award.created_at)}. Somebody has to send it by hand."
       when "revoked" then giveaway_revoked_news(award)
       else award.item.manual? ? giveaway_sent_news(award) : giveaway_key_news(award)
@@ -96,6 +117,21 @@ module Admin
 
     def giveaway_revoke_reason(award)
       SITE_REASONS.fetch(award.revoke_reason, award.revoke_reason)
+    end
+
+    # Short words for the list: what about the member is worth a look.
+    def giveaway_marks(award)
+      matches = Array(award.signals["matches"])
+      marks = Giveaways::Signals::STRONG.filter_map do |kind|
+        same = matches.select { |match| match["by"].include?(kind) }
+        next if same.empty?
+
+        "#{SAME[kind].first} as #{same.any? { |match| match['award_id'] } ? 'another winner' : 'another participant'}"
+      end
+      if (count = award.signals["same_ip"])
+        marks << "#{SAME['ip'].first} as #{pluralize(count, 'other participant')}"
+      end
+      marks + MARKS.slice(*award.signals.keys).values
     end
 
     # For the filter of the log.

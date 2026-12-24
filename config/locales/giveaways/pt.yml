@@ -52,10 +52,28 @@ pt:
         subject:
           one: "%{count} prêmio está esperando o envio"
           other: "%{count} prêmios estão esperando o envio"
+        subject_held:
+          one: "%{count} prêmio está esperando a verificação"
+          other: "%{count} prêmios estão esperando a verificação"
+        subject_both:
+          one: "%{count} prêmio está esperando por você"
+          other: "%{count} prêmios estão esperando por você"
         intro: "Estes prêmios esperam há dias para serem enviados à mão:"
         line: "“%{game}” para @%{username}, desde %{date}"
         mark: Se o participante já tem o prêmio, marque como enviado no site e este e-mail não virá mais.
         open: Abrir a lista
+        held_intro: "Estes prêmios estão esperando a sua verificação:"
+        open_held: Verificar os prêmios
+      review_needed:
+        subject:
+          one: "%{count} prêmio está esperando a verificação"
+          other: "%{count} prêmios estão esperando a verificação"
+        intro: "O site reteve estes prêmios da distribuição “%{giveaway}” porque parece que alguém participa com várias contas. As chaves estão reservadas, e os participantes esperam a sua decisão."
+        more:
+          one: "E mais %{count} prêmio."
+          other: "E mais %{count} prêmios."
+        decide: "A página do prêmio mostra as duas contas lado a lado. Lá você pode dar o prêmio ou recusar."
+        pause: "Se houver novos, o próximo e-mail sobre esta distribuição chega daqui a uma hora, no mínimo."
   models:
     giveaway:
       closes_before_opens: deve ser posterior à abertura
@@ -86,6 +104,9 @@ pt:
         granted_html: "O organizador da distribuição “%{giveaway}” dá a você “%{game}”."
         sent_html: "Seu prêmio “%{game}” da distribuição “%{giveaway}” foi enviado."
         revoked_html: "Seu prêmio “%{game}” da distribuição “%{giveaway}” foi cancelado."
+        approved_html: "Um moderador verificou seu prêmio “%{game}” da distribuição “%{giveaway}”. Está tudo certo, ele é seu!"
+        rejected_html: "Um moderador verificou seu prêmio “%{game}” da distribuição “%{giveaway}” e não o aprovou."
+        mistake: "Se for um engano, escreva para a equipe do site."
         key: Sua chave está esperando na página “Meus jogos”.
         by_hand: Este prêmio é enviado à mão, então não chega na hora.
         message: O organizador deixou uma mensagem para você. Ela está esperando na página “Meus jogos”.
@@ -191,6 +212,7 @@ pt:
         sold_out: "Alguém acabou de pegar “%{title}”. Nenhuma troca foi gasta, escolha outro jogo."
         sold_out_last: "Alguém acabou de pegar “%{title}”."
         taken: "Pronto! Você pegou “%{title}”."
+        taken_held: "“%{title}” está reservado para você. Um moderador vai verificar, e depois você receberá uma notificação."
         award_title: Seu jogo
         awards_title: Seus jogos
         done: É tudo o que você pode pegar nesta distribuição.
@@ -208,7 +230,7 @@ pt:
         copy_failed: Não foi possível copiar. Selecione a chave e copie à mão.
         activate_steam: Ativar na Steam
         activate_elsewhere: "Ative a chave em %{platform}."
-        status_held: Um moderador ainda está verificando este prêmio.
+        status_held: "Um moderador ainda está verificando este prêmio. Você receberá uma notificação quando terminar."
         status_pending: Este prêmio é enviado à mão. Ainda não foi enviado; você receberá um e-mail quando for.
         status_sent: Este prêmio foi enviado por e-mail ou como presente em uma loja. Se não encontrar o e-mail, verifique o spam.
         status_sent_message: Este prêmio foi enviado. O organizador deixou uma mensagem para você.
@@ -216,6 +238,7 @@ pt:
         revoke_reason: "Motivo: %{reason}"
         revoked_giveaway_cancelled: A distribuição foi cancelada antes do envio do prêmio.
         revoked_account_removed: A conta que recebeu este prêmio foi excluída.
+        revoked_not_approved: "Um moderador não aprovou este prêmio. Se for um engano, escreva para a equipe do site."
         note_label: O que precisamos saber para enviar o prêmio? (opcional)
         note_private: Só o organizador da distribuição e a equipe do site veem esta nota e o seu endereço de e-mail.
         note_save: Salvar
@@ -233,6 +256,7 @@ pt:
         reason_sign_in: Entre para abrir seus três jogos.
         reason_unconfirmed: Confirme seu e-mail para participar. O link está na mensagem que você recebeu depois do cadastro.
         reason_restricted: Sua conta não pode participar de distribuições no momento. Se for um engano, escreva para a equipe do site.
+        reason_banned: "Sua conta não pode mais participar de distribuições. Se for um engano, escreva para a equipe do site."
         reason_blocked: Sua conta não pode participar desta distribuição. Se for um engano, escreva para a equipe do site.
         reason_own_giveaway: Esta distribuição é sua, então você não pode pegar jogos dela.
         reason_staff: Administradores não participam desta distribuição.
@@ -241,6 +265,7 @@ pt:
         error_sign_in: Você saiu da conta. Entre de novo, suas cartas e jogos continuam aqui.
         error_not_offered: Este jogo não está mais entre suas cartas. Escolha um dos que estão na tela.
         error_limit_reached: Você já pegou tudo o que podia nesta distribuição.
+        error_duplicate_suspected: "Esta conta não pode pegar um jogo nesta distribuição. Se for um engano, escreva para a equipe do site."
         error_no_rerolls: Você não tem trocas no momento.
         error_no_offer: Abra primeiro seus três jogos.
         error_not_eligible: Você não pode participar desta distribuição no momento.

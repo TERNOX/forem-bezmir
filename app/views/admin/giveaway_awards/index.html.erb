@@ -1,10 +1,13 @@
 <% content_for :h1, "Giveaways" %>
-<% filters = params.permit(:giveaway_id, :q, :from, :to).to_h.compact_blank %>
+<% headings = { "pending" => "Gifts to send", "held" => "Prizes to check" } %>
+<% filters = params.permit(:giveaway_id, :q, :from, :to, :marked).to_h.compact_blank %>
 <header class="admin__header mb-4">
   <p class="fs-s mb-1"><%= @giveaway ? link_to("← #{@giveaway.title}", admin_giveaway_path(@giveaway)) : link_to("← Giveaways", admin_giveaways_path) %></p>
-  <h1 class="fs-3xl fw-bold"><%= @state == "pending" ? "Gifts to send" : "Who got what" %></h1>
+  <h1 class="fs-3xl fw-bold"><%= headings.fetch(@state, "Who got what") %></h1>
   <% if @state == "pending" %>
     <p class="color-base-60">Members won these, and somebody has to send them by hand. The ones waiting longest come first.</p>
+  <% elsif @state == "held" %>
+    <p class="color-base-60">These members look like second accounts of people who already have a prize. Open each one and decide. The ones waiting longest come first.</p>
   <% end %>
 </header>
 
@@ -30,6 +33,10 @@
     <%= f.select :giveaway_id, options_for_select(@giveaways.pluck(:title, :id), @giveaway&.id), { include_blank: "All giveaways" }, class: "crayons-select" %>
   </label>
   <%= render "dates", f: f %>
+  <label class="crayons-field crayons-field--checkbox">
+    <%= check_box_tag :marked, 1, params[:marked].present?, id: nil, class: "crayons-checkbox" %>
+    <span class="crayons-field__label">Only with marks</span>
+  </label>
   <div class="giveaway-filters__buttons">
     <button type="submit" class="crayons-btn">Show</button>
     <%= link_to "Clear", admin_giveaway_awards_path(state: @state), class: "crayons-btn crayons-btn--ghost" %>
@@ -53,12 +60,17 @@
               <%= giveaway_time(award.created_at) %><% unless @giveaway %> · <%= link_to award.giveaway.title, admin_giveaway_path(award.giveaway) %><% end %>
             </p>
             <p class="fs-s"><%= giveaway_award_news(award) %></p>
+            <% marks = giveaway_marks(award) %>
+            <% if marks.any? %>
+              <p class="fs-s color-base-70">Mark: <%= marks.join(" · ") %></p>
+            <% end %>
           </div>
           <div class="giveaway-given__state"><%= giveaway_award_badge(award) %></div>
           <div class="giveaway-given__action">
-            <%= link_to award.pending? ? "Send it" : "Open", admin_giveaway_award_path(award),
-                        class: "crayons-btn crayons-btn--s #{'crayons-btn--secondary' unless award.pending?}",
-                        aria: { label: "#{award.pending? ? 'Send' : 'Open'}: #{award.item.title}, #{award.recipient_label}" } %>
+            <% verb = { "pending" => "Send it", "held" => "Check it" }.fetch(award.status, "Open") %>
+            <%= link_to verb, admin_giveaway_award_path(award),
+                        class: "crayons-btn crayons-btn--s #{'crayons-btn--secondary' if verb == 'Open'}",
+                        aria: { label: "#{verb}: #{award.item.title}, #{award.recipient_label}" } %>
           </div>
         </li>
       <% end %>
@@ -69,6 +81,8 @@
   <% elsif @state == "pending" %>
     <p class="fw-bold">Nothing to send.</p>
     <p class="color-base-60">When a member gets a prize you send by hand, it appears here, and we email whoever runs the giveaway.</p>
+  <% elsif @state == "held" %>
+    <p class="fw-bold">Nothing to check.</p>
   <% else %>
     <p class="color-base-60">Nobody got anything yet.</p>
   <% end %>

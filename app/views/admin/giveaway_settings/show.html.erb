@@ -54,7 +54,7 @@
       <% end %>
     </div>
     <%= giveaway_checkbox(f, :default_require_account_before_start, "Only accounts registered before the giveaway", checked: s.default_require_account_before_start) %>
-    <%= giveaway_field(f, :default_duplicate_policy, "If a member looks like a second account of another participant") do %>
+    <%= giveaway_field(f, :default_duplicate_policy, "If a member looks like a second account of somebody who already has a prize", Admin::GiveawaysHelper::DUPLICATE_POLICY_HINT) do %>
       <%= f.select :default_duplicate_policy, options_for_select(Admin::GiveawaysHelper::DUPLICATE_POLICIES, s.default_duplicate_policy), {}, class: "crayons-select" %>
     <% end %>
     <%= render "admin/giveaways/tiers", name: "giveaway_settings[default_tiers]", rows: s.default_tiers, title: "More for higher reputation (pools)" %>
@@ -63,13 +63,16 @@
   <fieldset>
     <legend class="fs-l fw-bold">Checks for second accounts</legend>
     <div class="giveaway-form__columns">
-      <%= giveaway_field(f, :new_account_days, "An account is new for, days", "New accounts get a mark in the list of winners.") do %>
+      <%= giveaway_field(f, :new_account_days, "An account is new for, days", "Their prizes get a mark in “Who got what”. Nothing else happens.") do %>
         <%= f.number_field :new_account_days, value: s.new_account_days, class: "crayons-textfield", min: 0, max: 3650, required: true %>
       <% end %>
-      <%= giveaway_field(f, :fingerprint_retention_days, "Remember devices and addresses for, days", "Stored scrambled, only to compare participants. Deleted after this time.") do %>
+      <%= giveaway_field(f, :fingerprint_retention_days, "Remember devices and addresses for, days", "Used only to notice second accounts. Stored scrambled, nobody can read them. Forgotten when not used this long.") do %>
         <%= f.number_field :fingerprint_retention_days, value: s.fingerprint_retention_days, class: "crayons-textfield", min: 1, max: 3650, required: true %>
       <% end %>
     </div>
+    <p class="crayons-field__description">
+      What happens to a second account is set in each giveaway. For good: <%= link_to "Bans", admin_giveaway_bans_path %>.
+    </p>
   </fieldset>
 
   <p class="crayons-notice crayons-notice--info">

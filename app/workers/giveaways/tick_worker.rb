@@ -1,6 +1,6 @@
 module Giveaways
-  # Runs every 5 minutes: asks people to send the gifts members have won, and
-  # repairs what a lost job left behind.
+  # Runs every 5 minutes: asks people to send the gifts members have won and to
+  # check held prizes, and repairs what a lost job left behind.
   class TickWorker
     include Sidekiq::Job
 
@@ -11,6 +11,9 @@ module Giveaways
     # Winners write their note right after the win, and correct it right after that:
     # the email waits for them to finish.
     NOTE_PAUSE = 2.minutes
+    # Held prizes come in groups, mostly right after a giveaway opens: one email tells
+    # about all of them, and the next one about the giveaway comes an hour later.
+    REVIEW_PAUSE = 1.hour
 
     def perform
       return unless Settings::Giveaways.enabled
@@ -21,6 +24,16 @@ module Giveaways
         .ids.each { |id| DeliverAwardWorker.perform_async(id) }
       GiveawayAward.awaiting_notice.where(updated_at: ..NOTE_PAUSE.ago)
         .ids.each { |id| FulfilmentNoticeWorker.perform_async(id) }
+      giveaways_to_review.each { |id| ReviewNoticeWorker.perform_async(id) }
+    end
+
+    private
+
+    # By the log: the prizes of the last email may be decided by now.
+    def giveaways_to_review
+      told = GiveawayEvent.where(action: "review_requested", created_at: REVIEW_PAUSE.ago..).where.not(giveaway_id: nil)
+      GiveawayAward.awaiting_review_notice.where.not(giveaway_id: told.select(:giveaway_id))
+        .distinct.pluck(:giveaway_id)
     end
   end
 end

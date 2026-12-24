@@ -12,12 +12,19 @@
   </p>
 </header>
 
-<% if @award.held? %>
-  <%# Approve and reject come here with the checks for second accounts. %>
+<% if @award.held? && user %>
+  <%= render "check", award: @award, review: @review %>
 <% elsif @award.pending? && user %>
   <%= render "send_gift", award: @award, user: user %>
 <% elsif @award.delivered? %>
   <%= render "handed_over", award: @award, user: user %>
+<% end %>
+
+<% if !@award.held? && (@review.others.any? || @review.onlookers.any?) %>
+  <section class="crayons-card p-4 mb-4">
+    <h2 class="fs-xl fw-bold mb-3">Looks like another account</h2>
+    <%= render "compare", review: @review %>
+  </section>
 <% end %>
 
 <section class="crayons-card p-4 mb-4">
@@ -30,6 +37,9 @@
         <span class="fs-s color-base-70">· reputation <%= user.reputation_score %> · joined <%= giveaway_time(user.created_at) %></span>
         <% if user.spam_or_suspended? %><span class="c-indicator c-indicator--danger">Suspended account</span><% end %>
         <% if @blocked %><span class="c-indicator c-indicator--warning">Blocked in this giveaway</span><% end %>
+        <% if policy(Giveaway).administer? && GiveawayBan.exists?(user_id: user.id) %>
+          <%= link_to "Banned from all giveaways", admin_giveaway_bans_path, class: "c-indicator c-indicator--danger" %>
+        <% end %>
       <% else %>
         <%= @award.recipient_label || "Unknown" %>, the account is deleted
       <% end %>
@@ -38,6 +48,15 @@
     <dd><%= link_to @giveaway.title, admin_giveaway_path(@giveaway) %></dd>
     <dt>When</dt>
     <dd><%= giveaway_time(@award.created_at) %>, <%= Admin::GiveawaysHelper::AWARD_SOURCES[@award.source] %></dd>
+    <% marks = giveaway_marks(@award) %>
+    <% if marks.any? %>
+      <dt>Marks</dt>
+      <dd><%= marks.join(" · ") %></dd>
+    <% end %>
+    <% if @award.reviewed_at %>
+      <dt>Checked</dt>
+      <dd><%= giveaway_time(@award.reviewed_at) %><%= " by @#{@award.reviewed_by.username}" if @award.reviewed_by %></dd>
+    <% end %>
     <% unless manual %>
       <dt>Key</dt>
       <dd><%= link_to @award.unit.masked_code, admin_giveaway_giveaway_units_path(@giveaway, item_id: @award.item.id) %></dd>
@@ -45,8 +64,9 @@
   </dl>
 </section>
 
-<%= render "take_back", award: @award unless @award.revoked? %>
-<%= render "block", user: user if user && user.id != @giveaway.created_by_id %>
+<%# A held prize has one question, and it is asked above. %>
+<%= render "take_back", award: @award unless @award.revoked? || @award.held? %>
+<%= render "block", user: user if user && user.id != @giveaway.created_by_id && !@award.held? %>
 
 <section class="crayons-card p-4 mb-4">
   <h2 class="fs-xl fw-bold mb-3">What happened with this prize</h2>

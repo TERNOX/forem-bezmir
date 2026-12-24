@@ -29,6 +29,7 @@ RSpec.describe "Admin::GiveawayAwards" do
   def requests(award)
     [[:get, admin_giveaway_award_path(award)], [:patch, mark_sent_admin_giveaway_award_path(award)],
      [:patch, revoke_admin_giveaway_award_path(award), { prize: "void" }],
+     [:patch, approve_admin_giveaway_award_path(award)], [:patch, reject_admin_giveaway_award_path(award)],
      [:post, resend_admin_giveaway_award_path(award)], [:post, reveal_admin_giveaway_award_path(award)]]
   end
 
@@ -168,6 +169,104 @@ RSpec.describe "Admin::GiveawayAwards" do
       patch revoke_admin_giveaway_award_path(key_award), headers: json
       expect(errors).to eq(["Choose what happens to the prize."])
       expect(key_award.reload).to be_delivered
+    end
+  end
+
+  describe "checking a held prize" do
+    let(:suspect) { create(:user, username: "alter", name: "Alter Ego") }
+    let(:held) do
+      create(:giveaway_award, unit: unit_of("Celeste", code: "SECRE-TCODE-00009"), user: suspect, status: "held",
+                              device_hash: "d" * 64, email_hash: "e" * 64, hold_reason: "device, email",
+                              signals: { matches: [{ user_id: member.id, award_id: key_award.id, by: %w[device email] },
+                                                   { user_id: 0, award_id: nil, by: %w[device] }],
+                                         same_ip: 2, new_account: true })
+    end
+
+    before { held }
+
+    it "is on the list of giveaways and has a tab, for whoever runs the giveaway" do
+      sign_in moderator
+      get admin_giveaways_path
+      expect(response.body).to include("Prizes to check: 1", "To check: 1")
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("1 prize to check")
+      get admin_giveaway_awards_path(state: "held")
+      expect(response.body).to include("Prizes to check", "@alter", "Check it",
+                                       "same device as another winner · same mailbox as another winner · " \
+                                       "same internet address as 2 other participants · new account")
+      sign_in create(:user, :tag_moderator)
+      get admin_giveaways_path
+      expect(response.body).not_to include("to check")
+    end
+
+    it "shows both accounts side by side, what they have in common, and no hashes or addresses" do
+      sign_in moderator
+      get admin_giveaway_award_path(held)
+      accounts = Nokogiri::HTML(response.body).css(".giveaway-compare__account").map { |node| node.text.squish }
+      expect(accounts.size).to eq(2)
+      expect(accounts.first).to include("This member", "@alter", "Alter Ego", "Celeste", "Being checked")
+      expect(accounts.last).to include("@gabe", "Hades", "Key given", "Same device", "Same mailbox")
+      expect(response.body).not_to match(/d{64}|e{64}|#{suspect.email}|#{member.email}|SECRE/)
+      expect(response.body).not_to match(/\bban\b|Banned/i)
+      expect(response.body).not_to include("Take the prize back")
+    end
+
+    it "filters marked prizes, also for the file" do
+      sign_in moderator
+      get admin_giveaway_awards_path(marked: 1, format: :csv)
+      expect(csv.pluck("Member")).to eq(["alter"])
+      expect(csv.first["Marks"]).to start_with("same device as another winner")
+      expect(response.body).not_to match(/\h{64}/)
+    end
+
+    it "gives the prize when it is approved" do
+      sign_in moderator
+      patch approve_admin_giveaway_award_path(held), headers: json
+      expect(response.parsed_body).to eq("location" => admin_giveaway_award_path(held))
+      expect(held.reload).to be_delivered
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("Checked", "@#{moderator.username}", "Looks like another account")
+      patch approve_admin_giveaway_award_path(held), headers: json
+      expect(errors.sole).to include("already approved")
+    end
+
+    it "takes the prize back when it is rejected; only admins ban from everything" do
+      sign_in moderator
+      expect do
+        patch reject_admin_giveaway_award_path(held), headers: json, params: { ban: 1 }
+      end.to raise_error(Pundit::NotAuthorizedError)
+      expect(held.reload).to be_held
+
+      patch reject_admin_giveaway_award_path(held), headers: json, params: { reason: "One each" }
+      expect(held.reload).to have_attributes(status: "revoked", revoke_reason: "One each")
+      expect(GiveawayBan.count).to eq(0)
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("Blocked in this giveaway")
+    end
+
+    it "bans at the same time when an admin says so, and shows the ban to admins only" do
+      sign_in admin
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("Also ban @alter from all giveaways")
+      patch reject_admin_giveaway_award_path(held), headers: json, params: { ban: 1 }
+      expect(GiveawayBan.sole.user_id).to eq(suspect.id)
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("Banned from all giveaways")
+      sign_in moderator
+      get admin_giveaway_award_path(held)
+      expect(response.body).not_to include("Banned")
+      get admin_giveaway_giveaway_events_path(giveaway)
+      expect(response.body).not_to include("ban from", "Ban lifted</td>")
+    end
+
+    it "shows a check without the other account when it is gone" do
+      Users::Delete.call(member)
+      sign_in moderator
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("@gabe", "This account is deleted.")
+      held.update!(signals: {})
+      get admin_giveaway_award_path(held)
+      expect(response.body).to include("is not here any more")
     end
   end
 

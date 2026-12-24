@@ -119,6 +119,96 @@ RSpec.describe "GiveawayParticipations" do
       expect(pool["offerStale"]).to be(true)
     end
 
+    it "says that a prize is being checked, and nothing about why" do
+      get giveaway_state_path(giveaway.slug), headers: headers
+      other = create(:user, reputation_score: 12, created_at: 1.year.ago)
+      [other, member].each do |user|
+        sign_in user
+        send_action(:offer)
+        send_action(:claim, item_id: pool["offer"].first["itemId"])
+      end
+      expect(giveaway.awards.order(:id).pluck(:status)).to eq(%w[delivered held])
+      expect(json["awards"].sole).to include("status" => "held")
+      expect(pool).to include("awardsUsed" => 1, "offer" => [])
+      expect(response.body).not_to match(/signal|same|match|hash|#{other.username}/i)
+      expect(response.body).not_to include(giveaway.awards.held.sole.unit.code_hint)
+    end
+
+    it "refuses a second account in plain words when the giveaway says so" do
+      giveaway.update!(duplicate_policy: "block")
+      state
+      sign_in create(:user, reputation_score: 12, created_at: 1.year.ago)
+      send_action(:offer)
+      send_action(:claim, item_id: pool["offer"].first["itemId"])
+      sign_in member
+      send_action(:offer)
+      send_action(:claim, item_id: pool["offer"].first["itemId"])
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json).to include("error" => "duplicate_suspected", "awards" => [], "eligible" => true)
+    end
+
+    it "tells a banned member so" do
+      GiveawayBan.create!(user: member, reason: "Three accounts")
+      state
+      expect(json).to include("eligible" => false, "reason" => "banned")
+      expect(response.body).not_to include("Three")
+      send_action(:offer)
+      expect(response).to have_http_status(:forbidden)
+      expect(json).to include("error" => "not_eligible", "reason" => "banned")
+    end
+
+    describe "remembering the device and the address" do
+      let(:address) { "198.51.100.23" }
+
+      before { integration_session.remote_addr = address }
+
+      def set_cookie
+        Array(response.headers["Set-Cookie"]).join("\n").split("\n").grep(/\Agiveaway_device=/).first
+      end
+
+      it "gives the browser a number once, and keeps only hashes" do
+        state
+        expect(set_cookie).to match(/; httponly/i).and match(/samesite=lax/i)
+        expect(GiveawaySighting.count).to eq(0)
+        send_action(:offer)
+        expect(set_cookie).to be_nil
+        send_action(:reroll, rerolls_used: 0)
+        send_action(:claim, item_id: pool["offer"].first["itemId"])
+
+        sightings = GiveawaySighting.all
+        expect(sightings.pluck(:user_id, :kind)).to contain_exactly([member.id, "device"], [member.id, "ip"])
+        award = GiveawayAward.sole
+        expect([award.device_hash, award.ip_hash]).to match_array(sightings.pluck(:value_hash))
+
+        number = cookies.to_hash["giveaway_device"]
+        rows = [sightings, GiveawayAward.all, GiveawayEvent.all, GiveawayParticipation.all].flat_map do |records|
+          records.map { |record| record.attributes.to_json }
+        end
+        expect(number).to be_present
+        expect(rows.join).not_to match(/#{Regexp.escape(address)}|#{Regexp.escape(number)}/)
+        expect(GiveawayEvent.all.map { |event| event.attributes.to_json }.join).not_to match(/\h{64}/)
+      end
+
+      it "works without cookies, with weaker evidence" do
+        cookies["giveaway_device"] = "made up"
+        send_action(:offer)
+        expect(response).to have_http_status(:ok)
+        cookies.delete("giveaway_device")
+        send_action(:claim, item_id: pool["offer"].first["itemId"])
+        expect(response).to have_http_status(:ok)
+        expect(GiveawaySighting.pluck(:kind)).to eq(["ip"])
+        expect(GiveawayAward.sole).to have_attributes(device_hash: nil, ip_hash: be_present)
+      end
+
+      it "marks nobody who is not signed in" do
+        sign_out member
+        state
+        expect(set_cookie).to be_nil
+        send_action(:offer)
+        expect([set_cookie, GiveawaySighting.count]).to eq([nil, 0])
+      end
+    end
+
     it "says why the member can't take part" do
       member.update_columns(reputation_score: 3)
       state

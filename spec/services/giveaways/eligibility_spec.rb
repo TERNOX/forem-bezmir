@@ -70,6 +70,14 @@ RSpec.describe Giveaways::Eligibility do
     expect(reason(participation: participation)).to be_nil
   end
 
+  it "puts a ban from all giveaways before a block in this one" do
+    participation = create(:giveaway_participation, giveaway: giveaway, user: member, blocked_at: Time.current)
+    ban = GiveawayBan.create!(user: member)
+    expect(reason(participation: participation)).to eq(:banned)
+    ban.destroy!
+    expect(reason(participation: participation)).to eq(:blocked)
+  end
+
   it "restricts spam, banished and flagged accounts, and accounts without an email" do
     member.update_columns(score: -1)
     expect(reason).to eq(:restricted)

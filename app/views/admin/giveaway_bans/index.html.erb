@@ -1,0 +1,57 @@
+<% content_for :h1, "Giveaways" %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← Giveaways", admin_giveaways_path %></p>
+  <h1 class="fs-3xl fw-bold">Bans</h1>
+  <p class="color-base-60">These members can't take part in any giveaway. The rest of the site stays open to them. Only admins see this page.</p>
+</header>
+
+<div class="crayons-card p-4 mb-4">
+  <% if @bans.any? %>
+    <ul class="giveaway-given">
+      <% @bans.each do |ban| %>
+        <li class="giveaway-given__row">
+          <div class="giveaway-given__body">
+            <p><%= link_to "@#{ban.user.username}", ban.user.path, target: "_blank", rel: "noopener", class: "fw-bold" %></p>
+            <p class="fs-s">
+              Banned on <%= giveaway_time(ban.created_at) %><%= " by @#{ban.created_by.username}" if ban.created_by %><%= ": #{ban.reason}" if ban.reason.present? %>
+            </p>
+            <% if @waiting[ban.user_id] %>
+              <p class="fs-s">
+                Still waiting for them: <%= link_to pluralize(@waiting[ban.user_id], "prize"), admin_giveaway_awards_path(q: ban.user.username) %>.
+                Take them back if they shouldn't get them.
+              </p>
+            <% end %>
+          </div>
+          <div class="giveaway-given__action">
+            <%= button_to "Lift the ban", admin_giveaway_ban_path(ban), method: :delete, class: "crayons-btn crayons-btn--secondary crayons-btn--s",
+                                                                        aria: { label: "Lift the ban of @#{ban.user.username}" } %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @bans %>
+  <% else %>
+    <p class="color-base-60">Nobody is banned.</p>
+  <% end %>
+</div>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-2">Ban a member</h2>
+  <p class="color-base-70 mb-3">
+    Prizes they already have stay theirs until you take them back. To keep somebody out of one giveaway only, open its “Members”.
+  </p>
+  <%= form_with local: true, url: admin_giveaway_bans_path, method: :post, class: "giveaway-form",
+                data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+    <%= render "admin/giveaways/form_errors" %>
+    <div class="crayons-field">
+      <%= f.label :username, "Username", class: "crayons-field__label", for: "ban_username" %>
+      <%= f.text_field :username, id: "ban_username", class: "crayons-textfield giveaway-form__short", required: true, autocomplete: "off", autocapitalize: "off", spellcheck: false, placeholder: "@username" %>
+    </div>
+    <div class="crayons-field">
+      <%= f.label :reason, "Reason", class: "crayons-field__label", for: "ban_reason" %>
+      <p class="crayons-field__description">Only admins see it.</p>
+      <%= f.text_field :reason, id: "ban_reason", class: "crayons-textfield", maxlength: GiveawayBan::REASON_LENGTH, autocomplete: "off" %>
+    </div>
+    <div><button type="submit" class="crayons-btn">Ban</button></div>
+  <% end %>
+</section>

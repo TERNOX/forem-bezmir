@@ -123,6 +123,11 @@
   }
 }
 
+// Usernames are long and have no spaces.
+.giveaway-layout .admin__header {
+  overflow-wrap: anywhere;
+}
+
 .giveaway-preview {
   display: flex;
   flex-direction: column;
@@ -360,6 +365,30 @@
     flex-direction: column;
     gap: var(--su-3);
     min-width: 0;
+  }
+}
+
+// Two or more accounts that may belong to one person, side by side.
+.giveaway-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--su-4);
+
+  &__account {
+    display: flex;
+    flex-direction: column;
+    gap: var(--su-2);
+    min-width: 0;
+    padding: var(--su-4);
+    border: 1px solid var(--base-20);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+  }
+
+  &__same {
+    margin-top: auto;
+    padding-top: var(--su-3);
+    border-top: 1px solid var(--base-20);
   }
 }
 

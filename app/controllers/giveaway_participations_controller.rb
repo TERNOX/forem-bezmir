@@ -10,6 +10,10 @@ class GiveawayParticipationsController < ApplicationController
   limit_requests to: 30, only: POOL_ACTIONS
   before_action :require_member, only: POOL_ACTIONS
   before_action -> { not_found unless @giveaway.pool? }, only: POOL_ACTIONS
+  # For Giveaways::Signals. The page asks for the state first, so the browser has its
+  # number before the member does anything.
+  before_action -> { Giveaways::Fingerprint.mark_device(request) if current_user }, only: :show
+  before_action :record_sighting, only: POOL_ACTIONS
 
   # GET /giveaways/:slug/state
   def show
@@ -30,7 +34,7 @@ class GiveawayParticipationsController < ApplicationController
   # POST /giveaways/:slug/claim  { item_id: }
   def claim
     respond_with_result Giveaways::Pool::Claim.call(giveaway: @giveaway, user: current_user,
-                                                    item_id: integer_param(:item_id))
+                                                    item_id: integer_param(:item_id), fingerprint: @fingerprint)
   end
 
   private
@@ -42,6 +46,11 @@ class GiveawayParticipationsController < ApplicationController
 
   def require_member
     respond_with_error(:sign_in) unless current_user
+  end
+
+  def record_sighting
+    @fingerprint = Giveaways::Fingerprint.of(request)
+    Giveaways::Sightings.record(current_user, @fingerprint)
   end
 
   def respond_with_result(result)

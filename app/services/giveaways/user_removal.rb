@@ -1,7 +1,8 @@
 module Giveaways
   # An account is being deleted, or was banished: prizes it was promised but has
   # not received go back to stock. Received ones stay given; when the account row
-  # goes, the database clears their user and recipient_label tells who it was.
+  # goes, the database clears their user and recipient_label tells who it was. The
+  # hashes on the award tell the same person when they come back (Signals).
   #
   # A failure in one giveaway is reported and stops neither the others nor the
   # deletion of the account.

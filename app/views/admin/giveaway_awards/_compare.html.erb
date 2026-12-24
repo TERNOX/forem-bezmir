@@ -1,0 +1,14 @@
+<%# The member and the accounts that look like the same person, side by side. locals: review (Giveaways::DuplicateReview) %>
+<div class="giveaway-compare">
+  <%= render "account", account: review.member, title: "This member" if review.member.user %>
+  <% review.others.each do |account| %>
+    <%= render "account", account: account, title: "Looks like the same person" %>
+  <% end %>
+</div>
+<% if review.onlookers.any? %>
+  <p class="fs-s mt-4">
+    Also looks like them, but got nothing here:
+    <% review.onlookers.each_with_index do |account, index| %><%= ", " if index.positive? %><%= link_to account.label, account.user.path, target: "_blank", rel: "noopener" %>
+      (<%= account.by.map { |kind| Admin::GiveawaysHelper::SAME[kind].first }.join(", ") %>)<% end %>.
+  </p>
+<% end %>

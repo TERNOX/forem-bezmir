@@ -19,7 +19,9 @@ module Admin
       @giveaways = policy_scope(Giveaway).includes(:created_by).order(created_at: :desc)
         .page(params[:page]).per(PER_PAGE)
       @stock = Giveaways::Stock.by_giveaway(@giveaways.map(&:id))
-      @to_send = GiveawayAward.pending.where(giveaway_id: policy_scope(Giveaway).select(:id)).group(:giveaway_id).count
+      waiting = GiveawayAward.undelivered.where(giveaway_id: policy_scope(Giveaway).select(:id))
+      @to_send = waiting.pending.group(:giveaway_id).count
+      @to_check = waiting.held.group(:giveaway_id).count
     end
 
     def show

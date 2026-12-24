@@ -1,0 +1,15 @@
+<% scope = "mailers.giveaway_mailer.review_needed" -%>
+<%= t("#{scope}.intro", giveaway: @giveaway.title) %>
+
+<% @awards.each do |award| -%>
+- <%= t("mailers.giveaway_mailer.fulfilment_reminder.line", game: award.item.title, username: award.user.username, date: giveaway_date(award.created_at)) %>
+<% end -%>
+<% if @count > @awards.size -%>
+<%= t("#{scope}.more", count: @count - @awards.size) %>
+<% end -%>
+
+<%= t("#{scope}.decide") %>
+
+<%= t("mailers.giveaway_mailer.fulfilment_reminder.open_held") %>: <%= app_url(admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "held")) %>
+
+<%= t("#{scope}.pause") %>

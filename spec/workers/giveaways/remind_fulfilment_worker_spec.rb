@@ -29,6 +29,21 @@ RSpec.describe Giveaways::RemindFulfilmentWorker do
     expect(text).not_to include("@#{recent.user.username}", *old.map { |award| award.user.email })
   end
 
+  it "also reminds about held prizes, in the same email" do
+    held = create(:giveaway_award, status: "held", created_at: 25.hours.ago)
+    recent = create(:giveaway_award, status: "held", created_at: 1.hour.ago, giveaway: held.giveaway)
+    described_class.new.perform
+    expect(deliveries.sole.subject).to eq("1 prize is waiting to be checked")
+    expect(deliveries.sole.text_part.decoded).to include("@#{held.user.username}", "/giveaways/awards?state=held")
+    expect(deliveries.sole.text_part.decoded).not_to include("@#{recent.user.username}", "state=pending")
+
+    gift = create(:giveaway_award, status: "pending", created_at: 4.days.ago)
+    gift.giveaway.update!(created_by: held.giveaway.created_by)
+    described_class.new.perform
+    expect(deliveries.last.subject).to eq("2 prizes are waiting for you")
+    expect(deliveries.last.text_part.decoded).to include("state=held", "state=pending")
+  end
+
   it "is in the schedule once a day" do
     entry = YAML.load_file(Rails.root.join("config/schedule.yml"))["giveaways_remind_fulfilment"]
     expect(entry).to include("class" => described_class.name, "cron" => "0 8 * * *")

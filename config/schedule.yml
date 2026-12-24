@@ -231,13 +231,17 @@ agent_session_raw_file_cleanup:
   cron: "15 4 * * *"
   class: "AgentSessions::CleanupExpiredRawFilesWorker"
 giveaways_tick:
-  description: "Asks people to send giveaway gifts, sends giveaway emails that were missed and returns prizes of deleted accounts (runs every 5 minutes)"
+  description: "Asks people to send giveaway gifts and to check held prizes, sends giveaway emails that were missed and returns prizes of deleted accounts (runs every 5 minutes)"
   cron: "*/5 * * * *"
   class: "Giveaways::TickWorker"
 giveaways_remind_fulfilment:
-  description: "Reminds about giveaway gifts that have been waiting to be sent by hand for days (runs daily at 08:00 UTC)"
+  description: "Reminds about giveaway gifts to send by hand and held prizes to check that have been waiting for days (runs daily at 08:00 UTC)"
   cron: "0 8 * * *"
   class: "Giveaways::RemindFulfilmentWorker"
+giveaways_cleanup:
+  description: "Forgets old devices and addresses of giveaway participants (runs daily at 04:15 UTC)"
+  cron: "15 4 * * *"
+  class: "Giveaways::ForgetSightingsWorker"
 events_manage_broadcast_billboards:
   description: "Manages automatic Billboard deployments natively toggling configurations depending on Event start/end boundaries (runs every 5 minutes)"
   cron: "*/5 * * * *"
