@@ -1,0 +1,22 @@
+<%# locals: f, item, manual %>
+<%= giveaway_field(f, :title, "Title") do %>
+  <%= f.text_field :title, class: "crayons-textfield", maxlength: 255, required: true, placeholder: ("Steam card, 800 UAH" if manual) %>
+<% end %>
+<% if manual %>
+  <div class="crayons-field">
+    <label class="crayons-field__label" for="giveaway_item_copies"><%= item.persisted? ? "Add more copies" : "How many" %></label>
+    <input type="number" id="giveaway_item_copies" name="giveaway_item[copies]" class="crayons-textfield giveaway-form__short" autocomplete="off"
+           value="<%= item.persisted? ? 0 : 1 %>" min="<%= item.persisted? ? 0 : 1 %>" max="<%= GiveawayItem::MAX_MANUAL_UNITS %>" required>
+  </div>
+  <%= giveaway_field(f, :winner_prompt, "Ask the winner", "What you need to know to send it. Can be empty.") do %>
+    <%= f.text_field :winner_prompt, class: "crayons-textfield", maxlength: 300, placeholder: "Your Steam profile link" %>
+  <% end %>
+<% end %>
+<%= giveaway_field(f, :note, "Short note", "Shown on the prize card, for example “DLC” or “only for Ukraine”.") do %>
+  <%= f.text_field :note, class: "crayons-textfield", maxlength: 140 %>
+<% end %>
+<%= giveaway_field(f, :image, "Picture") do %>
+  <% if item.image.present? %><img src="<%= item.image.url %>" alt="" class="radius-default giveaway-form__banner"><% end %>
+  <%= f.file_field :image, accept: "image/*" %>
+<% end %>
+<%= giveaway_checkbox(f, :remove_image, "Remove the picture") if item.image.present? %>

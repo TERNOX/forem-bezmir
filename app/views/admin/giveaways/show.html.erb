@@ -1,0 +1,48 @@
+<% in_stock = @items.any? { |item| @stock[item.id].available.positive? } %>
+<% given = @items.sum { |item| @stock[item.id].assigned } %>
+<header class="admin__header mb-4 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <p class="fs-s mb-1"><%= link_to "← Giveaways", admin_giveaways_path %></p>
+    <h1 class="fs-3xl fw-bold"><%= @giveaway.title %></h1>
+    <p class="flex flex-wrap items-center gap-2 mt-1">
+      <%= giveaway_phase_badge(@giveaway, in_stock: in_stock) %>
+      <span class="c-indicator"><%= Admin::GiveawaysHelper::KIND_LABELS[@giveaway.kind] %></span>
+      <span class="fs-s color-base-60">
+        from reputation <%= @giveaway.min_reputation %><% if @giveaway.closes_at %> · <%= @giveaway.raffle? ? "draw" : "closes" %> <%= giveaway_time(@giveaway.closes_at) %><% end %>
+      </span>
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <%= link_to "Keys", admin_giveaway_giveaway_units_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to "Settings", edit_admin_giveaway_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
+    <%= link_to "Log", admin_giveaway_giveaway_events_path(@giveaway), class: "crayons-btn crayons-btn--secondary" %>
+  </div>
+</header>
+
+<%= render "status" %>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-3">Prizes</h2>
+  <% if @items.any? %>
+    <ul class="giveaway-prizes">
+      <% @items.each do |item| %>
+        <%= render "admin/giveaway_items/item", item: item, counts: @stock[item.id] %>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="color-base-60">Nothing here yet. Paste keys below, or add a prize you will send by hand.</p>
+  <% end %>
+</section>
+
+<%= render "admin/giveaway_items/import_form" %>
+<%= render "admin/giveaway_items/manual_form" %>
+
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-3">Latest activity</h2>
+  <%= render "admin/giveaway_events/list", events: @events, show_giveaway: false %>
+</section>
+
+<% if given.zero? %>
+  <%= button_to "Delete this giveaway", admin_giveaway_path(@giveaway), method: :delete, class: "crayons-btn crayons-btn--ghost-danger",
+                                                                        form: { data: { confirm: "Delete “#{@giveaway.title}” with all its keys? The keys can't be brought back. Download the unused ones first if you need them." } } %>
+<% end %>

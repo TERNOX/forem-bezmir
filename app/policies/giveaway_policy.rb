@@ -6,6 +6,12 @@ class GiveawayPolicy < ApplicationPolicy
     end
   end
 
+  # The menu link stays hidden until the browser knows who the visitor is
+  # (AsyncInfo, applyApplicationPolicyToggles).
+  def self.include_hidden_dom_class_for?(query:) # rubocop:disable Lint/UnusedMethodArgument
+    true
+  end
+
   def index?
     Giveaways::Access.creator?(user)
   end

@@ -20,7 +20,7 @@ RSpec.describe AsyncInfo do
       expect(policies.map(&:keys).uniq).to eq([%i[dom_class visible]])
 
       expect(policies.map { |p| p.fetch(:dom_class) }.sort)
-        .to eq(%w[js-policy-article-create js-policy-article-moderate])
+        .to eq(%w[js-policy-article-create js-policy-article-moderate js-policy-giveaway-create])
     end
 
     it "reflects the user's community leader status" do
@@ -51,7 +51,9 @@ RSpec.describe AsyncInfo do
       ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") { payload = async_info }
 
       expect(payload[:admin]).to be(true)
-      expect(role_queries.size).to eq(3)
+      # The fourth one is fork-only: Giveaways::Access always reads fresh roles,
+      # because access to game keys has to end together with the role.
+      expect(role_queries.size).to eq(4)
     end
 
     it "sets apple_auth to true for both @privaterelay.appleid.com and @private.icloud.com addresses" do

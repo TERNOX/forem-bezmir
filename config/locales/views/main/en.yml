@@ -28,6 +28,7 @@ en:
       nav:
         admin: Admin
         manage_subforem: Manage Subforem
+        manage_giveaways: Manage Giveaways
         agent_sessions: Agent Sessions
         dashboard: Dashboard
         placeholder: "..."

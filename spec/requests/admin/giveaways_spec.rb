@@ -1,0 +1,528 @@
+require "rails_helper"
+
+RSpec.describe "Admin::Giveaways" do
+  let(:admin) { create(:user, :admin) }
+  let(:moderator) { create(:user, :tag_moderator) }
+  let(:json) { { "Accept" => "application/json" } }
+  let(:code) { "QWERT-ASDFG-ZXCVB" }
+
+  def errors
+    response.parsed_body["errors"]
+  end
+
+  # Every address inside a giveaway, as [verb, path, params].
+  def nested_requests(giveaway)
+    item = giveaway.items.first
+    unit = giveaway.units.first
+    import = { giveaway_import: { secret_lines: "Hades | #{code}" } }
+    [[:get, admin_giveaway_path(giveaway)], [:get, edit_admin_giveaway_path(giveaway)],
+     [:patch, admin_giveaway_path(giveaway), { giveaway: { title: "Taken over" } }],
+     [:patch, publish_admin_giveaway_path(giveaway)], [:patch, cancel_admin_giveaway_path(giveaway)],
+     [:delete, admin_giveaway_path(giveaway)],
+     [:get, admin_giveaway_giveaway_events_path(giveaway)],
+     [:post, admin_giveaway_giveaway_items_path(giveaway), { giveaway_item: { title: "Card", copies: 1 } }],
+     [:get, edit_admin_giveaway_giveaway_item_path(giveaway, item)],
+     [:patch, admin_giveaway_giveaway_item_path(giveaway, item), { giveaway_item: { title: "Taken over" } }],
+     [:delete, admin_giveaway_giveaway_item_path(giveaway, item)],
+     [:post, preview_import_admin_giveaway_giveaway_items_path(giveaway), import],
+     [:post, import_admin_giveaway_giveaway_items_path(giveaway), import],
+     [:get, admin_giveaway_giveaway_units_path(giveaway)],
+     [:post, reveal_admin_giveaway_giveaway_unit_path(giveaway, unit)],
+     [:patch, void_admin_giveaway_giveaway_unit_path(giveaway, unit)],
+     [:delete, admin_giveaway_giveaway_unit_path(giveaway, unit)],
+     [:post, export_admin_giveaway_giveaway_units_path(giveaway)]]
+  end
+
+  describe "who gets in" do
+    let(:own) { create(:giveaway, :with_key, created_by: moderator, title: "Own giveaway") }
+    let(:other) { create(:giveaway, :with_key, title: "Somebody else's giveaway") }
+
+    it "answers 404 to visitors, members and suspended creators, everywhere" do
+      suspended = own.created_by.tap { |user| user.add_role(:suspended) }
+      [nil, create(:user), create(:user, :trusted), suspended].each do |user|
+        user ? sign_in(user) : sign_out(:user)
+        requests = nested_requests(own) + [[:get, admin_giveaways_path], [:get, new_admin_giveaway_path]]
+        requests.each do |verb, path, params|
+          expect { public_send(verb, path, params: params) }.to raise_error(Pundit::NotAuthorizedError), path
+        end
+      end
+      expect(own.reload).to have_attributes(title: "Own giveaway", status: "draft")
+      expect(ActionDispatch::ExceptionWrapper.status_code_for_exception("Pundit::NotAuthorizedError")).to eq(404)
+    end
+
+    it "shows a creator only their own giveaways, without the admin menu" do
+      own
+      other
+      sign_in moderator
+      get admin_giveaways_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Own giveaway", "You see only the giveaways you created")
+      expect(response.body).not_to include("Somebody else")
+      hrefs = Nokogiri::HTML(response.body).css("a[href]").pluck("href")
+      expect(hrefs.grep(%r{\A/admin})).to all(start_with(admin_giveaways_path))
+      expect(hrefs).not_to include(admin_giveaway_settings_path, admin_giveaway_events_path)
+    end
+
+    it "does not find anything in another creator's giveaway" do
+      sign_in moderator
+      nested_requests(other).each do |verb, path, params|
+        expect { public_send(verb, path, params: params) }.to raise_error(ActiveRecord::RecordNotFound), path
+      end
+      expect(other.reload).to have_attributes(status: "draft", title: "Somebody else's giveaway")
+      expect(GiveawayEvent.count).to eq(0)
+    end
+
+    it "does not find another giveaway's prizes and keys through an own one" do
+      sign_in moderator
+      expect { post reveal_admin_giveaway_giveaway_unit_path(own, other.units.first) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+      expect { get edit_admin_giveaway_giveaway_item_path(own, other.items.first) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+      expect { get admin_giveaway_giveaway_units_path(own, item_id: other.items.first.id) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+    end
+
+    it "keeps the settings and the site-wide log to admins" do
+      sign_in moderator
+      [[:get, admin_giveaway_settings_path], [:get, admin_giveaway_events_path],
+       [:patch, admin_giveaway_settings_path, { giveaway_settings: { creator_roles: ["trusted"] } }]]
+        .each do |verb, path, params|
+          expect { public_send(verb, path, params: params) }.to raise_error(Pundit::NotAuthorizedError), path
+        end
+      expect(Settings::Giveaways.creator_roles).to eq(%w[super_moderator tag_moderator])
+    end
+
+    it "closes at once when the role is taken away or unticked" do
+      sign_in moderator
+      get admin_giveaway_path(own)
+      expect(response).to have_http_status(:ok)
+
+      Settings::Giveaways.creator_roles = []
+      expect { get admin_giveaway_path(own) }.to raise_error(Pundit::NotAuthorizedError)
+
+      Settings::Giveaways.creator_roles = %w[tag_moderator]
+      moderator.remove_role(:tag_moderator, Tag.with_role(:tag_moderator, moderator).first)
+      expect { get admin_giveaway_path(own) }.to raise_error(Pundit::NotAuthorizedError)
+    end
+
+    it "lets a trusted member and a personal giveaway admin in, and into nothing else" do
+      Settings::Giveaways.creator_roles = %w[trusted]
+      [create(:user, :trusted), create(:user, :single_resource_admin, resource: Giveaway)].each do |user|
+        sign_in user
+        get admin_giveaways_path
+        expect(response).to have_http_status(:ok)
+        [admin_path, admin_users_path, admin_articles_path, admin_votings_path, admin_config_path].each do |path|
+          expect { get path }.to raise_error(Pundit::NotAuthorizedError), path
+        end
+      end
+    end
+
+    it "shows an admin everything, with the admin menu" do
+      own
+      other
+      sign_in admin
+      get admin_giveaways_path
+      expect(response.body).to include("Own giveaway", "Somebody else", "by @#{moderator.username}", "Member Manager",
+                                       admin_giveaway_settings_path)
+      nested_requests(other).each do |verb, path|
+        next unless verb == :get
+
+        get path
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+
+  describe "creating and changing" do
+    before { sign_in moderator }
+
+    it "asks for the kind, then shows a short form" do
+      get new_admin_giveaway_path
+      expect(response.body).to include("kind=pool", "kind=raffle")
+
+      get new_admin_giveaway_path(kind: "pool")
+      page = Nokogiri::HTML(response.body)
+      visible = page.css("form.giveaway-form input:not([type=hidden])").reject { |i| i.ancestors("details").any? }
+      expect(visible.pluck("name"))
+        .to eq(%w[giveaway[title] giveaway[min_reputation] giveaway[require_account_before_start]])
+      expect(page.at_css("details.giveaway-form__advanced")["open"]).to be_nil
+      expect(page.css("tbody [data-giveaway-tiers-target=row]").size).to eq(4)
+
+      get new_admin_giveaway_path(kind: "raffle")
+      expect(response.body).to include("raffle[secret_lines]")
+      expect(response.body).not_to include("giveaway[tiers]", "giveaway[base_rerolls]")
+    end
+
+    # giveaway_form_controller.js sends these forms; with data-remote rails-ujs
+    # would send each of them a second time.
+    it "sends no form twice" do
+      giveaway = create(:giveaway, :with_key, created_by: moderator)
+      sign_in admin
+      [new_admin_giveaway_path(kind: "pool"), new_admin_giveaway_path(kind: "raffle"),
+       edit_admin_giveaway_path(giveaway), admin_giveaway_path(giveaway), admin_giveaway_settings_path,
+       edit_admin_giveaway_giveaway_item_path(giveaway, giveaway.items.first)].each do |path|
+        get path
+        forms = Nokogiri::HTML(response.body).css("form.giveaway-form")
+        expect(forms).to be_present
+        expect(forms.pluck("data-remote").compact).to be_empty, path
+      end
+    end
+
+    it "creates a pool for the person who sent it, whatever the form says" do
+      post admin_giveaways_path, headers: json, params: {
+        giveaway: { kind: "pool", title: "Winter pool", min_reputation: 20, created_by_id: admin.id,
+                    status: "published",
+                    tiers: [{ min_reputation: "" }, { min_reputation: "100", rerolls: "3", awards: "2" }] }
+      }
+      giveaway = Giveaway.last
+      expect(response.parsed_body).to eq("location" => admin_giveaway_path(giveaway))
+      expect(giveaway).to have_attributes(
+        created_by_id: moderator.id, status: "draft", min_reputation: 20,
+        tiers: [{ "min_reputation" => 100, "rerolls" => 3, "awards" => 2 }]
+      )
+    end
+
+    it "answers with English errors and saves nothing" do
+      allow(Settings::UserExperience).to receive(:default_locale).and_return("uk")
+      post admin_giveaways_path, headers: json, params: { locale: "uk", giveaway: { kind: "pool", title: "" } }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(errors).to eq(["Title can't be blank"])
+      post admin_giveaways_path, headers: json, params: { giveaway: { kind: "auction", title: "x" } }
+      expect(errors).to eq(["Choose a pool or a raffle."])
+      expect(Giveaway.count).to eq(0)
+    end
+
+    it "removes all bonus lines when none are left in the form" do
+      giveaway = create(:giveaway, created_by: moderator, tiers: Giveaways::Tiers::PRESETS["big"])
+      patch admin_giveaway_path(giveaway), headers: json, params: { giveaway: { tiers: [{ min_reputation: "" }] } }
+      expect(giveaway.reload.tiers).to eq([])
+    end
+
+    it "logs the names of changed settings, not their values" do
+      giveaway = create(:giveaway, created_by: moderator)
+      patch admin_giveaway_path(giveaway), headers: json,
+                                           params: { giveaway: { title: "New", notify_email: "me@example.com" } }
+      expect(giveaway.events.last).to have_attributes(
+        action: "giveaway_settings_changed", actor_id: moderator.id,
+        data: { "giveaway_title" => "New", "changed" => %w[title notify_email] }
+      )
+      expect(response.parsed_body["location"]).to eq(admin_giveaway_path(giveaway))
+    end
+
+    it "asks for an address when the creator's account has none" do
+      moderator.update_columns(email: nil)
+      get new_admin_giveaway_path(kind: "pool")
+      field = Nokogiri::HTML(response.body).at_css("[name='giveaway[notify_email]']")
+      expect(field.ancestors("details")).to be_empty
+    end
+  end
+
+  describe "creating a raffle" do
+    before { sign_in moderator }
+
+    def create_raffle(raffle, **giveaway)
+      post admin_giveaways_path, headers: json, params: {
+        giveaway: { kind: "raffle", title: "", closes_at: 3.days.from_now.iso8601, **giveaway }, raffle: raffle
+      }
+    end
+
+    it "takes the game and its keys in one go and names the raffle after the game" do
+      create_raffle({ prize: "https://store.steampowered.com/app/1145360/Hades_II/",
+                      secret_lines: "#{code}\r\n\r\nKEYA2" })
+      giveaway = Giveaway.last
+      expect(giveaway).to have_attributes(kind: "raffle", title: "Hades II", created_by_id: moderator.id)
+      expect(giveaway.items.first).to have_attributes(steam_app_id: 1_145_360, delivery: "key")
+      expect(giveaway.units.map(&:code)).to eq([code, "KEYA2"])
+      patch publish_admin_giveaway_path(giveaway)
+      expect(giveaway.reload).to be_published
+    end
+
+    it "takes copies to send by hand" do
+      create_raffle({ prize: "Steam card 800 UAH", copies: "2" })
+      item = Giveaway.last.items.first
+      expect(item).to have_attributes(title: "Steam card 800 UAH", delivery: "manual", platform: "other")
+      expect(item.units.count).to eq(2)
+    end
+
+    it "can be saved without a prize" do
+      create_raffle({ prize: "", secret_lines: "", copies: "" }, title: "Later")
+      expect(Giveaway.last.items).to be_empty
+    end
+
+    it "saves nothing and never repeats a key when something is wrong" do
+      create(:giveaway_unit, code: "KEYSTORED1")
+      count = Giveaway.count
+      {
+        { prize: "", secret_lines: code } => "Say what the prize is: a Steam link or a title.",
+        { prize: "Hades" } => "Paste at least one key, or say how many copies you will send by hand.",
+        { prize: "Hades", secret_lines: code, copies: "2" } =>
+          "Paste keys or give a number of copies, not both. You can add the other kind later.",
+        { prize: "Hades", copies: "0" } => "Copies to send by hand: a number from 1 to 100.",
+        { prize: "https://gog.com/hades", secret_lines: code } =>
+          "Prize: the link is not a Steam game page: write the title instead.",
+        { prize: "Hades", secret_lines: "#{code}\nKEYSTORED1\n#{code}" } =>
+          "Line 2: the key …ED1 is already in a giveaway",
+        { prize: "1145360", secret_lines: code } => "Title can't be blank"
+      }.each do |raffle, message|
+        create_raffle(raffle)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(errors.first).to eq(message)
+        expect(response.body).not_to include(code)
+      end
+      expect([Giveaway.count, GiveawayUnit.count, GiveawayEvent.count]).to eq([count, 1, 0])
+    end
+  end
+
+  describe "publishing, cancelling and deleting" do
+    before { sign_in moderator }
+
+    let(:giveaway) { create(:giveaway, :with_key, created_by: moderator) }
+
+    it "publishes, cancels and explains what publishing again does" do
+      patch publish_admin_giveaway_path(giveaway)
+      expect(giveaway.reload).to be_published
+      patch cancel_admin_giveaway_path(giveaway)
+      expect(giveaway.reload).to be_cancelled
+
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("Publish again", "members can take part again with the unused prizes")
+      expect(giveaway.events.order(:id).pluck(:action)).to eq(%w[giveaway_published giveaway_cancelled])
+    end
+
+    it "says why an empty giveaway can't be published" do
+      empty = create(:giveaway, created_by: moderator)
+      patch publish_admin_giveaway_path(empty)
+      expect(flash[:danger]).to eq("Not published yet: Add at least one prize before publishing.")
+      expect(empty.reload).to be_draft
+    end
+
+    it "deletes a giveaway but not one with given prizes" do
+      delete admin_giveaway_path(giveaway)
+      expect(Giveaway.exists?(giveaway.id)).to be(false)
+      expect(GiveawayEvent.last).to have_attributes(action: "giveaway_deleted", giveaway_id: nil)
+
+      given = create(:giveaway, :with_key, created_by: moderator)
+      given.units.update_all(status: "assigned")
+      delete admin_giveaway_path(given)
+      expect(flash[:danger]).to include("Cancel it instead")
+      expect(given.reload.events).to be_empty
+    end
+  end
+
+  describe "prizes and keys" do
+    let(:giveaway) { create(:giveaway, created_by: moderator) }
+    let(:paste) { "Hades | #{code}\n2048 | KEYNUMBER1\nHades | #{code.downcase}\nno separator here" }
+
+    before { sign_in moderator }
+
+    def import(path = import_admin_giveaway_giveaway_items_path(giveaway), text: paste)
+      post path, headers: json, params: { giveaway_import: { secret_lines: text, platform: "steam" } }
+    end
+
+    it "previews without a key in the answer and without saving" do
+      import(preview_import_admin_giveaway_giveaway_items_path(giveaway))
+      html = response.parsed_body["html"]
+
+      expect(html).to include("Hades", "Add 2 keys", "Line 3: the key …xcvb is repeated in this paste",
+                              "Line 4: no key", "Steam app 2048", "https://store.steampowered.com/app/2048/",
+                              "“2048 (2014)”")
+      expect(html).not_to match(/#{code}|KEYNUMBER1/i)
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(GiveawayItem.count).to eq(0)
+    end
+
+    it "imports, and no page shows a key afterwards" do
+      import
+      expect(response.parsed_body).to eq("location" => admin_giveaway_path(giveaway))
+      expect(giveaway.units.count).to eq(2)
+
+      pages = [admin_giveaway_path(giveaway), admin_giveaway_giveaway_units_path(giveaway), admin_giveaways_path,
+               admin_giveaway_giveaway_events_path(giveaway), edit_admin_giveaway_path(giveaway),
+               edit_admin_giveaway_giveaway_item_path(giveaway, giveaway.items.first)]
+      pages.each do |path|
+        get path
+        expect(response.body).not_to match(/#{code}|KEYNUMBER1/i), path
+        expect(response.body).not_to include(giveaway.units.first.encrypted_code, giveaway.units.first.code_digest)
+        expect(response.headers["Cache-Control"]).to include("no-store")
+      end
+      expect(AuditLog.all.map(&:data).to_s).not_to match(/#{code}/i)
+    end
+
+    it "answers with the reasons when nothing can be added" do
+      import(text: "no separator here")
+      expect(errors).to eq(["No new keys.", "Line 1: no key: put “|” or a tab between the game and the key"])
+      import(text: "")
+      expect(errors).to eq(["Nothing to import: paste at least one line."])
+    end
+
+    it "shows a key on request only, without caching, and logs it first" do
+      import
+      unit = giveaway.units.first
+      post reveal_admin_giveaway_giveaway_unit_path(giveaway, unit), headers: json
+      expect(response.parsed_body).to eq("code" => code)
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(giveaway.events.last).to have_attributes(
+        action: "key_revealed_by_admin", actor_id: moderator.id,
+        data: { "giveaway_title" => giveaway.title, "item_title" => "Hades", "unit_id" => unit.id, "ending" => "XCVB" }
+      )
+    end
+
+    it "does not show a key when the log can't be written" do
+      import
+      allow(GiveawayEvent).to receive(:create!).and_raise(ActiveRecord::ConnectionFailed)
+      expect { post reveal_admin_giveaway_giveaway_unit_path(giveaway, giveaway.units.first), headers: json }
+        .to raise_error(ActiveRecord::ConnectionFailed)
+      expect(response&.body.to_s).not_to include(code)
+    end
+
+    it "explains a key that can't be decrypted any more" do
+      import
+      unit = giveaway.units.first
+      unit.update_columns(encrypted_code: "v1:broken")
+      post reveal_admin_giveaway_giveaway_unit_path(giveaway, unit), headers: json
+      expect(errors.first).to include("SECRET_KEY_BASE")
+      post export_admin_giveaway_giveaway_units_path(giveaway)
+      expect(flash[:danger]).to include("SECRET_KEY_BASE")
+    end
+
+    it "downloads unused keys of this giveaway only" do
+      import(text: "=cmd | #{code}\nTunic | KEYUSED1")
+      giveaway.units.last.update!(status: "assigned")
+      create(:giveaway_unit, code: "KEYELSEWHERE")
+      post export_admin_giveaway_giveaway_units_path(giveaway)
+
+      expect(CSV.parse(response.body)).to eq([["Game", "Platform", "Steam app", "Key"], ["'=cmd", "steam", nil, code]])
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(giveaway.events.last).to have_attributes(action: "keys_exported", data: include("keys" => 1))
+    end
+
+    it "puts aside and deletes unused keys, never given ones" do
+      import
+      first, second = giveaway.units.order(:id)
+      patch void_admin_giveaway_giveaway_unit_path(giveaway, first)
+      expect(first.reload).to be_void
+      delete admin_giveaway_giveaway_unit_path(giveaway, first)
+      expect(GiveawayUnit.exists?(first.id)).to be(false)
+
+      second.update!(status: "assigned")
+      patch void_admin_giveaway_giveaway_unit_path(giveaway, second)
+      delete admin_giveaway_giveaway_unit_path(giveaway, second)
+      expect(second.reload).to be_assigned
+      expect(giveaway.events.order(:id).pluck(:action)).to eq(%w[keys_imported unit_voided unit_deleted])
+    end
+
+    it "adds a prize sent by hand and more copies of it" do
+      post admin_giveaway_giveaway_items_path(giveaway), headers: json, params: {
+        giveaway_item: { title: "Steam card", copies: "2", winner_prompt: "Your profile link", delivery: "key" }
+      }
+      item = giveaway.items.first
+      expect(item).to have_attributes(title: "Steam card", delivery: "manual", platform: "other")
+      expect(item.units.count).to eq(2)
+
+      patch admin_giveaway_giveaway_item_path(giveaway, item), headers: json,
+                                                               params: { giveaway_item: { title: "Card", copies: "3" } }
+      expect(item.reload.title).to eq("Card")
+      expect(item.units.count).to eq(5)
+
+      [["", "Copies must be"], ["1000", "Copies must be"]].each do |copies, message|
+        post admin_giveaway_giveaway_items_path(giveaway), headers: json,
+                                                           params: { giveaway_item: { title: "Card", copies: copies } }
+        expect(errors.first).to start_with(message)
+      end
+    end
+
+    it "switches a prize off and deletes it" do
+      import
+      item = giveaway.items.first
+      patch admin_giveaway_giveaway_item_path(giveaway, item), params: { giveaway_item: { active: "0" } }
+      expect(response).to redirect_to(admin_giveaway_path(giveaway))
+      expect(item.reload.active).to be(false)
+      delete admin_giveaway_giveaway_item_path(giveaway, item)
+      expect(giveaway.items.reload.map(&:title)).to eq(["Steam app 2048"])
+      expect(giveaway.events.order(:id).last).to have_attributes(action: "item_deleted", data: include("units" => 1))
+    end
+
+    it "warns when nobody would be told about a prize to send by hand" do
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include(moderator.email)
+      moderator.update_columns(email: nil)
+      get admin_giveaway_path(giveaway)
+      expect(response.body).to include("We don't know whom to email")
+    end
+  end
+
+  describe "settings" do
+    before { sign_in admin }
+
+    let(:values) do
+      s = Settings::Giveaways
+      { enabled: "0", fulfilment_email: "", key_in_email: "1", default_min_reputation: s.default_min_reputation.to_s,
+        default_require_account_before_start: "1", default_duplicate_policy: "hold", default_credit_award_cost: "250",
+        new_account_days: "30", fingerprint_retention_days: "180", creator_roles: ["", *s.creator_roles],
+        default_tiers: [{ min_reputation: "" }, *s.default_tiers] }
+    end
+
+    def save(changes)
+      patch admin_giveaway_settings_path, headers: json, params: { giveaway_settings: values.merge(changes) }
+    end
+
+    it "explains what ticked people see" do
+      get admin_giveaway_settings_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("only the giveaways they created", "Tag moderators", "Trusted members")
+      boxes = Nokogiri::HTML(response.body).css("[name='giveaway_settings[creator_roles][]'][checked]")
+      expect(boxes.pluck("value")).to eq(%w[super_moderator tag_moderator])
+    end
+
+    it "saves and logs only what changed" do
+      changes = { creator_roles: ["", "trusted"], default_min_reputation: "25", key_in_email: "0" }
+      save(changes)
+      expect(response.parsed_body).to eq("location" => admin_giveaway_settings_path)
+      expect(Settings::Giveaways).to have_attributes(creator_roles: ["trusted"], default_min_reputation: 25,
+                                                     key_in_email: false)
+      expect(GiveawayEvent.last.data["changed"]).to contain_exactly("creator_roles", "default_min_reputation",
+                                                                    "key_in_email")
+      expect(Settings::Giveaways.where.not(var: GiveawayEvent.last.data["changed"])).to be_empty
+
+      expect { save(changes) }.not_to change(GiveawayEvent, :count)
+      save(creator_roles: [""])
+      expect(Settings::Giveaways.allowed_creator_roles).to eq([])
+    end
+
+    it "saves nothing when one value is wrong" do
+      save(default_min_reputation: "25", fulfilment_email: "nope")
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(errors).to eq(["Fulfilment email is invalid"])
+      save(default_min_reputation: "")
+      expect(errors).to eq(["Default min reputation must be a whole number."])
+      save(creator_roles: ["warned"])
+      expect(errors.first).to include("Unknown creator roles")
+      expect(Settings::Giveaways.default_min_reputation).to eq(10)
+      expect(GiveawayEvent.count).to eq(0)
+    end
+  end
+
+  describe "log" do
+    it "shows a creator the log of an own giveaway and an admin the whole one" do
+      giveaway = create(:giveaway, :with_key, created_by: moderator, title: "First")
+      Giveaways::Log.call("keys_imported", giveaway: giveaway, actor: moderator, keys: 9, duplicates: 1)
+      Giveaways::Log.call("giveaway_published", giveaway: create(:giveaway, title: "Second"), actor: admin)
+
+      sign_in moderator
+      get admin_giveaway_giveaway_events_path(giveaway)
+      expect(response.body).to include("Keys added", "keys: 9 · duplicates: 1", "@#{moderator.username}")
+      expect(response.body).not_to include("Second")
+
+      sign_in admin
+      get admin_giveaway_events_path
+      expect(response.body).to include("First", "Second", "Giveaway published")
+    end
+  end
+
+  it "keeps the address /giveaways free" do
+    expect(ReservedWords.all).to include("giveaways")
+    expect(build(:user, username: "giveaways")).not_to be_valid
+    expect(build(:organization, slug: "giveaways")).not_to be_valid
+  end
+end

@@ -1,0 +1,8 @@
+<% hint = if account_email
+            "Tells you when a prize has to be sent by hand and how a raffle ended. Now it goes to #{account_email}; type another address to change that."
+          else
+            "Tells you when a prize has to be sent by hand and how a raffle ended. The account has no email address, so type one. Without it, prizes sent by hand can't be published."
+          end %>
+<%= giveaway_field(f, :notify_email, "Email for notifications", hint) do %>
+  <%= f.email_field :notify_email, class: "crayons-textfield", maxlength: 254, placeholder: account_email %>
+<% end %>

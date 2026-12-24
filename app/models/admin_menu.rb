@@ -29,6 +29,7 @@ class AdminMenu
       item(name: "surveys"),
       item(name: "events"),
       item(name: "votings"),
+      item(name: "giveaways"),
       item(name: "games"),
       item(name: "autoposting", controller: "social_autoposts"),
     ]

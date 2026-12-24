@@ -1,0 +1,68 @@
+<% content_for :h1, "Giveaways" %>
+<header class="admin__header mb-4 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <p class="fs-s mb-1"><%= link_to "← #{@giveaway.title}", admin_giveaway_path(@giveaway) %></p>
+    <h1 class="fs-3xl fw-bold">Keys<%= ": #{@item.title}" if @item %></h1>
+    <p class="color-base-60">Every time a key is shown or downloaded, it is written to the log.</p>
+  </div>
+  <%= button_to "Download unused keys", export_admin_giveaway_giveaway_units_path(@giveaway), class: "crayons-btn crayons-btn--secondary",
+                                                                                              form: { data: { confirm: "Download all unused keys of this giveaway as a file?" } } %>
+</header>
+
+<nav class="mb-4 flex flex-wrap gap-2" aria-label="Filter">
+  <% { nil => "All", "available" => "Unused", "assigned" => "Given", "void" => "Put aside" }.each do |status, label| %>
+    <%= link_to label, admin_giveaway_giveaway_units_path(@giveaway, item_id: @item&.id, status: status),
+                class: "crayons-btn crayons-btn--s #{@status == status ? 'crayons-btn--secondary' : 'crayons-btn--ghost'}",
+                aria: { current: ("page" if @status == status) } %>
+  <% end %>
+  <% if @item %><%= link_to "Show all games", admin_giveaway_giveaway_units_path(@giveaway, status: @status), class: "crayons-btn crayons-btn--s crayons-btn--ghost" %><% end %>
+</nav>
+
+<div class="crayons-card p-4">
+  <% if @units.any? %>
+    <ul class="giveaway-keys">
+      <% back = { item_id: @item&.id, status: @status, page: params[:page] }.compact %>
+      <% @units.each do |unit| %>
+        <li class="giveaway-key" data-controller="giveaway-key" data-giveaway-key-url-value="<%= reveal_admin_giveaway_giveaway_unit_path(@giveaway, unit) %>">
+          <div class="giveaway-key__body">
+            <p class="fw-medium"><%= unit.item.title %></p>
+            <% if unit.encrypted_code %>
+              <p><code data-giveaway-key-target="code"><%= unit.masked_code %></code></p>
+              <p class="fs-s color-accent-danger" role="alert" data-giveaway-key-target="error"></p>
+            <% else %>
+              <p class="fs-s color-base-60">Sent by hand</p>
+            <% end %>
+          </div>
+          <p class="giveaway-key__status fs-s">
+            <% if unit.available? %>
+              Unused
+            <% elsif unit.assigned? %>
+              Given <%= giveaway_time(unit.assigned_at) %>
+            <% else %>
+              Put aside<%= ": #{unit.void_reason}" if unit.void_reason.present? %>
+            <% end %>
+          </p>
+          <div class="giveaway-key__actions">
+            <% if unit.encrypted_code %>
+              <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s" data-giveaway-key-target="show" data-action="giveaway-key#show">Show</button>
+              <button type="button" class="crayons-btn crayons-btn--secondary crayons-btn--s hidden" data-giveaway-key-target="copy" data-action="giveaway-key#copy">Copy</button>
+            <% end %>
+            <% if unit.available? %>
+              <% ask = "Put this one aside? It will not be given to anybody, and this can't be undone." %>
+              <%= button_to "Put aside", void_admin_giveaway_giveaway_unit_path(@giveaway, unit),
+                            method: :patch, params: back, class: "crayons-btn crayons-btn--ghost crayons-btn--s",
+                            form: { data: { confirm: ask } } %>
+            <% end %>
+            <% unless unit.assigned? %>
+              <%= button_to "Delete", admin_giveaway_giveaway_unit_path(@giveaway, unit), method: :delete, params: back, class: "crayons-btn crayons-btn--ghost-danger crayons-btn--s",
+                                                                                          form: { data: { confirm: "Delete this one for good?" } } %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= paginate @units %>
+  <% else %>
+    <p class="color-base-60">Nothing here.</p>
+  <% end %>
+</div>

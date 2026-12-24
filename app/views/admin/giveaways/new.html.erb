@@ -1,0 +1,19 @@
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← Giveaways", admin_giveaways_path %></p>
+  <h1 class="fs-3xl fw-bold"><%= @giveaway ? "New #{@giveaway.kind}" : "New giveaway" %></h1>
+</header>
+
+<% if @giveaway %>
+  <%= render "form" %>
+<% else %>
+  <div class="giveaway-kinds">
+    <%= link_to new_admin_giveaway_path(kind: "pool"), class: "crayons-card p-6 giveaway-kinds__item" do %>
+      <span class="fs-xl fw-bold block mb-2">Pool</span>
+      Many games with keys. Each member sees three random ones and takes one of them.
+    <% end %>
+    <%= link_to new_admin_giveaway_path(kind: "raffle"), class: "crayons-card p-6 giveaway-kinds__item" do %>
+      <span class="fs-xl fw-bold block mb-2">Raffle</span>
+      One game. Members enter, and winners are drawn at the time you choose.
+    <% end %>
+  </div>
+<% end %>

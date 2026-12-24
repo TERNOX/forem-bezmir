@@ -28,6 +28,7 @@ pt:
       nav:
         admin: Admin
         manage_subforem: Gerenciar Subfórum
+        manage_giveaways: Gerenciar sorteios
         dashboard: Painel
         placeholder: "..."
         list: Lista de leitura

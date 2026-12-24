@@ -12,6 +12,9 @@
     <li class="js-header-menu-admin-link hidden">
       <a href="<%= header_link(admin_path) %>" class="c-link c-link--block" data-no-instant><%= t("views.main.nav.admin") %></a>
     </li>
+    <%= application_policy_content_tag("li", record: Giveaway, query: :create?) do %>
+      <a href="<%= header_link(admin_giveaways_path) %>" class="c-link c-link--block" data-no-instant><%= t("views.main.nav.manage_giveaways") %></a>
+    <% end %>
     <li class="subforem-moderator-visible-block">
       <a href="<%= header_link(manage_subforem_path) %>" class="c-link c-link--block"><%= t("views.main.nav.manage_subforem") %></a>
     </li>

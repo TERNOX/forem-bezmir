@@ -1,0 +1,19 @@
+<%# The keys stay in the browser until the raffle is saved; the server never puts them into a page. %>
+<div class="crayons-field">
+  <label class="crayons-field__label" for="raffle_prize">Game</label>
+  <p class="crayons-field__description">A link to the game on Steam, or its title. You can also add prizes later.</p>
+  <input type="text" id="raffle_prize" name="raffle[prize]" class="crayons-textfield" maxlength="500" autocomplete="off"
+         placeholder="https://store.steampowered.com/app/1145360/Hades/">
+</div>
+<div class="crayons-field">
+  <label class="crayons-field__label" for="raffle_secret_lines">Keys</label>
+  <p class="crayons-field__description">One per line. There will be as many winners as keys.</p>
+  <textarea id="raffle_secret_lines" name="raffle[secret_lines]" class="crayons-textfield giveaway-form__keys" rows="3"
+            autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AAAAA-BBBBB-CCCCC"></textarea>
+</div>
+<div class="crayons-field">
+  <label class="crayons-field__label" for="raffle_copies">Or copies you will send by hand</label>
+  <p class="crayons-field__description">No key, but you can gift the game yourself. We will email you who won.</p>
+  <input type="number" id="raffle_copies" name="raffle[copies]" class="crayons-textfield giveaway-form__short" min="1"
+         max="<%= GiveawayItem::MAX_MANUAL_UNITS %>" autocomplete="off">
+</div>

@@ -1,0 +1,81 @@
+<% content_for :h1, "Giveaways" %>
+<% s = @settings %>
+<header class="admin__header mb-4">
+  <p class="fs-s mb-1"><%= link_to "← Giveaways", admin_giveaways_path %></p>
+  <h1 class="fs-3xl fw-bold">Giveaway settings</h1>
+  <p class="color-base-60">For the whole site. Only admins see this page.</p>
+</header>
+
+<%= form_with local: true, scope: :giveaway_settings, url: admin_giveaway_settings_path, method: :patch, class: "giveaway-form crayons-card p-4 m:p-6",
+              data: { controller: "giveaway-form", action: "giveaway-form#submit" } do |f| %>
+  <%= render "admin/giveaways/form_errors" %>
+
+  <%= giveaway_checkbox(f, :enabled, "Giveaways are open to members",
+                        "While this is off, only the people below and admins see giveaways. The pages for members are not built yet, so for now it changes nothing.",
+                        checked: s.enabled) %>
+
+  <fieldset>
+    <legend class="fs-l fw-bold">Who may create giveaways</legend>
+    <p class="crayons-field__description">
+      Admins always may, and they see everything. The people you tick here see <strong>only the giveaways they created
+      themselves</strong>, with the keys they added. They don't see other people's giveaways, other keys, this page or the
+      rest of the admin area. Unticking takes this away at once.
+    </p>
+    <input type="hidden" name="giveaway_settings[creator_roles][]" value="">
+    <% s::CREATOR_ROLE_CHOICES.each do |role| %>
+      <label class="crayons-field crayons-field--checkbox">
+        <input type="checkbox" class="crayons-checkbox" name="giveaway_settings[creator_roles][]" value="<%= role %>" <%= "checked" if s.allowed_creator_roles.include?(role) %>>
+        <span class="crayons-field__label"><%= Admin::GiveawaysHelper::CREATOR_ROLES[role] %></span>
+      </label>
+    <% end %>
+    <p class="crayons-field__description">
+      For one person without such a role: <%= link_to "Admin team", admin_permissions_path %> → “Resource Admin: Giveaway”.
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend class="fs-l fw-bold">Emails</legend>
+    <%= giveaway_field(f, :fulfilment_email, "Spare address", "Used when a prize has to be sent by hand and neither the giveaway nor its creator has an email address.") do %>
+      <%= f.email_field :fulfilment_email, value: s.fulfilment_email, class: "crayons-textfield", maxlength: 254 %>
+    <% end %>
+    <%= giveaway_checkbox(f, :key_in_email, "Put the key into the winner's email",
+                          "When off, the email only links to the page on the site where the winner can see the key.", checked: s.key_in_email) %>
+  </fieldset>
+
+  <fieldset>
+    <legend class="fs-l fw-bold">What a new giveaway starts with</legend>
+    <p class="crayons-field__description">Giveaways that already exist don't change.</p>
+    <div class="giveaway-form__columns">
+      <%= giveaway_field(f, :default_min_reputation, "Minimum reputation") do %>
+        <%= f.number_field :default_min_reputation, value: s.default_min_reputation, class: "crayons-textfield", min: 0, max: 1_000_000, required: true %>
+      <% end %>
+      <%= giveaway_field(f, :default_credit_award_cost, "Suggested price of one more game, credits") do %>
+        <%= f.number_field :default_credit_award_cost, value: s.default_credit_award_cost, class: "crayons-textfield", min: 1, max: 100_000, required: true %>
+      <% end %>
+    </div>
+    <%= giveaway_checkbox(f, :default_require_account_before_start, "Only accounts registered before the giveaway", checked: s.default_require_account_before_start) %>
+    <%= giveaway_field(f, :default_duplicate_policy, "If a member looks like a second account of another participant") do %>
+      <%= f.select :default_duplicate_policy, options_for_select(Admin::GiveawaysHelper::DUPLICATE_POLICIES, s.default_duplicate_policy), {}, class: "crayons-select" %>
+    <% end %>
+    <%= render "admin/giveaways/tiers", name: "giveaway_settings[default_tiers]", rows: s.default_tiers, title: "More for higher reputation (pools)" %>
+  </fieldset>
+
+  <fieldset>
+    <legend class="fs-l fw-bold">Checks for second accounts</legend>
+    <div class="giveaway-form__columns">
+      <%= giveaway_field(f, :new_account_days, "An account is new for, days", "New accounts get a mark in the list of winners.") do %>
+        <%= f.number_field :new_account_days, value: s.new_account_days, class: "crayons-textfield", min: 0, max: 3650, required: true %>
+      <% end %>
+      <%= giveaway_field(f, :fingerprint_retention_days, "Remember devices and addresses for, days", "Stored scrambled, only to compare participants. Deleted after this time.") do %>
+        <%= f.number_field :fingerprint_retention_days, value: s.fingerprint_retention_days, class: "crayons-textfield", min: 1, max: 3650, required: true %>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <p class="crayons-notice crayons-notice--info">
+    Keys are stored encrypted with the site's secret (<code>SECRET_KEY_BASE</code>). If that secret changes, stored keys
+    can't be read any more: download unused keys before changing it.
+  </p>
+
+  <div><button type="submit" class="crayons-btn">Save</button></div>
+<% end %>
