@@ -4,6 +4,9 @@
 class GiveawayMailer < ApplicationMailer
   helper GiveawaysHelper
 
+  # In a list that can be long; the rest is on the site.
+  LISTED = 20
+
   # The site keeps a copy of every email in ahoy_messages and rewrites links to
   # count clicks. A key must be in neither. Without all three there is no copy.
   before_action { self.ahoy_options = ahoy_options.merge(message: false, click: false, utm_params: false) }
@@ -53,13 +56,30 @@ class GiveawayMailer < ApplicationMailer
     mail({ to: to, subject: subject, reply_to: @winner.email.presence }.compact)
   end
 
-  # Gifts that have been waiting for days. Sent directly, never through the queue.
-  def fulfilment_reminder(address, award_ids)
-    @awards = GiveawayAward.pending.where(id: award_ids).where.not(user_id: nil)
-      .includes(:user, :item).order(:created_at).to_a
-    return if @awards.empty?
+  # Prizes that are held until somebody checks whether the member is another
+  # participant with a second account. Says who, not why: that is on the site.
+  def review_needed(giveaway_id)
+    @giveaway = Giveaway.find_by(id: giveaway_id)
+    to = @giveaway&.notification_email
+    held = GiveawayAward.held.where(giveaway_id: giveaway_id).where.not(user_id: nil)
+    @count = held.count
+    return unless to && @count.positive?
 
-    mail(to: address, subject: t("mailers.giveaway_mailer.fulfilment_reminder.subject", count: @awards.size))
+    @awards = held.includes(:user, :item).order(:created_at).limit(LISTED).to_a
+    mail(to: to, subject: t("mailers.giveaway_mailer.review_needed.subject", count: @count))
+  end
+
+  # What has been waiting for days: gifts to send and held prizes to check. Sent
+  # directly, never through the queue.
+  def fulfilment_reminder(address, award_ids)
+    awards = GiveawayAward.undelivered.where(id: award_ids).where.not(user_id: nil)
+      .includes(:user, :item).order(:created_at).to_a
+    return if awards.empty?
+
+    @held, @awards = awards.partition(&:held?)
+    subject = "subject"
+    subject = @awards.any? ? "subject_both" : "subject_held" if @held.any?
+    mail(to: address, subject: t("mailers.giveaway_mailer.fulfilment_reminder.#{subject}", count: awards.size))
   end
 
   private

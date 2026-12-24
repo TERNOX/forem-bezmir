@@ -1,0 +1,48 @@
+<%# One account of a comparison. locals: account (Giveaways::DuplicateReview::Account), title %>
+<% user = account.user %>
+<section class="giveaway-compare__account">
+  <p class="fs-s color-base-70"><%= title %></p>
+  <h3 class="fw-bold fs-l">
+    <% if user %>
+      <%= link_to account.label, user.path, target: "_blank", rel: "noopener" %>
+    <% else %>
+      <%= account.label || "Unknown" %>
+    <% end %>
+  </h3>
+  <% if user %>
+    <dl class="giveaway-details fs-s">
+      <dt>Name</dt>
+      <dd><%= user.name %></dd>
+      <dt>Joined</dt>
+      <dd><%= giveaway_time(user.created_at) %></dd>
+      <dt>Reputation</dt>
+      <dd><%= user.reputation_score %></dd>
+      <dt>Activity</dt>
+      <dd>
+        <%= pluralize(user.articles_count, "post") %>, <%= pluralize(user.comments_count, "comment") %>,
+        <%= pluralize(user.reactions_count, "reaction") %>
+      </dd>
+      <% if user.spam_or_suspended? %>
+        <dt>Status</dt>
+        <dd><span class="c-indicator c-indicator--danger">Suspended account</span></dd>
+      <% end %>
+    </dl>
+  <% else %>
+    <p class="fs-s">This account is deleted.</p>
+  <% end %>
+  <ul class="fs-s">
+    <% account.awards.each do |award| %>
+      <li class="mt-1">
+        <%= link_to award.item.title, admin_giveaway_award_path(award) %>, <%= giveaway_time(award.created_at) %>
+        <%= giveaway_award_badge(award) %>
+      </li>
+    <% end %>
+  </ul>
+  <% if account.by.any? %>
+    <ul class="giveaway-compare__same fs-s">
+      <% account.by.each do |kind| %>
+        <li><%= Admin::GiveawaysHelper::SAME[kind].last %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

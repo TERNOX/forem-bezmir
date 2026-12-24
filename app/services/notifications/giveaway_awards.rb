@@ -5,13 +5,16 @@ module Notifications
     # What happened => states of the prize in which that is still news: a job that
     # runs late must not announce a prize that was taken back since.
     #
-    # For another event (a checked prize is approved or rejected, a raffle is won) add
+    # For another event (a raffle is won) add
     # it here, its texts to views.giveaways.notification, and queue
     # Notifications::GiveawayAwardWorker once the change is committed.
     ACTIONS = {
       "granted" => %w[pending delivered],
       "sent" => %w[delivered],
-      "revoked" => %w[revoked]
+      "revoked" => %w[revoked],
+      # A moderator has checked a held prize.
+      "approved" => %w[pending delivered],
+      "rejected" => %w[revoked]
     }.freeze
   end
 end

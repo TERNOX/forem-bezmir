@@ -1,0 +1,62 @@
+<%# A held prize: is it one person with two accounts? locals: award, review (Giveaways::DuplicateReview) %>
+<% admin = policy(Giveaway).administer? %>
+<% name = review.member.label %>
+<section class="crayons-card p-4 mb-4">
+  <h2 class="fs-xl fw-bold mb-2">Is this one person with two accounts?</h2>
+  <% if review.others.any? %>
+    <p class="mb-4">
+      When <%= name %> took this prize, another account that looks like the same person already had one from this giveaway.
+      Compare them and decide. The member only knows that a moderator is checking the prize.
+    </p>
+  <% else %>
+    <p class="mb-4">
+      The account <%= name %> was compared with is not here any more: it was deleted or joined with this one. Decide by what you see below.
+    </p>
+  <% end %>
+  <%= render "compare", review: review %>
+
+  <div class="giveaway-ways">
+    <div class="giveaway-ways__way">
+      <h3 class="fw-bold">No, these are different people</h3>
+      <p>
+        <% if award.item.manual? %>
+          <%= name %> gets the prize, and it moves to “Gifts to send”.
+        <% else %>
+          <%= name %> gets the key at once.
+        <% end %>
+        Accounts you approved are not held for each other again in this giveaway.
+      </p>
+      <%= form_with local: true, url: approve_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form",
+                    data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>
+        <%= render "admin/giveaways/form_errors" %>
+        <div><button type="submit" class="crayons-btn">Approve, give the prize</button></div>
+      <% end %>
+    </div>
+
+    <div class="giveaway-ways__way">
+      <h3 class="fw-bold">Yes, it is one person</h3>
+      <p>
+        The prize goes back to the unused ones, and <%= name %> can't take part in this giveaway any more.
+        The first account keeps its prize.
+      </p>
+      <%= form_with local: true, url: reject_admin_giveaway_award_path(award), method: :patch, class: "giveaway-form",
+                    data: { controller: "giveaway-form", action: "giveaway-form#submit" } do %>
+        <%= render "admin/giveaways/form_errors" %>
+        <div class="crayons-field">
+          <label class="crayons-field__label" for="reject_reason">Message to the member</label>
+          <p class="crayons-field__description">
+            They see it in the notification and on “My games”. Empty: only that a moderator did not approve the prize.
+          </p>
+          <%= text_field_tag :reason, nil, id: "reject_reason", class: "crayons-textfield", maxlength: GiveawayAward::REVOKE_REASON_LENGTH, autocomplete: "off" %>
+        </div>
+        <% if admin %>
+          <label class="crayons-field crayons-field--checkbox">
+            <%= check_box_tag :ban, 1, false, id: nil, class: "crayons-checkbox" %>
+            <span class="crayons-field__label">Also ban <%= name %> from all giveaways</span>
+          </label>
+        <% end %>
+        <div><button type="submit" class="crayons-btn crayons-btn--danger">Reject, take the prize back</button></div>
+      <% end %>
+    </div>
+  </div>
+</section>

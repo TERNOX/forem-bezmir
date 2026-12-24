@@ -1,0 +1,13 @@
+<% scope = "mailers.giveaway_mailer.review_needed" %>
+<p><%= t("#{scope}.intro", giveaway: @giveaway.title) %></p>
+<ul>
+  <% @awards.each do |award| %>
+    <li><%= t("mailers.giveaway_mailer.fulfilment_reminder.line", game: award.item.title, username: award.user.username, date: giveaway_date(award.created_at)) %></li>
+  <% end %>
+</ul>
+<% if @count > @awards.size %><p><%= t("#{scope}.more", count: @count - @awards.size) %></p><% end %>
+<p><%= t("#{scope}.decide") %></p>
+<p style="padding:8px 0">
+  <a href="<%= app_url(admin_giveaway_awards_path(giveaway_id: @giveaway.id, state: "held")) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("mailers.giveaway_mailer.fulfilment_reminder.open_held") %></a>
+</p>
+<p><%= t("#{scope}.pause") %></p>

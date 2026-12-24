@@ -6,7 +6,10 @@
 <% title = data.dig("giveaway", "title") %>
 <% page = enabled && data.dig("giveaway", "kind").in?(Giveaway::KINDS_WITH_PAGE) %>
 <% giveaway = page ? link_to(title, giveaway_path(data.dig("giveaway", "slug")), class: "crayons-link fw-bold") : tag.strong(title) %>
-<% reason = Giveaways::Cards.revoke_reason(data["revoke_reason"]) if action == "revoked" %>
+<%# After a check the usual words are already in the text above the reason. %>
+<% rejected = action == "rejected" %>
+<% typed_reason = data["revoke_reason"].presence unless rejected && data["revoke_reason"] == "not_approved" %>
+<% reason = Giveaways::Cards.revoke_reason(typed_reason) if action == "revoked" || rejected %>
 <div class="crayons-card notification">
   <%= render "notifications/shared/profile_pic", json_data: data if data["user"] %>
 
@@ -18,9 +21,12 @@
       <p class="lh-tight"><small class="fs-s color-base-60"><%= time_ago_in_words notification.created_at, scope: :"datetime.distance_in_words_ago" %></small></p>
     </header>
 
-    <% if action == "revoked" %>
+    <% if action == "revoked" || rejected %>
       <% if reason.present? %>
         <p class="color-base-70"><%= t("views.giveaways.app.revoke_reason", reason: reason) %></p>
+      <% end %>
+      <% if rejected %>
+        <p class="color-base-70"><%= t("views.giveaways.notification.mistake") %></p>
       <% end %>
     <% else %>
       <p class="mb-3 color-base-70"><%= giveaway_notification_hint(action, data) %></p>

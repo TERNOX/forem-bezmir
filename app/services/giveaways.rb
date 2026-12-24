@@ -19,7 +19,13 @@
 #    - FOR KEY SHARE for a change of one prize or one key. Such a change writes
 #      the log at the end, and that needs the giveaway row.
 # 3. The member's participation FOR UPDATE: one request of a member at a time.
-# 4. Prizes by id, then awards, then units.
+# 4. Advisory locks on what a member has in common with their other accounts
+#    (Signals#lock!), sorted, when a member takes a prize. Nobody waits for them
+#    while holding a prize or a key, and whoever holds the giveaway FOR UPDATE does
+#    not need them: no member is taking anything then.
+# 5. Prizes by id, then awards, then units.
+#
+# Sightings are written before all this, in a transaction of their own.
 #
 # After waiting for a lock read again whatever the decision depends on.
 module Giveaways

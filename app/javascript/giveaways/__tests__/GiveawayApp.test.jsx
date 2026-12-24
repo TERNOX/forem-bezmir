@@ -56,6 +56,9 @@ const strings = {
   sold_out: 'Somebody took “%{title}”, choose another.',
   sold_out_last: 'Somebody took “%{title}”.',
   taken: 'You took “%{title}”.',
+  taken_held: '“%{title}” is set aside.',
+  status_held: 'Being checked.',
+  error_duplicate_suspected: 'This account can not take a game.',
   award_title: 'Your game',
   done: 'That is all.',
   my_games: 'My games',
@@ -246,6 +249,33 @@ describe('GiveawayApp', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Your game' })).toHaveFocus(),
     );
+  });
+
+  it('says that a held game has to be checked first', async () => {
+    const held = { ...award(2), status: 'held' };
+    answers = {
+      state: [ok(stateWith())],
+      claim: [ok(stateWith({ offer: [], awardsUsed: 1 }, { awards: [held] }))],
+    };
+    open({ keyInEmail: true });
+    await pick('Game 2');
+    expect(await screen.findByText('“Game 2” is set aside.')).toBeVisible();
+    expect(screen.getByText('Being checked.')).toBeVisible();
+    expect(screen.queryByText('You took “Game 2”.')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show the key/ })).toBeNull();
+  });
+
+  it('says plainly when the account can not take a game', async () => {
+    answers = {
+      state: [ok(stateWith())],
+      claim: [refusal('duplicate_suspected', stateWith())],
+    };
+    open();
+    await pick('Game 1');
+    expect(
+      await screen.findByText('This account can not take a game.'),
+    ).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('keeps the dialog open while the game is being taken', async () => {

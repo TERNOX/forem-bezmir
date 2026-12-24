@@ -14,7 +14,7 @@ RSpec.describe "Simultaneous changes of a giveaway prize" do # rubocop:disable R
   before { allow(Settings::Giveaways).to receive(:enabled).and_return(true) }
 
   after do
-    GiveawayEvent.where(giveaway_id: giveaway.id).delete_all
+    GiveawayEvent.where(giveaway_id: giveaway.id).or(GiveawayEvent.where(user_id: member.id)).delete_all
     [GiveawayAward, GiveawayParticipation, GiveawayUnit, GiveawayItem].each do |model|
       model.where(giveaway_id: giveaway.id).delete_all
     end
@@ -70,6 +70,20 @@ RSpec.describe "Simultaneous changes of a giveaway prize" do # rubocop:disable R
     expect(award.reload.status).to eq(sent ? "revoked" : "delivered")
     expect(award.unit.reload.status).to eq(sent ? "available" : "assigned")
     expect(award.encrypted_admin_message.present?).to eq(sent.nil?)
+  end
+
+  it "either approves a held prize or rejects it" do
+    award = award_of("held")
+    held = -> { GiveawayAward.find(award.id) }
+    approved, rejected = together(
+      -> { Giveaways::Awards::Approve.call(award: held.call, actor: admins.first) },
+      -> { Giveaways::Awards::Reject.call(award: held.call, actor: admins.last, ban: true) },
+    )
+    expect([approved, rejected].compact.size).to eq(1)
+    expect(award.reload.status).to eq(approved ? "revoked" : "delivered")
+    expect(award.unit.reload.status).to eq(approved ? "available" : "assigned")
+    expect(GiveawayBan.where(user_id: member.id).count).to eq(approved ? 1 : 0)
+    expect(giveaway.participations.where.not(blocked_at: nil).count).to eq(approved ? 1 : 0)
   end
 
   it "gives a member one prize once, by a pick or by an admin" do

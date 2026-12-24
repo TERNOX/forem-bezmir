@@ -49,13 +49,16 @@ class GiveawayUnit < ApplicationRecord
 
   # Gives this key or copy to a member. Call it under the locks described in
   # Giveaways; the member hears about it from Giveaways::DeliverAwardWorker.
-  def give_to!(user, source:, status: item.manual? ? "pending" : "delivered")
+  #
+  # @param evidence [Hash] what Giveaways::Signals found out, and why it is held
+  def give_to!(user, source:, status: item.manual? ? "pending" : "delivered", **evidence)
     now = Time.current
     update!(status: "assigned", assigned_at: now)
     awards.create!(
       giveaway: giveaway, item: item, user: user, recipient_label: Giveaways::Log.label(user),
       slot: giveaway.awards.where(user_id: user.id).free_slot, source: source, status: status,
-      delivered_at: (now if status == "delivered")
+      delivered_at: (now if status == "delivered"), email_hash: Giveaways::Fingerprint.email_hash(user.email),
+      **evidence
     )
   end
 

@@ -49,6 +49,22 @@ RSpec.describe "Simultaneous requests in a giveaway pool" do # rubocop:disable R
     threads.map(&:value)
   end
 
+  # Every member has a card for every game, and was seen on the devices.
+  def prepare(devices: [])
+    3.times { add_game(12) }
+    giveaway.publish
+    members.each do |member|
+      offer(member)
+      devices.each { |device| Giveaways::Sightings.record(member, Giveaways::Fingerprint.new(device: device)) }
+    end
+  end
+
+  def claim_from(user, device, card = 0)
+    item_id = giveaway.participations.find_by(user_id: user.id).offer_item_ids[card]
+    Giveaways::Pool::Claim.call(giveaway: giveaway, user: user, item_id: item_id,
+                                fingerprint: Giveaways::Fingerprint.new(device: device))
+  end
+
   it "gives the last key to one of two members" do
     item = add_game(1)
     add_game(1)
@@ -98,6 +114,72 @@ RSpec.describe "Simultaneous requests in a giveaway pool" do # rubocop:disable R
       expect(awards.distinct.count(:user_id)).to eq(3)
       expect(item.units.assigned.count).to eq(3)
     end
+  end
+
+  context "with several accounts of one person" do
+    let(:members_count) { 6 }
+
+    it "gives a prize to one of them and holds the others" do
+      prepare
+      results = together(*members.map { |member| -> { claim_from(member, "pc") } })
+      expect(results.map { |result| result.award.status }.tally).to eq({ "delivered" => 1, "held" => 5 })
+      # Whoever got it was the first, and the others were compared with them.
+      winner = giveaway.awards.delivered.sole
+      expect(winner.id).to eq(giveaway.awards.minimum(:id))
+      expect(giveaway.awards.held.map { |award| award.signals["matches"].pluck("user_id") })
+        .to all(include(winner.user_id))
+    end
+
+    it "refuses the others when the giveaway says so" do
+      giveaway.update!(duplicate_policy: "block")
+      prepare
+      results = together(*members.map { |member| -> { claim_from(member, "pc") } })
+      expect(results.map(&:error).tally).to eq({ nil => 1, :duplicate_suspected => 5 })
+      expect(giveaway.units.assigned.count).to eq(1)
+    end
+
+    it "does not lock up when they share many devices and take two games each" do
+      giveaway.update!(base_awards: 2, extra_awards_delay_hours: 0)
+      devices = Array.new(8) { |number| "device #{number}" }
+      prepare(devices: devices)
+      jobs = members.flat_map.with_index do |member, index|
+        [0, 1].map { |card| -> { claim_from(member, devices[(index + card) % 8], card) } }
+      end
+      expect(together(*jobs).filter_map(&:error) - [:not_offered]).to eq([])
+      first = giveaway.awards.order(:id).first
+      expect(giveaway.awards.where.not(user_id: first.user_id).pluck(:status).uniq).to eq(["held"])
+      expect(giveaway.awards.where(user_id: first.user_id).pluck(:status).uniq).to eq(["delivered"])
+    end
+  end
+
+  it "makes only accounts with something in common wait for each other" do
+    members << create(:user, reputation_score: 10, created_at: 1.year.ago)
+    prepare
+    first, second, stranger = members
+    taken = Queue.new
+    done = Queue.new
+    slow = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        Giveaway.transaction do
+          claim_from(first, "pc")
+          taken << true
+          done.pop
+        end
+      end
+    end
+    taken.pop
+    same_person = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection { claim_from(second, "pc") }
+    end
+    # The first claim is not finished yet, and the stranger gets a game all the same.
+    expect(claim_from(stranger, "phone").award).to be_delivered
+    expect(same_person.join(0.5)).to be_nil
+    done << true
+    expect(same_person.value.award).to be_held
+  ensure
+    # Nothing can be cleaned up while a transaction is open.
+    done << true
+    [slow, same_person].compact.each(&:join)
   end
 
   it "gives one member one game, however the requests come" do

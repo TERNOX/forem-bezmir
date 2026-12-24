@@ -1,8 +1,8 @@
 module Giveaways
   # Two accounts of one person become one: what the account that goes away has in
-  # giveaways moves to the one that stays. Where both have a prize of the same
-  # giveaway nothing moves, or the member would have more than allowed;
-  # UserRemoval then deals with the rest.
+  # giveaways moves to the one that stays, together with a ban and the devices it was
+  # seen with. Where both have a prize of the same giveaway no prize moves, or the
+  # member would have more than allowed; UserRemoval then deals with the rest.
   #
   # Never raises: the content of the account has already been moved by now, so
   # stopping halfway would only make it worse.
@@ -19,6 +19,8 @@ module Giveaways
 
     def call
       guarded { move_created_giveaways }
+      guarded { move_ban }
+      guarded { Sightings.move(from: removed, to: keep) }
       giveaway_ids = [GiveawayParticipation, GiveawayAward].flat_map do |model|
         model.where(user_id: removed.id).distinct.pluck(:giveaway_id)
       end
@@ -39,6 +41,14 @@ module Giveaways
     def move_created_giveaways
       lock_users
       Giveaway.where(created_by_id: removed.id).update_all(created_by_id: keep.id, updated_at: Time.current)
+    end
+
+    # Joining accounts must not be a way out of a ban.
+    def move_ban
+      lock_users
+      return if GiveawayBan.exists?(user_id: keep.id)
+
+      GiveawayBan.where(user_id: removed.id).update_all(user_id: keep.id)
     end
 
     def merge(giveaway_id)

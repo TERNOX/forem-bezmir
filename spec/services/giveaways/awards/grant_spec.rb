@@ -36,6 +36,11 @@ RSpec.describe Giveaways::Awards::Grant do
     expect(grant(item_id: card.id, actor: admin).first).to be_pending
   end
 
+  it "gives nothing to a member banned from giveaways" do
+    GiveawayBan.create!(user: member)
+    expect(grant).to eq([nil, "This account can't take part in giveaways now, so it can't get the prize."])
+  end
+
   it "says why a prize can't be given" do
     expect(grant(username: "nobody").last).to include("no member “nobody”")
     expect(grant(item_id: create(:giveaway_item).id).last).to eq("Choose a prize.")

@@ -57,6 +57,29 @@ RSpec.describe Giveaways::UserMerge do
     expect([to.blocked_at, to.entered_at]).to all(be_present)
   end
 
+  it "keeps a ban, and the devices and addresses both were seen with" do
+    now = Time.current.floor(6)
+    see = lambda do |user, hash, first, last|
+      GiveawaySighting.create!(user: user, kind: "device", value_hash: hash, first_seen_at: first, last_seen_at: last)
+    end
+    see.call(removed, "shared", now - 5.days, now - 3.days)
+    see.call(keep, "shared", now - 4.days, now - 1.day)
+    see.call(removed, "own", now - 2.days, now - 2.days)
+    GiveawayBan.create!(user: removed, reason: "Many accounts")
+
+    merge
+    expect(GiveawayBan.sole).to have_attributes(user_id: keep.id, reason: "Many accounts")
+    expect(GiveawaySighting.order(:value_hash).pluck(:user_id, :value_hash, :first_seen_at, :last_seen_at)).to eq(
+      [[keep.id, "own", now - 2.days, now - 2.days], [keep.id, "shared", now - 5.days, now - 1.day]],
+    )
+  end
+
+  it "keeps the ban of the account that stays when both are banned" do
+    [keep, removed].each { |user| GiveawayBan.create!(user: user, reason: user.username) }
+    merge
+    expect(GiveawayBan.sole).to have_attributes(user_id: keep.id, reason: keep.username)
+  end
+
   it "merges accounts without giveaway data, and despite a failure here" do
     allow(Honeybadger).to receive(:notify)
     received = award(removed)

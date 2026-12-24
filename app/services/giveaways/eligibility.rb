@@ -4,7 +4,7 @@ module Giveaways
     # The first one that applies is the answer.
     REASONS = %i[
       disabled draft cancelled upcoming closed exhausted
-      sign_in unconfirmed restricted blocked own_giveaway staff low_reputation account_too_new
+      sign_in unconfirmed restricted banned blocked own_giveaway staff low_reputation account_too_new
     ].freeze
 
     attr_reader :reason
@@ -18,9 +18,8 @@ module Giveaways
     # @param participation [GiveawayParticipation, nil] of this member here
     # @return [Symbol, nil] nil when the member may take part
     def self.user_reason(giveaway, user, participation)
-      return :unconfirmed unless user.confirmed? && user.email.present?
-      return :restricted if user.spam_or_suspended? || user.banished? || user.score.to_i.negative?
-      # A ban from all giveaways (:banned) will be checked here.
+      account = account_reason(user)
+      return account if account
       return :blocked if participation&.blocked?
       return :own_giveaway if giveaway.created_by_id == user.id
       return :staff if !giveaway.allow_staff? && Access.full?(user)
@@ -28,6 +27,15 @@ module Giveaways
 
       :account_too_new if account_too_new?(giveaway, user)
     end
+
+    # What is wrong with the account in every giveaway.
+    def self.account_reason(user)
+      return :unconfirmed unless user.confirmed? && user.email.present?
+      return :restricted if user.spam_or_suspended? || user.banished? || user.score.to_i.negative?
+
+      :banned if GiveawayBan.exists?(user_id: user.id)
+    end
+    private_class_method :account_reason
 
     def self.account_too_new?(giveaway, user)
       giveaway.require_account_before_start? && giveaway.account_cutoff_at.present? &&

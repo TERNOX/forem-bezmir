@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_24_180100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "ltree"
@@ -1034,6 +1034,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
     t.datetime "delivered_at"
     t.datetime "delivery_emailed_at"
     t.string "device_hash"
+    t.string "email_hash"
     t.text "encrypted_admin_message"
     t.bigint "fulfilled_by_id"
     t.datetime "fulfilment_notified_at"
@@ -1068,6 +1069,14 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
     t.check_constraint "slot >= 1 AND slot <= 10", name: "giveaway_awards_slot_check"
     t.check_constraint "source::text = ANY (ARRAY['pick'::character varying, 'draw'::character varying, 'grant'::character varying]::text[])", name: "giveaway_awards_source_check"
     t.check_constraint "status::text = ANY (ARRAY['held'::character varying, 'pending'::character varying, 'delivered'::character varying, 'revoked'::character varying]::text[])", name: "giveaway_awards_status_check"
+  end
+
+  create_table "giveaway_bans", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id"
+    t.string "reason"
+    t.bigint "user_id", null: false
+    t.index ["user_id"], name: "index_giveaway_bans_on_user_id", unique: true
   end
 
   create_table "giveaway_events", force: :cascade do |t|
@@ -1131,6 +1140,18 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
     t.index ["giveaway_id", "entered_at"], name: "index_giveaway_participations_on_giveaway_id_and_entered_at", where: "(entered_at IS NOT NULL)"
     t.index ["giveaway_id", "user_id"], name: "index_giveaway_participations_on_giveaway_id_and_user_id", unique: true
     t.index ["user_id"], name: "index_giveaway_participations_on_user_id"
+  end
+
+  create_table "giveaway_sightings", force: :cascade do |t|
+    t.datetime "first_seen_at", null: false
+    t.string "kind", null: false
+    t.datetime "last_seen_at", null: false
+    t.bigint "user_id", null: false
+    t.string "value_hash", null: false
+    t.index ["kind", "value_hash"], name: "index_giveaway_sightings_on_kind_and_value_hash"
+    t.index ["last_seen_at"], name: "index_giveaway_sightings_on_last_seen_at"
+    t.index ["user_id", "kind", "value_hash"], name: "index_giveaway_sightings_on_user_id_and_kind_and_value_hash", unique: true
+    t.check_constraint "kind::text = ANY (ARRAY['ip'::character varying, 'device'::character varying]::text[])", name: "giveaway_sightings_kind_check"
   end
 
   create_table "giveaway_units", force: :cascade do |t|
@@ -2593,6 +2614,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
   add_foreign_key "giveaway_awards", "users", column: "reviewed_by_id", on_delete: :nullify
   add_foreign_key "giveaway_awards", "users", column: "revoked_by_id", on_delete: :nullify
   add_foreign_key "giveaway_awards", "users", on_delete: :nullify
+  add_foreign_key "giveaway_bans", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "giveaway_bans", "users", on_delete: :cascade
   add_foreign_key "giveaway_events", "giveaways", on_delete: :nullify
   add_foreign_key "giveaway_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "giveaway_events", "users", on_delete: :nullify
@@ -2601,6 +2624,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_150100) do
   add_foreign_key "giveaway_participations", "giveaways", on_delete: :cascade
   add_foreign_key "giveaway_participations", "users", column: "blocked_by_id", on_delete: :nullify
   add_foreign_key "giveaway_participations", "users", on_delete: :cascade
+  add_foreign_key "giveaway_sightings", "users", on_delete: :cascade
   add_foreign_key "giveaway_units", "giveaway_items", on_delete: :cascade
   add_foreign_key "giveaway_units", "giveaways", on_delete: :cascade
   add_foreign_key "giveaway_units", "users", column: "created_by_id", on_delete: :nullify
