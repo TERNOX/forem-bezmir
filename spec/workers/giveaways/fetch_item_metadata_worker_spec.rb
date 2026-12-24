@@ -32,12 +32,17 @@ RSpec.describe Giveaways::FetchItemMetadataWorker, type: :worker do
     expect(item.reload.metadata_status).to eq("failed")
   end
 
-  it "doesn't cancel the search that was queued after the prize was corrected" do
+  it "searches again instead of giving up when the prize was changed after the job was queued" do
     item = create(:giveaway_item, title: "Steam app 504230", steam_app_id: 504_230)
     queued_at = Time.current.to_f
     item.update!(steam_app_id: 70)
     give_up(item, queued_at: queued_at)
     expect(item.reload.metadata_status).to eq("pending")
+    expect(described_class.jobs.pluck("args")).to eq([[item.id]])
+
+    give_up(item, queued_at: described_class.jobs.first["created_at"])
+    expect(item.reload.metadata_status).to eq("failed")
+    expect(described_class.jobs.size).to eq(1)
   end
 
   it "marks the prize as failed when only its title was found" do
@@ -55,6 +60,7 @@ RSpec.describe Giveaways::FetchItemMetadataWorker, type: :worker do
     item = create(:giveaway_item, metadata_status: "skipped")
     give_up(item)
     expect(item.reload.metadata_status).to eq("skipped")
+    expect(described_class.jobs).to be_empty
   end
 
   it "ignores a deleted prize" do

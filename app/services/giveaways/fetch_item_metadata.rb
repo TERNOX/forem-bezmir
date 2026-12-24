@@ -57,16 +57,16 @@ module Giveaways
       return item.update!(metadata_status: "skipped") if item.image.present?
       return item.update!(metadata_status: "failed") unless found&.picture || found&.game
 
-      item.assign_attributes(game: found.game, image: found.picture, metadata_status: "ok",
-                             steam_app_id: item.steam_app_id || found.steam_app_id)
+      item.assign_attributes(game: found.game, image: found.picture, metadata_status: "ok")
+      # Only for prizes activated on Steam: the number also makes the store link.
+      item.steam_app_id ||= found.steam_app_id if item.platform == "steam"
       # Not an image after all.
       item.save || item.reload.update!(metadata_status: "failed")
     end
 
     def from_steam(app)
       picture = steam.download_image(app.image_url) if item.image.blank?
-      # Only for prizes activated on Steam: the number also makes the store link.
-      Found.new(picture: picture, steam_app_id: (app.id if item.platform == "steam"))
+      Found.new(picture: picture, steam_app_id: app.id)
     end
 
     def by_title

@@ -142,6 +142,18 @@ RSpec.describe Giveaways::FetchItemMetadata do
       expect(fetch(item)).to have_attributes(metadata_status: "ok", steam_app_id: nil, image: be_present)
     end
 
+    it "looks at the store chosen during the search, not before it" do
+      stub_search([[1_145_360, "Hades"]])
+      stub_app(1_145_360, "Hades")
+      steam = Steam::Store.new
+      allow(steam).to receive(:download_image).and_wrap_original do |original, url|
+        GiveawayItem.find(item.id).update!(platform: "gog")
+        original.call(url)
+      end
+      described_class.call(item, steam: steam)
+      expect(item.reload).to have_attributes(metadata_status: "ok", platform: "gog", steam_app_id: nil)
+    end
+
     it "would rather find nothing than something similar" do
       [[[1, "Hades II"], [2, "Hades' Star"]], [[1, "Hades"], [2, "HADES"]], []].each do |titles|
         stub_search(titles)
