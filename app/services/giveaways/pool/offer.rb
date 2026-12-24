@@ -46,9 +46,12 @@ module Giveaways
         show!(item_ids.filter_map { |id| alive.include?(id) ? id : fresh.shift } + fresh)
       end
 
-      # Other games instead of all the cards. The caller charges for it.
+      # Other games instead of the cards. When fewer than SIZE are left, some of
+      # the current cards stay: a reroll never leaves the member with less choice.
+      # The caller charges for it.
       def reroll!
-        show!(draw(SIZE))
+        fresh = draw(SIZE)
+        show!(fresh + (item_ids & candidates).first(SIZE - fresh.size))
       end
 
       def clear!

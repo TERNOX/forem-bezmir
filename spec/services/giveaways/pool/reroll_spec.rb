@@ -87,6 +87,24 @@ RSpec.describe Giveaways::Pool::Reroll do
     end
   end
 
+  context "when only one other game is left" do
+    let(:games_count) { 4 }
+
+    it "brings it and keeps two of the current cards" do
+      first = cards
+      expect(reroll).to be_nil
+      expect(cards.uniq.size).to eq(3)
+      expect(cards - first).to eq(giveaway.items.ids - first)
+    end
+
+    it "doesn't keep a card that can't be taken any more" do
+      gone = cards.first
+      GiveawayUnit.where(giveaway_item_id: gone).update_all(status: "void")
+      expect(reroll).to be_nil
+      expect(cards).to match_array(giveaway.items.ids - [gone])
+    end
+  end
+
   it "is refused when the giveaway closes after the offer" do
     giveaway.update_columns(closes_at: 1.second.ago)
     expect(described_class.call(giveaway: giveaway, user: member, rerolls_used: 0))

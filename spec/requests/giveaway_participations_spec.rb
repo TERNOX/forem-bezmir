@@ -146,9 +146,12 @@ RSpec.describe "GiveawayParticipations" do
     it "limits how often one member may ask" do
       store = ActiveSupport::Cache::MemoryStore.new
       allow(Rails.cache).to receive(:increment) { |*args, **options| store.increment(*args, **options) }
-      statuses = Array.new(31) do
-        send_action(:claim, item_id: 0)
-        response.status
+      # Frozen: on a slow machine 31 requests take longer than the minute they are counted in.
+      statuses = Timecop.freeze do
+        Array.new(31) do
+          send_action(:claim, item_id: 0)
+          response.status
+        end
       end
       expect(statuses.tally).to eq(422 => 30, 429 => 1)
       expect(json).to eq("error" => "rate_limited")
