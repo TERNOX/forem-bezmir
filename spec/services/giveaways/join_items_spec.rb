@@ -36,6 +36,27 @@ RSpec.describe Giveaways::JoinItems do
     expect(GiveawayEvent.count).to eq(0)
   end
 
+  it "moves the awards with the keys" do
+    awards = [create(:giveaway_award, unit: create(:giveaway_unit, item: keep)),
+              create(:giveaway_award, unit: create(:giveaway_unit, item: extra)),
+              create(:giveaway_award, unit: create(:giveaway_unit, item: extra), status: "revoked"),
+              create(:giveaway_award, unit: create(:giveaway_unit, item: extra), user: nil)]
+    expect(join(keep, extra)).to eq(keep)
+    expect(awards.map { |award| award.reload.giveaway_item_id }.uniq).to eq([keep.id])
+  end
+
+  it "changes nothing when a member already has both" do
+    member = create(:user)
+    awards = [keep, extra].map.with_index(1) do |item, slot|
+      create(:giveaway_award, unit: create(:giveaway_unit, item: item), user: member, slot: slot)
+    end
+    expect(join(keep, extra)).to be_nil
+    expect(awards.map { |award| award.reload.giveaway_item_id }).to eq([keep.id, extra.id])
+
+    awards.last.return_to_stock!(reason: "test")
+    expect(join(keep, extra)).to eq(keep)
+  end
+
   it "undoes everything when a step fails" do
     keep
     unit = create(:giveaway_unit, item: extra)

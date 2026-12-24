@@ -10,6 +10,7 @@ class GiveawayUnit < ApplicationRecord
   belongs_to :giveaway, inverse_of: :units
   belongs_to :item, class_name: "GiveawayItem", foreign_key: :giveaway_item_id, inverse_of: :units
   belongs_to :created_by, class_name: "User", optional: true
+  has_many :awards, class_name: "GiveawayAward", dependent: :restrict_with_error, inverse_of: :unit
 
   enum :status, STATUSES.index_by(&:itself), validate: true
 

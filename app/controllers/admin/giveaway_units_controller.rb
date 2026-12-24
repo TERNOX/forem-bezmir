@@ -41,7 +41,10 @@ module Admin
     end
 
     def destroy
-      @unit.with_lock do
+      GiveawayUnit.transaction do
+        # Before the key itself: the order of locks in Giveaways.
+        @giveaway.lock!("FOR KEY SHARE")
+        @unit.lock!
         @unit.destroy!
         log_unit("unit_deleted")
       end

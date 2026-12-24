@@ -22,8 +22,11 @@ class Giveaway < ApplicationRecord
   mount_uploader :banner_image, GiveawayImageUploader
 
   belongs_to :created_by, class_name: "User", optional: true
+  # First, so that it refuses before any prize is deleted.
+  has_many :awards, class_name: "GiveawayAward", dependent: :restrict_with_error, inverse_of: :giveaway
   has_many :items, -> { order(:position, :id) }, class_name: "GiveawayItem", dependent: :destroy, inverse_of: :giveaway
   has_many :units, class_name: "GiveawayUnit", dependent: :delete_all, inverse_of: :giveaway
+  has_many :participations, class_name: "GiveawayParticipation", dependent: :delete_all, inverse_of: :giveaway
   has_many :events, class_name: "GiveawayEvent", dependent: :nullify, inverse_of: :giveaway
 
   enum :kind, KINDS.index_by(&:itself), validate: true

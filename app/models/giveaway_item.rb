@@ -11,6 +11,8 @@ class GiveawayItem < ApplicationRecord
 
   belongs_to :giveaway, inverse_of: :items
   belongs_to :game, optional: true
+  # First, so that it refuses before any unit is deleted.
+  has_many :awards, class_name: "GiveawayAward", dependent: :restrict_with_error, inverse_of: :item
   has_many :units, class_name: "GiveawayUnit", dependent: :delete_all, inverse_of: :item
 
   mount_uploader :image, GiveawayImageUploader
