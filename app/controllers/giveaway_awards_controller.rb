@@ -1,5 +1,5 @@
 # Fork-only: "My games", the prizes a member got in giveaways, and the only
-# place on the site where a member sees a key (#reveal).
+# place on the site where a member sees a key or what came with a gift (#reveal).
 class GiveawayAwardsController < ApplicationController
   include GiveawayRequests
 
@@ -28,7 +28,7 @@ class GiveawayAwardsController < ApplicationController
   def update
     note = params[:winner_note].to_s.strip.first(GiveawayAward::WINNER_NOTE_LENGTH)
     saved = @award.with_lock do
-      @award.pending? && @award.user_id == current_user.id && @award.update!(winner_note: note.presence)
+      @award.pending? && @award.user_id == current_user.id && save_note(note.presence)
     end
     return render json: { error: "not_ready" }, status: :unprocessable_entity unless saved
 
@@ -41,6 +41,16 @@ class GiveawayAwardsController < ApplicationController
     return render json: { error: "sign_in" }, status: :unauthorized unless current_user
 
     @award = GiveawayAward.find_by!(id: params[:id], user_id: current_user.id)
+  end
+
+  def save_note(note)
+    @award.winner_note = note
+    # Somebody may be about to send the gift by the old note: tell them again
+    # (Giveaways::TickWorker, a little later, so that corrections make one email).
+    if @award.winner_note_changed? && @award.notices_count < GiveawayAward::MAX_NOTICES
+      @award.fulfilment_notified_at = nil
+    end
+    @award.save!
   end
 
   def awards_json

@@ -1,0 +1,10 @@
+<% scope = "mailers.giveaway_mailer.fulfilment_reminder" -%>
+<%= t("#{scope}.intro") %>
+
+<% @awards.each do |award| -%>
+- <%= t("#{scope}.line", game: award.item.title, username: award.user.username, date: giveaway_date(award.created_at)) %>
+<% end -%>
+
+<%= t("#{scope}.mark") %>
+
+<%= t("#{scope}.open") %>: <%= app_url(admin_giveaway_awards_path(state: "pending")) %>

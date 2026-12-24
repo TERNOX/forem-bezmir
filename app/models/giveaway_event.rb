@@ -5,7 +5,8 @@ class GiveawayEvent < ApplicationRecord
     giveaway_published giveaway_cancelled giveaway_settings_changed giveaway_deleted
     keys_imported prizes_added item_deleted items_joined unit_voided unit_deleted key_revealed_by_admin keys_exported
     offer_drawn rerolled award_created award_held award_approved award_rejected award_delivered winner_email_sent
-    key_revealed fulfilment_requested gift_sent award_revoked credits_spent credits_refunded
+    key_revealed fulfilment_requested gift_sent gift_text_seen_by_admin winner_email_requested award_revoked
+    credits_spent credits_refunded
     raffle_entered raffle_left raffle_drawn
     claim_blocked member_blocked member_unblocked member_banned member_unbanned user_removed user_merged
   ].freeze

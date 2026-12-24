@@ -1,0 +1,25 @@
+<% scope = "mailers.giveaway_mailer.fulfilment_needed" -%>
+<% prompt = @award.item.winner_prompt.presence -%>
+<%= t("#{scope}.intro", username: @winner.username, name: @winner.name, game: @award.item.title, giveaway: @award.giveaway.title) %>
+
+<% if @changed -%>
+<%= t("#{scope}.changed") %>
+
+<% end -%>
+<% if @award.winner_note.present? -%>
+<%= prompt ? t("#{scope}.answer", prompt: prompt) : t("#{scope}.note") %>
+
+<%= @award.winner_note %>
+<% else -%>
+<%= prompt ? t("#{scope}.no_answer", prompt: prompt) : t("#{scope}.no_note") %>
+<% end -%>
+
+<% if @winner.email.present? -%>
+<%= t("#{scope}.reply", email: @winner.email) %> <%= t("#{scope}.mark") %>
+
+<%= t("#{scope}.on_site") %>
+<% else -%>
+<%= t("#{scope}.no_address") %>
+<% end -%>
+
+<%= t("#{scope}.open") %>: <%= app_url(admin_giveaway_award_path(@award)) %>

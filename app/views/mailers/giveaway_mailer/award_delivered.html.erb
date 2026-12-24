@@ -1,6 +1,6 @@
 <% scope = "mailers.giveaway_mailer.award_delivered" %>
-<p><%= t("#{scope}.greeting", name: @user.name) %></p>
-<p><%= t("#{scope}.taken", game: @award.item.title, giveaway: @award.giveaway.title) %></p>
+<p><%= t("mailers.giveaway_mailer.shared.greeting", name: @user.name) %></p>
+<p><%= t("mailers.giveaway_mailer.shared.#{@got}", game: @award.item.title, giveaway: @award.giveaway.title) %></p>
 <% if @code %>
   <p><%= t("#{scope}.key") %></p>
   <p style="font-family:Consolas,Menlo,monospace;font-size:22px;font-weight:bold;letter-spacing:1px;background:#f3f3f3;border-radius:8px;padding:14px 16px;word-break:break-all"><%= @code %></p>
@@ -13,4 +13,4 @@
 <% else %>
   <p><%= t("#{scope}.on_site") %></p>
 <% end %>
-<p><a href="<%= app_url(my_giveaway_awards_path) %>"><%= t("#{scope}.my_games") %></a></p>
+<p><a href="<%= app_url(my_giveaway_awards_path) %>"><%= t("mailers.giveaway_mailer.shared.my_games") %></a></p>

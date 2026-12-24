@@ -1,0 +1,11 @@
+<% scope = "mailers.giveaway_mailer.fulfilment_reminder" %>
+<p><%= t("#{scope}.intro") %></p>
+<ul>
+  <% @awards.each do |award| %>
+    <li><%= t("#{scope}.line", game: award.item.title, username: award.user.username, date: giveaway_date(award.created_at)) %></li>
+  <% end %>
+</ul>
+<p><%= t("#{scope}.mark") %></p>
+<p style="padding:8px 0">
+  <a href="<%= app_url(admin_giveaway_awards_path(state: "pending")) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("#{scope}.open") %></a>
+</p>

@@ -143,6 +143,43 @@ RSpec.describe "GiveawayAwards" do
     end
   end
 
+  describe "a gift sent by hand" do
+    let(:item) { create(:giveaway_item, :manual, giveaway: giveaway, title: "Card") }
+    let!(:award) do
+      item.add_manual_units!(1, created_by: nil)
+      create(:giveaway_award, unit: item.units.sole, user: member, admin_message: code)
+    end
+
+    it "shows what came with it on request only" do
+      sign_in member
+      get my_giveaway_awards_path(format: :json)
+      expect(json["awards"].sole).to include("status" => "delivered", "delivery" => "manual", "hasMessage" => true)
+      expect(response.body).not_to include(code)
+      reveal
+      expect(json).to eq("code" => code, "activateUrl" => nil)
+      expect(reveal_events.sole.attributes.to_s).not_to include(code)
+    end
+
+    it "has nothing to show when it was sent from a mailbox" do
+      award.update!(admin_message: nil)
+      sign_in member
+      get my_giveaway_awards_path(format: :json)
+      expect(json["awards"].sole).to include("hasMessage" => false)
+      reveal
+      expect(json).to eq("error" => "not_ready")
+    end
+  end
+
+  it "says why a prize was taken back, in the member's language when it was the site" do
+    sign_in member
+    reasons = ["Used twice", "giveaway_cancelled", nil].map do |reason|
+      award.update!(status: "revoked", revoke_reason: reason)
+      get my_giveaway_awards_path(format: :json)
+      json["awards"].sole["revokeReason"]
+    end
+    expect(reasons).to eq(["Used twice", "The giveaway was cancelled before the prize was sent.", nil])
+  end
+
   describe "the note for the person who sends the prize" do
     def note(text)
       patch giveaway_award_path(award), params: { winner_note: text }, as: :json
@@ -157,6 +194,20 @@ RSpec.describe "GiveawayAwards" do
       expect(award.reload.winner_note.length).to eq(500)
       note(" ")
       expect(award.reload.winner_note).to be_nil
+    end
+
+    it "has whoever sends the prize told again when it changes, a few times at most" do
+      award.update!(status: "pending", fulfilment_notified_at: 1.hour.ago)
+      sign_in member
+      note("gabe")
+      expect(award.reload.fulfilment_notified_at).to be_nil
+
+      award.update!(fulfilment_notified_at: 1.minute.ago)
+      expect { note("gabe") }.not_to(change { award.reload.fulfilment_notified_at })
+
+      GiveawayAward::MAX_NOTICES.times { Giveaways::Log.call("fulfilment_requested", giveaway: giveaway, award: award) }
+      expect { note("newell") }.not_to(change { award.reload.fulfilment_notified_at })
+      expect(award.winner_note).to eq("newell")
     end
 
     it "is refused later, and to anybody else" do

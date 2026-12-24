@@ -34,7 +34,8 @@ module Giveaways
         unit = take_unit
         return sold_out unless unit
 
-        award = give(unit)
+        award = unit.give_to!(user, source: "pick", status: award_status(unit.item))
+        log("award_created", item: unit.item, award: award, status: award.status, slot: award.slot)
         allowance.limit_reached? ? Offer.new(giveaway, participation).clear! : refresh_offer
         Result.new(award: award)
       end
@@ -64,26 +65,9 @@ module Giveaways
         free.lock("FOR UPDATE SKIP LOCKED").first || free.lock.first
       end
 
-      def give(unit)
-        now = Time.current
-        status = award_status(unit.item)
-        unit.update!(status: "assigned", assigned_at: now)
-        award = giveaway.awards.create!(
-          item: unit.item, unit: unit, user: user, recipient_label: Log.label(user), slot: free_slot,
-          source: "pick", status: status, delivered_at: (now if status == "delivered")
-        )
-        log("award_created", item: unit.item, award: award, status: status, slot: award.slot)
-        award
-      end
-
       # Duplicate-account signals will be checked here: "held", or a refusal.
       def award_status(item)
         item.manual? ? "pending" : "delivered"
-      end
-
-      # Not simply "how many + 1": an earlier one may have been taken back.
-      def free_slot
-        (GiveawayAward::SLOTS.to_a - own_awards.pluck(:slot)).first
       end
     end
   end

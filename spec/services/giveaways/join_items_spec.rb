@@ -53,7 +53,7 @@ RSpec.describe Giveaways::JoinItems do
     expect(join(keep, extra)).to be_nil
     expect(awards.map { |award| award.reload.giveaway_item_id }).to eq([keep.id, extra.id])
 
-    awards.last.return_to_stock!(reason: "test")
+    awards.last.take_back!(reason: "test")
     expect(join(keep, extra)).to eq(keep)
   end
 

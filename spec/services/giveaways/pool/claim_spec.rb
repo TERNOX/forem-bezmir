@@ -112,7 +112,7 @@ RSpec.describe Giveaways::Pool::Claim do
       giveaway.update!(extra_awards_delay_hours: 0)
       first = claim.award
       claim
-      first.return_to_stock!(reason: "test")
+      first.take_back!(reason: "test")
       offer
       expect(claim.award.slot).to eq(1)
       expect(member_slots).to eq([1, 2])

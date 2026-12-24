@@ -13,6 +13,14 @@ class GiveawayAward < ApplicationRecord
   SOURCES = %w[pick draw grant].freeze
   SLOTS = (1..10)
   WINNER_NOTE_LENGTH = 500
+  ADMIN_MESSAGE_LENGTH = 2000
+  REVOKE_REASON_LENGTH = 300
+  # Reasons written by the site itself. Members read them translated
+  # (views.giveaways.app.revoked_*); any other reason was typed by a person.
+  SITE_REASONS = %w[giveaway_cancelled account_removed].freeze
+  # "Please send this gift" goes out again after the winner changes the note, but
+  # nobody can flood the mailbox that way.
+  MAX_NOTICES = 5
 
   self.filter_attributes += %i[encrypted_admin_message]
 
@@ -34,17 +42,63 @@ class GiveawayAward < ApplicationRecord
   scope :current, -> { where.not(status: "revoked") }
   # Promised, but the member has not received anything yet.
   scope :undelivered, -> { where(status: %w[held pending]) }
-  # Keys whose email has not been sent, or is not being sent right now.
-  scope :awaiting_key_email, lambda {
-    delivered.where(delivery_emailed_at: nil).joins(:item, :user)
-      .where(giveaway_items: { delivery: "key" }).where.not(users: { email: [nil, ""] })
+  # The winner can be written to about these (GiveawayMailer.for_winner).
+  scope :emailable, lambda {
+    where(status: %w[pending delivered]).joins(:user).where.not(users: { email: [nil, ""] })
   }
+  # The email about the current status has not been sent, or is not being sent right now.
+  scope :awaiting_email, -> { emailable.where(delivery_emailed_at: nil) }
+  # Gifts to send by hand that nobody has been told about, or not about the latest note.
+  scope :awaiting_notice, -> { pending.where(fulfilment_notified_at: nil).where.not(user_id: nil) }
 
-  # Takes back a prize nobody has seen: its key or copy can be given again.
-  def return_to_stock!(reason:)
+  # Not simply "how many + 1": an earlier one may have been taken back. Call it on
+  # the awards of one member in one giveaway.
+  def self.free_slot
+    (SLOTS.to_a - current.pluck(:slot)).first
+  end
+
+  # What came with a gift sent by hand: a code, a link, a few words.
+  #
+  # @raise [Giveaways::Cipher::UnreadableError]
+  def admin_message
+    Giveaways::Cipher.decrypt(encrypted_admin_message) if encrypted_admin_message
+  end
+
+  def admin_message=(text)
+    self.encrypted_admin_message = (Giveaways::Cipher.encrypt(text) if text.present?)
+  end
+
+  # What only the winner may read: the key, or what came with the gift.
+  #
+  # @raise [Giveaways::Cipher::UnreadableError]
+  def secret_text
+    item.manual? ? admin_message : unit.code
+  end
+
+  # The winner has the gift, or may know the key: giving it to somebody else would
+  # most likely give them nothing.
+  def handed_over?
+    delivered? && (item.manual? || revealed_at.present? || delivery_emailed_at.present?)
+  end
+
+  # Changes together with the note. The page sends it back, so that nobody sends a
+  # gift by an outdated note.
+  def note_version
+    Digest::SHA256.hexdigest(winner_note.to_s).first(16)
+  end
+
+  # How many times somebody was asked by email to send this gift.
+  def notices_count
+    giveaway.events.where(action: "fulfilment_requested", giveaway_award_id: id).count
+  end
+
+  # Takes the prize back. Its key or copy goes to the unused ones, or is put aside
+  # for good.
+  def take_back!(reason:, actor: nil, to_stock: true)
     transaction do
-      update!(status: "revoked", revoked_at: Time.current, revoke_reason: reason)
-      unit.update!(status: "available", assigned_at: nil)
+      update!(status: "revoked", revoked_at: Time.current, revoked_by: actor, revoke_reason: reason)
+      unit.update!(status: to_stock ? "available" : "void", assigned_at: nil,
+                   void_reason: ("taken back from #{recipient_label}" unless to_stock))
     end
   end
 end

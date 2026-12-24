@@ -40,7 +40,7 @@ module Giveaways
 
     def return_undelivered(giveaway, awards, user = nil)
       awards.undelivered.order(:id).lock.each do |award|
-        award.return_to_stock!(reason: "account removed")
+        award.take_back!(reason: "account_removed")
         Log.call("award_revoked", giveaway: giveaway, user: user, award: award, item: award.item,
                                   recipient: award.recipient_label, reason: award.revoke_reason)
       end.size

@@ -111,6 +111,9 @@
       <% if @giveaway.require_account_before_start? && @giveaway.account_cutoff_at %>
         <li><%= t("views.giveaways.show.account_cutoff", date: giveaway_date(@giveaway.account_cutoff_at)) %></li>
       <% end %>
+      <% if @giveaway.items.active.exists?(delivery: "manual") %>
+        <li><%= t("views.giveaways.show.manual_prizes") %></li>
+      <% end %>
       <% if @giveaway.show_winners? %>
         <li><%= t("views.giveaways.show.winners_public") %></li>
       <% end %>

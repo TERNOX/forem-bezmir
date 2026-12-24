@@ -1,0 +1,9 @@
+<% scope = "mailers.giveaway_mailer.award_pending" %>
+<p><%= t("mailers.giveaway_mailer.shared.greeting", name: @user.name) %></p>
+<p><%= t("mailers.giveaway_mailer.shared.#{@got}", game: @award.item.title, giveaway: @award.giveaway.title) %></p>
+<p><%= t("#{scope}.by_hand") %></p>
+<p><%= @award.item.winner_prompt.present? ? t("#{scope}.prompt", prompt: @award.item.winner_prompt) : t("#{scope}.no_prompt") %></p>
+<p style="padding:8px 0">
+  <a href="<%= app_url(my_giveaway_awards_path) %>" style="font-weight:bold;color:white;background:#4e57ef;padding:12px 15px;border-radius:6px;text-decoration:none"><%= t("mailers.giveaway_mailer.shared.my_games") %></a>
+</p>
+<p><%= t("#{scope}.later") %></p>
